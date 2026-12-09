@@ -164,15 +164,19 @@ func (s *Service) RotateEndpointSecret(id uuid.UUID) (*models.WebhookEndpoint, s
 }
 
 // BackfillPlaintextSecrets encrypts every legacy plaintext secret and clears the
-// plaintext column. It is idempotent and runs once at startup.
+// plaintext column. It is idempotent and runs once at startup. An installation with
+// no legacy rows starts normally without a key; the failure only fires when there is
+// actually plaintext to encrypt.
 func (s *Service) BackfillPlaintextSecrets() (int, error) {
-	if s.cipher == nil {
-		return 0, ErrEncryptionKeyMissing
-	}
-
 	endpoints, err := s.repo.ListEndpointsWithPlaintextSecret()
 	if err != nil {
 		return 0, fmt.Errorf("failed to list webhook endpoints with a plaintext secret: %w", err)
+	}
+	if len(endpoints) == 0 {
+		return 0, nil
+	}
+	if s.cipher == nil {
+		return 0, fmt.Errorf("%w: %d endpoint(s) still store a plaintext secret", ErrEncryptionKeyMissing, len(endpoints))
 	}
 
 	migrated := 0

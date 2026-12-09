@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"math"
 	"net/http"
 	"sync"
 	"time"
@@ -21,9 +20,7 @@ import (
 )
 
 const (
-	maxAttempts      = 5
 	retryWorkerPoll  = 30 * time.Second
-	deliveryTimeout  = 10 * time.Second
 	maxResponseBytes = 1024 // Store first 1 KB of response body
 	secretPrefix     = "whsec_"
 )
@@ -64,10 +61,15 @@ func (s *Service) Shutdown() {
 // RegisterEndpoint creates a new webhook endpoint.
 // Returns the created endpoint AND the plaintext secret (shown only once).
 // The secret is persisted encrypted; the plaintext is never stored.
-func (s *Service) RegisterEndpoint(appID uuid.UUID, eventType, url string) (*models.WebhookEndpoint, string, error) {
+func (s *Service) RegisterEndpoint(appID uuid.UUID, eventType, url string, policy RetryPolicy) (*models.WebhookEndpoint, string, error) {
 	// Validate event type
 	if !isValidEventType(eventType) {
 		return nil, "", fmt.Errorf("unsupported event type: %s", eventType)
+	}
+
+	policy = policy.WithDefaults()
+	if validationErr := ValidateRetryPolicy(policy); validationErr != nil {
+		return nil, "", validationErr
 	}
 
 	plaintextSecret, err := generateSecret()
@@ -81,12 +83,16 @@ func (s *Service) RegisterEndpoint(appID uuid.UUID, eventType, url string) (*mod
 	}
 
 	ep := &models.WebhookEndpoint{
-		AppID:            appID,
-		EventType:        eventType,
-		URL:              url,
-		SecretEnc:        encryptedSecret,
-		SecretKeyVersion: keyVersion,
-		IsActive:         true,
+		AppID:                 appID,
+		EventType:             eventType,
+		URL:                   url,
+		SecretEnc:             encryptedSecret,
+		SecretKeyVersion:      keyVersion,
+		MaxAttempts:           policy.MaxAttempts,
+		RequestTimeoutSeconds: policy.RequestTimeoutSeconds,
+		Backoff:               policy.Backoff,
+		RetryDisabled:         policy.Disabled,
+		IsActive:              true,
 	}
 
 	if err := s.repo.CreateEndpoint(ep); err != nil {
@@ -309,30 +315,32 @@ func (s *Service) Dispatch(appID uuid.UUID, eventType string, data interface{}) 
 }
 
 // deliver performs the actual HTTP POST and persists the delivery record.
-// If delivery fails and retries remain, it schedules the next attempt.
+// A failure schedules the next attempt according to the endpoint's retry policy,
+// or marks the delivery as dead-letter when no attempt remains.
 func (s *Service) deliver(ep models.WebhookEndpoint, d *models.WebhookDelivery, payloadBytes []byte) {
 	log.Printf("[webhook] delivering endpoint=%s url=%s attempt=%d", ep.ID, ep.URL, d.Attempt)
 
 	secret, secretErr := s.endpointSecret(ep)
 	if secretErr != nil {
 		// Without the key we cannot produce a signature, so retrying would only repeat
-		// the same failure. Record it and stop.
+		// the same failure. Record it as a dead letter and stop.
 		d.ErrorMessage = fmt.Sprintf("cannot sign payload: %v", secretErr)
-		if err := s.repo.CreateDelivery(d); err != nil {
-			log.Printf("[webhook] failed to persist delivery record for endpoint %s: %v", ep.ID, err)
-		}
+		d.DeadLetter = true
+		s.persistDelivery(d, ep)
 		log.Printf("[webhook] refusing to deliver endpoint=%s: %v", ep.ID, secretErr)
 		return
 	}
 	sig := signPayload(secret, payloadBytes)
 
-	ctx, cancel := context.WithTimeout(context.Background(), deliveryTimeout)
+	policy := endpointPolicy(ep)
+	ctx, cancel := context.WithTimeout(context.Background(), policy.Timeout())
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, ep.URL, bytes.NewReader(payloadBytes))
 	if err != nil {
 		d.ErrorMessage = fmt.Sprintf("failed to build request: %v", err)
-		s.scheduleRetryOrSave(d, ep)
+		applyRetryPolicy(d, policy)
+		s.persistDelivery(d, ep)
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
@@ -347,7 +355,8 @@ func (s *Service) deliver(ep models.WebhookEndpoint, d *models.WebhookDelivery, 
 
 	if err != nil {
 		d.ErrorMessage = fmt.Sprintf("delivery error: %v", err)
-		s.scheduleRetryOrSave(d, ep)
+		applyRetryPolicy(d, policy)
+		s.persistDelivery(d, ep)
 		return
 	}
 	defer resp.Body.Close()
@@ -357,27 +366,21 @@ func (s *Service) deliver(ep models.WebhookEndpoint, d *models.WebhookDelivery, 
 	d.ResponseBody = string(body)
 	d.Success = resp.StatusCode >= 200 && resp.StatusCode < 300
 
-	if !d.Success && d.Attempt < maxAttempts {
-		d.NextRetryAt = retryAt(d.Attempt)
+	if !d.Success {
+		applyRetryPolicy(d, policy)
 	}
 
-	if err := s.repo.CreateDelivery(d); err != nil {
-		log.Printf("[webhook] failed to persist delivery record for endpoint %s (attempt %d, success=%v): %v", ep.ID, d.Attempt, d.Success, err)
-	} else {
-		log.Printf("[webhook] saved delivery %s for endpoint %s (attempt %d, status=%d, success=%v)", d.ID, ep.ID, d.Attempt, d.StatusCode, d.Success)
-	}
+	s.persistDelivery(d, ep)
 }
 
-// scheduleRetryOrSave persists a failed delivery and sets retry schedule if attempts remain.
-func (s *Service) scheduleRetryOrSave(d *models.WebhookDelivery, ep models.WebhookEndpoint) {
-	if d.Attempt < maxAttempts {
-		d.NextRetryAt = retryAt(d.Attempt)
-	}
+// persistDelivery stores the attempt and logs the outcome.
+func (s *Service) persistDelivery(d *models.WebhookDelivery, ep models.WebhookEndpoint) {
 	if err := s.repo.CreateDelivery(d); err != nil {
-		log.Printf("[webhook] failed to persist failed delivery record for endpoint %s (attempt %d): %v", ep.ID, d.Attempt, err)
-	} else {
-		log.Printf("[webhook] saved failed delivery %s for endpoint %s (attempt %d, error=%q)", d.ID, ep.ID, d.Attempt, d.ErrorMessage)
+		log.Printf("[webhook] failed to persist delivery record for endpoint %s (attempt %d, success=%v): %v", ep.ID, d.Attempt, d.Success, err)
+		return
 	}
+	log.Printf("[webhook] saved delivery %s for endpoint %s (attempt %d, status=%d, success=%v, dead_letter=%v)",
+		d.ID, ep.ID, d.Attempt, d.StatusCode, d.Success, d.DeadLetter)
 }
 
 // ============================================================================
@@ -459,17 +462,6 @@ func signPayload(secret string, payload []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(payload)
 	return hex.EncodeToString(mac.Sum(nil))
-}
-
-// retryAt computes the next retry timestamp using exponential backoff:
-// delay = 1s * 2^attempt, capped at 1 hour.
-func retryAt(attempt int) *time.Time {
-	delay := time.Duration(math.Pow(2, float64(attempt))) * time.Second
-	if delay > time.Hour {
-		delay = time.Hour
-	}
-	t := time.Now().UTC().Add(delay)
-	return &t
 }
 
 // isValidEventType checks whether the given event type is in the supported list.

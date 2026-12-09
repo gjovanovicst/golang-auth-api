@@ -82,10 +82,27 @@ parsing.
 
 ## Retries
 
-A delivery that returns a non-2xx status is retried with backoff; every attempt is stored
-with its status code, response body, latency and the next retry time. Inspect them in the
-GUI (*Webhooks → Deliveries*) or through the deliveries endpoint above. Endpoints can be
-disabled without deleting their history.
+A delivery that returns a non-2xx status or fails to connect is retried according to the
+endpoint's policy. Each attempt is stored with its status code, response body, latency and
+the next retry time; inspect them in the GUI (*Webhooks → Deliveries*) or through the
+deliveries endpoint above.
+
+| Field | Range | Default | Meaning |
+|---|---|---|---|
+| `max_attempts` | 1–10 | `5` | Total deliveries, including the first |
+| `request_timeout_seconds` | 1–60 | `10` | Per-attempt HTTP timeout |
+| `backoff` | `exponential`, `linear`, `fixed` | `exponential` | How the pause grows |
+| `retry_disabled` | `true`/`false` | `false` | Send once and stop |
+
+Delays: *exponential* waits `2^attempt` seconds (2 s, 4 s, 8 s, … capped at one hour),
+*linear* waits 30 s × attempt, *fixed* always waits 60 s. The defaults reproduce the
+behaviour every endpoint had before policies existed, so existing registrations keep
+working unchanged.
+
+When the attempt budget is spent — or retries are disabled — the last delivery is marked
+`dead_letter: true` and no further attempt is scheduled. A dead letter is a normal
+outcome, not an error: the receiver never accepted the payload. Endpoints can be disabled
+without deleting their history.
 
 ## Choosing between webhooks and polling
 

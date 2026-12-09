@@ -328,9 +328,32 @@ definitions:
     type: object
   dto.CreateWebhookRequest:
     properties:
+      backoff:
+        enum:
+        - fixed
+        - linear
+        - exponential
+        example: exponential
+        type: string
       event_type:
         example: user.registered
         type: string
+      max_attempts:
+        description: |-
+          Optional retry policy. Omitted fields fall back to the defaults (5 attempts,
+          10-second timeout, exponential backoff), which is what every endpoint used before.
+        example: 5
+        maximum: 10
+        minimum: 1
+        type: integer
+      request_timeout_seconds:
+        example: 10
+        maximum: 60
+        minimum: 1
+        type: integer
+      retry_disabled:
+        example: false
+        type: boolean
       url:
         example: https://your-app.com/webhooks/auth
         type: string
@@ -1682,6 +1705,9 @@ definitions:
       created_at:
         example: "2024-01-01T00:00:00Z"
         type: string
+      dead_letter:
+        example: false
+        type: boolean
       endpoint_id:
         example: 550e8400-e29b-41d4-a716-446655440000
         type: string
@@ -1730,6 +1756,9 @@ definitions:
       app_id:
         example: 00000000-0000-0000-0000-000000000001
         type: string
+      backoff:
+        example: exponential
+        type: string
       created_at:
         example: "2024-01-01T00:00:00Z"
         type: string
@@ -1741,6 +1770,15 @@ definitions:
         type: string
       is_active:
         example: true
+        type: boolean
+      max_attempts:
+        example: 5
+        type: integer
+      request_timeout_seconds:
+        example: 10
+        type: integer
+      retry_disabled:
+        example: false
         type: boolean
       updated_at:
         example: "2024-01-01T00:00:00Z"

@@ -6418,6 +6418,22 @@ func (h *GUIHandler) WebhookCreate(c *gin.Context) {
 	eventType := strings.TrimSpace(c.PostForm("event_type"))
 	url := strings.TrimSpace(c.PostForm("url"))
 
+	policy := webhook.DefaultRetryPolicy()
+	if raw := strings.TrimSpace(c.PostForm("max_attempts")); raw != "" {
+		if n, convErr := strconv.Atoi(raw); convErr == nil {
+			policy.MaxAttempts = n
+		}
+	}
+	if raw := strings.TrimSpace(c.PostForm("request_timeout_seconds")); raw != "" {
+		if n, convErr := strconv.Atoi(raw); convErr == nil {
+			policy.RequestTimeoutSeconds = n
+		}
+	}
+	if raw := strings.TrimSpace(c.PostForm("backoff")); raw != "" {
+		policy.Backoff = raw
+	}
+	policy.Disabled = c.PostForm("retry_disabled") == "on" || c.PostForm("retry_disabled") == "true"
+
 	if appIDStr == "" || eventType == "" || url == "" {
 		c.HTML(http.StatusBadRequest, "webhook_form", gin.H{
 			"Error":      "App, event type, and URL are required",
@@ -6437,7 +6453,7 @@ func (h *GUIHandler) WebhookCreate(c *gin.Context) {
 		return
 	}
 
-	_, secret, svcErr := h.WebhookService.RegisterEndpoint(appID, eventType, url)
+	_, secret, svcErr := h.WebhookService.RegisterEndpoint(appID, eventType, url, policy)
 	if svcErr != nil {
 		apps, _ := h.Repo.ListAllAppsWithTenantName()
 		c.HTML(http.StatusBadRequest, "webhook_form", gin.H{

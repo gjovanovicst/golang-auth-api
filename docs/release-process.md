@@ -31,6 +31,10 @@ Pushing a `v*` tag runs `.github/workflows/release.yml`:
 ### Before the PR
 
 - [ ] `main` is green (`Test`, `Build`, `Security Scan`, `changelog`).
+- [ ] Milestone is at 100%: every issue closed by a merged PR.
+- [ ] Draft the changelog from the milestone:
+      `pwsh scripts/milestone-changelog.ps1 -Milestone "vX.Y.Z — Theme" -Version X.Y.Z -Date YYYY-MM-DD`,
+      then edit the wording. Keep the issue link on every entry.
 - [ ] `CHANGELOG.md`: `## [Unreleased]` renamed to `## [X.Y.Z] - YYYY-MM-DD`, new empty
       `## [Unreleased]` added.
 - [ ] `docs/releases/vX.Y.Z.md` written from `docs/releases/TEMPLATE.md`.
@@ -62,6 +66,7 @@ gh run watch $(gh run list --workflow release.yml --limit 1 --json databaseId --
 - [ ] `sha256sum -c checksums.txt` passes on one archive.
 - [ ] The documentation site deployed and the API page shows the new version.
 - [ ] `docker run … /health` with a real `.env` returns `healthy`.
+- [ ] The milestone is closed and the `CHANGELOG.md` links match the issues it shipped.
 
 **First release only:** the GHCR package is created private. Make it public once in
 *Repository → Packages → golang-auth-api → Package settings → Change visibility* and

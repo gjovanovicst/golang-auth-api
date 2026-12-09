@@ -91,5 +91,15 @@ features and are always documented in `CHANGELOG.md`.
 - Bugs and feature requests use the issue forms in `.github/ISSUE_TEMPLATE/`.
 - Labels: `area:*` (where), `p0`–`p2` (priority), `triage` → `ready` (groomed),
   `breaking`, `backport/x.y`, `skip-changelog`.
+- **Milestones are releases.** One milestone per version, named `vX.Y.Z — Theme`, with
+  `due_on` set to the planned tag date. The open one is
+  [`v1.1.0 — Integrations`](https://github.com/gjovanovicst/golang-auth-api/milestone/1);
+  v1.2 and v2.0 items stay in the backlog until they are groomed into their own
+  milestone.
+- Every PR closes its issue (`Closes #N`), so the milestone burn-down is the release
+  status. A milestone closes only at 100% and after `docs/releases/vX.Y.Z.md` exists.
+- `CHANGELOG.md` entries cite the issue they close. The section is drafted from the
+  milestone with `pwsh scripts/milestone-changelog.ps1 -Milestone "vX.Y.Z — Theme"` and
+  then edited by hand.
 - A change lands only through a PR that passes `Test`, `Build`, `Security Scan`
   and the `changelog` check.

@@ -8,8 +8,11 @@ Thank you for your interest in contributing! We welcome pull requests, issues, a
 2. **Clone your fork** and set up the project locally (see README for instructions).
 3. **Create a descriptive branch name** (e.g., `feature/social-login`, `fix/email-verification-bug`).
 4. **Make your changes** with clear, concise commits.
-5. **Test your changes** using `make test` or `go test ./...`.
-6. **Lint and format** your code: `make fmt` and `make lint`.
+5. **Run the pre-PR gate**: `make check` (gofmt, `go vet`, tests). Add the linter and
+   scanners with `make check-full` when `make install-security-tools` and
+   `golangci-lint` are available.
+6. **Regenerate the OpenAPI spec** when you touch handlers: `make swag-init`. The
+   `OpenAPI Drift` check fails when `docs/` and the annotations disagree.
 7. **Update [`CHANGELOG.md`](CHANGELOG.md)** under `## [Unreleased]` for any
    user-visible change. Docs-only and CI-only PRs may use the `skip-changelog` label.
 8. **Push to your fork** and open a pull request against `main`, filling in the PR

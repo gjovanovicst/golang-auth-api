@@ -22,9 +22,13 @@ Run `make help` to see all available commands with descriptions.
 
 | Command | Description |
 |---------|-------------|
-| `make test` | Run all tests with verbose output |
+| `make test` | Run all tests with verbose output (`TEST_FLAGS=...` to override) |
 | `make test-totp` | Run TOTP-specific test |
 | `make fmt` | Format code with `go fmt` |
+| `make fmt-check` | Fail when a hand-written file is not gofmt-clean |
+| `make vet` | Run `go vet ./...` |
+| `make check` | Pre-PR gate: `fmt-check`, `vet`, `test` (same target CI runs) |
+| `make check-full` | `check` plus `lint` and `security` |
 | `make lint` | Run linter (requires golangci-lint) |
 
 ---

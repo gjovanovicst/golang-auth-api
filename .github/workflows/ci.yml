@@ -55,7 +55,7 @@ jobs:
       - name: Download dependencies
         run: go mod download
 
-      - name: Run unit tests
+      - name: Run make check (gofmt, vet, tests)
         env:
           JWT_SECRET: test-jwt-secret-that-is-at-least-32-bytes-long!
           ACCESS_TOKEN_EXPIRATION_MINUTES: 15
@@ -68,7 +68,7 @@ jobs:
           REDIS_ADDR: localhost:6381
           REDIS_PASSWORD: ""
           REDIS_DB: 0
-        run: go test -v -race -coverprofile=coverage.out ./...
+        run: make check TEST_FLAGS="-v -race -coverprofile=coverage.out"
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v3
@@ -132,6 +132,31 @@ jobs:
         run: |
           go install github.com/sonatype-nexus-community/nancy@latest
           go list -json -deps ./... | nancy sleuth || echo "⚠️ Nancy scan skipped - requires OSS Index authentication. To enable, add NANCY_TOKEN secret."
+
+  openapi:
+    name: OpenAPI Drift
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: "1.23"
+
+      - name: Regenerate the spec from handler annotations
+        run: make swag-init
+
+      - name: Fail when docs/ is stale
+        run: |
+          if ! git diff --quiet -- docs/; then
+            echo "::error::docs/ is out of date — run 'make swag-init' and commit the result."
+            git diff --stat -- docs/
+            exit 1
+          fi
+          echo "docs/ matches the handler annotations."
 
   deploy-staging:
     name: Deploy to Staging

@@ -59,6 +59,37 @@ The project includes:
 
 ---
 
+## End-to-end smoke test
+
+`make e2e` drives a running instance through the lifecycle a real client uses:
+register → verify email → log in → enrol TOTP → log out → log in with the second
+factor → rotate the refresh token → log out.
+
+```bash
+make docker-dev   # PostgreSQL on 5433, Redis on 6379, API on 8080
+make e2e
+```
+
+The suite (`test/e2e`, build tag `e2e`) talks HTTP only and seeds an idempotent
+fixture — tenant, application, permissions and the `member` role — so it also runs
+against a fresh database. The verification token, which a user reads from their
+inbox, is read from the same Redis key the API wrote, because no SMTP is configured.
+
+Configuration comes from the environment, falling back to `../../.env` when present:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `BASE_URL` | `http://localhost:8080` | API under test |
+| `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` | `localhost` / `5433` / `postgres` / `postgres` / `auth_db` | fixture + user lookup |
+| `REDIS_ADDR` / `REDIS_PASSWORD` | `localhost:6379` / empty | verification token |
+| `APP_ID` | `00000000-0000-0000-0000-000000000001` | application under test |
+
+Each run registers one user (`e2e-<id>@example.com`); it is left in the database.
+CI runs the same target in the `E2E Smoke` job against throwaway Postgres and Redis
+service containers.
+
+---
+
 ## Before Committing
 
 ```bash

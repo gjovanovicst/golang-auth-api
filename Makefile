@@ -1,10 +1,20 @@
 # Auth API Makefile
 
-.PHONY: build run dev test clean air setup-admin docs-site site-serve
+.PHONY: build run dev test check check-full fmt fmt-check vet clean air setup-admin docs-site site-serve
 
 # Python interpreter used to build the documentation site.
 # Windows: `make docs-site PYTHON=python`
 PYTHON ?= python3
+
+# Go toolchain and the directories that hold hand-written code.
+GO ?= go
+GO_DIRS ?= cmd internal pkg scripts
+
+# Flags for `make test`. CI overrides them to add the race detector and coverage.
+TEST_FLAGS ?= -v
+
+# swag version, pinned to the one in go.mod so generated docs are reproducible.
+SWAG_VERSION ?= v1.16.4
 
 # Build the application
 build:
@@ -20,7 +30,33 @@ dev:
 
 # Run tests
 test:
-	go test -v ./...
+	$(GO) test $(TEST_FLAGS) ./...
+
+# Fail when any hand-written file is not gofmt-clean
+fmt-check:
+	@out="$$(gofmt -l $(GO_DIRS))"; \
+	if [ -n "$$out" ]; then \
+		echo "❌ gofmt needed for:"; \
+		echo "$$out"; \
+		echo "Run 'make fmt' and commit the result."; \
+		exit 1; \
+	fi
+	@echo "✅ gofmt clean"
+
+# Static checks that need no services (vet is part of the build)
+vet:
+	$(GO) vet ./...
+	@echo "✅ go vet clean"
+
+# Pre-PR gate: formatting, vet and the test suite.
+# Local use: `make check`. In CI: `make check TEST_FLAGS="-v -race -coverprofile=coverage.out"`.
+check: fmt-check vet test
+	@echo "✅ make check passed (gofmt, vet, tests)"
+
+# Full gate for a release: adds the linter and the security scanners,
+# which need `make install-security-tools` and network access.
+check-full: check lint security
+	@echo "✅ make check-full passed (lint + security included)"
 
 # Create database backup
 backup-db:
@@ -110,9 +146,9 @@ docker-build:
 docker-run:
 	docker run -p 8080:8080 --env-file .env auth-api
 
-# Generate documentation using Swagger
+# Generate documentation using Swagger (version pinned so output is reproducible)
 swag-init:
-	swag init -g cmd/api/main.go -o docs
+	$(GO) run github.com/swaggo/swag/cmd/swag@$(SWAG_VERSION) init -g cmd/api/main.go -o docs
 
 # Build the static documentation site (user guide + API reference)
 docs-site:
@@ -195,7 +231,11 @@ help:
 	@echo "  build                - Build the application"
 	@echo "  run                  - Run the application"
 	@echo "  dev                  - Run with hot reload (Air)"
-	@echo "  test                 - Run tests"
+	@echo "  test                 - Run tests (TEST_FLAGS=... to override flags)"
+	@echo "  fmt-check            - Fail when a file is not gofmt-clean"
+	@echo "  vet                  - Run go vet"
+	@echo "  check                - Pre-PR gate: fmt-check, vet, tests"
+	@echo "  check-full           - check + lint + security (needs the scanners installed)"
 	@echo "  test-totp            - Run TOTP test (requires TEST_TOTP_SECRET env var)"
 	@echo "  clean                - Clean build artifacts"
 	@echo "  install-air          - Install Air for hot reloading"

@@ -158,6 +158,85 @@ jobs:
           fi
           echo "docs/ matches the handler annotations."
 
+  e2e:
+    name: E2E Smoke
+    runs-on: ubuntu-latest
+    needs: test
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: auth_e2e
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5436:5432
+
+      redis:
+        image: redis:7
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6382:6379
+
+    env:
+      JWT_SECRET: test-jwt-secret-that-is-at-least-32-bytes-long!
+      DB_HOST: localhost
+      DB_PORT: 5436
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: auth_e2e
+      REDIS_ADDR: localhost:6382
+      PORT: 8080
+      BASE_URL: http://localhost:8080
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: "1.23"
+
+      - name: Build the API
+        run: go build -o /tmp/auth-api ./cmd/api
+
+      - name: Start the API
+        run: |
+          nohup /tmp/auth-api > /tmp/api.log 2>&1 &
+          echo $! > /tmp/api.pid
+
+      # Any HTTP answer means the listener is accepting, including the 400 that
+      # /health returns without X-App-ID; a refused connection is the failure signal.
+      - name: Wait for the listener
+        run: |
+          for i in $(seq 1 60); do
+            if curl -s -o /dev/null -H "X-App-ID: 00000000-0000-0000-0000-000000000001" http://localhost:8080/health; then
+              echo "API is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "API did not start"
+          tail -n 100 /tmp/api.log
+          exit 1
+
+      - name: Run the smoke test
+        run: make e2e
+
+      - name: API log on failure
+        if: failure()
+        run: tail -n 200 /tmp/api.log
+
   deploy-staging:
     name: Deploy to Staging
     runs-on: ubuntu-latest

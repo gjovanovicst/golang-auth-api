@@ -1,6 +1,6 @@
 # Auth API Makefile
 
-.PHONY: build run dev test check check-full fmt fmt-check vet clean air setup-admin docs-site site-serve
+.PHONY: build run dev test check check-full e2e fmt fmt-check vet clean air setup-admin docs-site site-serve
 
 # Python interpreter used to build the documentation site.
 # Windows: `make docs-site PYTHON=python`
@@ -57,6 +57,12 @@ check: fmt-check vet test
 # which need `make install-security-tools` and network access.
 check-full: check lint security
 	@echo "✅ make check-full passed (lint + security included)"
+
+# End-to-end smoke test against a running API (register → 2FA → refresh → logout).
+# Expects the base URL from BASE_URL (default http://localhost:8080) and the same
+# PostgreSQL/Redis the API uses; `make docker-dev` provides both.
+e2e:
+	$(GO) test -tags e2e ./test/e2e -v -count=1
 
 # Create database backup
 backup-db:
@@ -236,6 +242,7 @@ help:
 	@echo "  vet                  - Run go vet"
 	@echo "  check                - Pre-PR gate: fmt-check, vet, tests"
 	@echo "  check-full           - check + lint + security (needs the scanners installed)"
+	@echo "  e2e                  - End-to-end smoke test against a running API (BASE_URL)"
 	@echo "  test-totp            - Run TOTP test (requires TEST_TOTP_SECRET env var)"
 	@echo "  clean                - Clean build artifacts"
 	@echo "  install-air          - Install Air for hot reloading"

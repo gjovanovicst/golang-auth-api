@@ -44,7 +44,7 @@ Successful response:
 }
 ```
 
-2FA challenge response:
+2FA challenge response (`202 Accepted`):
 
 ```json
 {

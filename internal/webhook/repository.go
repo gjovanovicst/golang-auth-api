@@ -101,6 +101,47 @@ func (r *Repository) SoftDeleteEndpoint(id uuid.UUID) error {
 	return r.db.Model(&models.WebhookEndpoint{}).Where("id = ?", id).Update("deleted_at", now).Error
 }
 
+// ListEndpointsWithPlaintextSecret returns every endpoint whose signing secret has not
+// been migrated to encrypted storage yet. Soft-deleted rows are included on purpose: a
+// backup of the table must not leak their secrets either.
+func (r *Repository) ListEndpointsWithPlaintextSecret() ([]models.WebhookEndpoint, error) {
+	var endpoints []models.WebhookEndpoint
+	err := r.db.
+		Where("secret <> '' AND (secret_enc IS NULL OR length(secret_enc) = 0)").
+		Find(&endpoints).Error
+	return endpoints, err
+}
+
+// CountPlaintextEndpoints returns how many endpoints still store a legacy plaintext secret.
+func (r *Repository) CountPlaintextEndpoints() (int64, error) {
+	var total int64
+	err := r.db.Model(&models.WebhookEndpoint{}).
+		Where("secret <> '' AND (secret_enc IS NULL OR length(secret_enc) = 0)").
+		Count(&total).Error
+	return total, err
+}
+
+// CountEncryptedEndpoints returns how many endpoints already store an encrypted secret.
+func (r *Repository) CountEncryptedEndpoints() (int64, error) {
+	var total int64
+	err := r.db.Model(&models.WebhookEndpoint{}).
+		Where("secret_enc IS NOT NULL AND length(secret_enc) > 0").
+		Count(&total).Error
+	return total, err
+}
+
+// SetEndpointSecret stores the encrypted secret and clears the legacy plaintext column
+// in the same statement, so a row is never left with both representations.
+func (r *Repository) SetEndpointSecret(id uuid.UUID, encrypted []byte, keyVersion int16) error {
+	return r.db.Model(&models.WebhookEndpoint{}).
+		Where("id = ?", id).
+		Updates(map[string]interface{}{
+			"secret_enc":         encrypted,
+			"secret_key_version": keyVersion,
+			"secret":             "",
+		}).Error
+}
+
 // ============================================================================
 // Delivery operations
 // ============================================================================

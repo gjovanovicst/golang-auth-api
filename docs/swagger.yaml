@@ -4913,6 +4913,40 @@ paths:
       summary: List delivery logs for endpoint (admin)
       tags:
       - Webhooks
+  /admin/webhooks/{id}/rotate:
+    post:
+      description: Generates a new signing secret, stores it encrypted and returns
+        the plaintext once. The receiver must be updated before the next delivery.
+      parameters:
+      - description: Webhook endpoint ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.CreateWebhookResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Rotate webhook signing secret (admin)
+      tags:
+      - Webhooks
   /admin/webhooks/{id}/toggle:
     put:
       consumes:

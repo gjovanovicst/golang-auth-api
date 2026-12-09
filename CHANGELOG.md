@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Webhook signing secrets are encrypted at rest** — `webhook_endpoints.secret_enc` now holds AES-256-GCM ciphertext with a `secret_key_version`, instead of the plaintext `whsec_…` value in `secret`. Existing plaintext rows are encrypted by an idempotent backfill at startup; the API refuses to start when `WEBHOOK_SECRET_ENCRYPTION_KEY` is missing while encrypted rows exist, and endpoint creation fails closed without a key. Adds `POST /admin/webhooks/{id}/rotate` to issue a new secret and show it once ([#26](https://github.com/gjovanovicst/golang-auth-api/issues/26)).
+
 ## [1.0.0] - 2026-11-24
 
 ### Security

@@ -32,14 +32,18 @@ const (
 // and the background retry worker.
 type Service struct {
 	repo     *Repository
+	cipher   *Cipher
 	stopCh   chan struct{}
 	stopOnce sync.Once
 }
 
 // NewService creates a new webhook service and starts the background retry worker.
-func NewService(repo *Repository) *Service {
+// secretCipher may be nil when WEBHOOK_SECRET_ENCRYPTION_KEY is not configured; the
+// service then refuses to create or sign endpoints (see EnsureKeyMaterial).
+func NewService(repo *Repository, secretCipher *Cipher) *Service {
 	s := &Service{
 		repo:   repo,
+		cipher: secretCipher,
 		stopCh: make(chan struct{}),
 	}
 	go s.retryWorker()
@@ -59,25 +63,30 @@ func (s *Service) Shutdown() {
 
 // RegisterEndpoint creates a new webhook endpoint.
 // Returns the created endpoint AND the plaintext secret (shown only once).
+// The secret is persisted encrypted; the plaintext is never stored.
 func (s *Service) RegisterEndpoint(appID uuid.UUID, eventType, url string) (*models.WebhookEndpoint, string, error) {
 	// Validate event type
 	if !isValidEventType(eventType) {
 		return nil, "", fmt.Errorf("unsupported event type: %s", eventType)
 	}
 
-	// Generate a random 32-byte secret and encode as hex with prefix
-	rawSecret := make([]byte, 32)
-	if _, err := rand.Read(rawSecret); err != nil {
-		return nil, "", fmt.Errorf("failed to generate webhook secret: %w", err)
+	plaintextSecret, err := generateSecret()
+	if err != nil {
+		return nil, "", err
 	}
-	plaintextSecret := secretPrefix + hex.EncodeToString(rawSecret)
+
+	encryptedSecret, keyVersion, err := s.cipher.Encrypt(plaintextSecret)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to encrypt webhook secret: %w", err)
+	}
 
 	ep := &models.WebhookEndpoint{
-		AppID:     appID,
-		EventType: eventType,
-		URL:       url,
-		Secret:    plaintextSecret, // stored as-is; HMAC is derived at delivery time
-		IsActive:  true,
+		AppID:            appID,
+		EventType:        eventType,
+		URL:              url,
+		SecretEnc:        encryptedSecret,
+		SecretKeyVersion: keyVersion,
+		IsActive:         true,
 	}
 
 	if err := s.repo.CreateEndpoint(ep); err != nil {
@@ -122,6 +131,92 @@ func (s *Service) SetEndpointActive(id uuid.UUID, isActive bool) error {
 // DeleteEndpoint soft-deletes a webhook endpoint.
 func (s *Service) DeleteEndpoint(id uuid.UUID) error {
 	return s.repo.SoftDeleteEndpoint(id)
+}
+
+// RotateEndpointSecret generates a new signing secret for an endpoint, stores it
+// encrypted and returns the plaintext exactly once. In-flight deliveries keep using
+// the secret loaded when they started.
+func (s *Service) RotateEndpointSecret(id uuid.UUID) (*models.WebhookEndpoint, string, error) {
+	ep, err := s.repo.GetEndpointByID(id)
+	if err != nil {
+		return nil, "", err
+	}
+
+	plaintextSecret, err := generateSecret()
+	if err != nil {
+		return nil, "", err
+	}
+
+	encryptedSecret, keyVersion, err := s.cipher.Encrypt(plaintextSecret)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to encrypt webhook secret: %w", err)
+	}
+
+	if err := s.repo.SetEndpointSecret(ep.ID, encryptedSecret, keyVersion); err != nil {
+		return nil, "", fmt.Errorf("failed to store rotated webhook secret: %w", err)
+	}
+
+	ep.SecretEnc = encryptedSecret
+	ep.SecretKeyVersion = keyVersion
+	ep.Secret = ""
+
+	return ep, plaintextSecret, nil
+}
+
+// BackfillPlaintextSecrets encrypts every legacy plaintext secret and clears the
+// plaintext column. It is idempotent and runs once at startup. An installation with
+// no legacy rows starts normally without a key; the failure only fires when there is
+// actually plaintext to encrypt.
+func (s *Service) BackfillPlaintextSecrets() (int, error) {
+	endpoints, err := s.repo.ListEndpointsWithPlaintextSecret()
+	if err != nil {
+		return 0, fmt.Errorf("failed to list webhook endpoints with a plaintext secret: %w", err)
+	}
+	if len(endpoints) == 0 {
+		return 0, nil
+	}
+	if s.cipher == nil {
+		return 0, fmt.Errorf("%w: %d endpoint(s) still store a plaintext secret", ErrEncryptionKeyMissing, len(endpoints))
+	}
+
+	migrated := 0
+	for i := range endpoints {
+		encryptedSecret, keyVersion, encryptErr := s.cipher.Encrypt(endpoints[i].Secret)
+		if encryptErr != nil {
+			return migrated, fmt.Errorf("failed to encrypt secret of endpoint %s: %w", endpoints[i].ID, encryptErr)
+		}
+		if storeErr := s.repo.SetEndpointSecret(endpoints[i].ID, encryptedSecret, keyVersion); storeErr != nil {
+			return migrated, fmt.Errorf("failed to store encrypted secret for endpoint %s: %w", endpoints[i].ID, storeErr)
+		}
+		migrated++
+	}
+
+	return migrated, nil
+}
+
+// EnsureKeyMaterial fails when the encryption key is missing but rows already depend
+// on it, or when legacy plaintext secrets are waiting for a backfill. Call it before
+// BackfillPlaintextSecrets so a misconfigured instance never serves traffic.
+func (s *Service) EnsureKeyMaterial() error {
+	encrypted, err := s.repo.CountEncryptedEndpoints()
+	if err != nil {
+		return fmt.Errorf("failed to count encrypted webhook secrets: %w", err)
+	}
+
+	if s.cipher == nil {
+		plaintext, countErr := s.repo.CountPlaintextEndpoints()
+		if countErr != nil {
+			return fmt.Errorf("failed to count plaintext webhook secrets: %w", countErr)
+		}
+		if encrypted > 0 {
+			return fmt.Errorf("%w: %d endpoint(s) store an encrypted secret that cannot be read", ErrEncryptionKeyMissing, encrypted)
+		}
+		if plaintext > 0 {
+			return fmt.Errorf("%w: %d endpoint(s) still store a plaintext secret", ErrEncryptionKeyMissing, plaintext)
+		}
+	}
+
+	return nil
 }
 
 // ============================================================================
@@ -217,7 +312,19 @@ func (s *Service) Dispatch(appID uuid.UUID, eventType string, data interface{}) 
 // If delivery fails and retries remain, it schedules the next attempt.
 func (s *Service) deliver(ep models.WebhookEndpoint, d *models.WebhookDelivery, payloadBytes []byte) {
 	log.Printf("[webhook] delivering endpoint=%s url=%s attempt=%d", ep.ID, ep.URL, d.Attempt)
-	sig := signPayload(ep.Secret, payloadBytes)
+
+	secret, secretErr := s.endpointSecret(ep)
+	if secretErr != nil {
+		// Without the key we cannot produce a signature, so retrying would only repeat
+		// the same failure. Record it and stop.
+		d.ErrorMessage = fmt.Sprintf("cannot sign payload: %v", secretErr)
+		if err := s.repo.CreateDelivery(d); err != nil {
+			log.Printf("[webhook] failed to persist delivery record for endpoint %s: %v", ep.ID, err)
+		}
+		log.Printf("[webhook] refusing to deliver endpoint=%s: %v", ep.ID, secretErr)
+		return
+	}
+	sig := signPayload(secret, payloadBytes)
 
 	ctx, cancel := context.WithTimeout(context.Background(), deliveryTimeout)
 	defer cancel()
@@ -329,6 +436,23 @@ func (s *Service) processRetries() {
 // ============================================================================
 // Helpers
 // ============================================================================
+
+// generateSecret returns a new random signing secret with the whsec_ prefix.
+func generateSecret() (string, error) {
+	rawSecret := make([]byte, 32)
+	if _, err := rand.Read(rawSecret); err != nil {
+		return "", fmt.Errorf("failed to generate webhook secret: %w", err)
+	}
+	return secretPrefix + hex.EncodeToString(rawSecret), nil
+}
+
+// endpointSecret decrypts the signing secret stored for an endpoint.
+func (s *Service) endpointSecret(ep models.WebhookEndpoint) (string, error) {
+	if len(ep.SecretEnc) == 0 {
+		return "", fmt.Errorf("endpoint %s has no encrypted signing secret", ep.ID)
+	}
+	return s.cipher.Decrypt(ep.SecretEnc, ep.SecretKeyVersion)
+}
 
 // signPayload returns the HMAC-SHA256 hex signature of payload using the endpoint secret.
 func signPayload(secret string, payload []byte) string {

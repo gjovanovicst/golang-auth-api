@@ -260,3 +260,32 @@ SESSION_GROUP_KEYSYSPACE_NOTIF_ENABLED=true
 > **Redis requirement:** Real-time expiry detection requires the Redis server to be started with `--notify-keyspace-events Ex`. The bundled `docker-compose.yml` and `docker-compose.dev.yml` already include this flag. For externally managed Redis, add `notify-keyspace-events Ex` to your `redis.conf`.
 
 For architecture details and testing scenarios, see [Session Group Expiry Detection](session-group-expiry.md).
+
+## Webhooks
+
+Webhook signing secrets are encrypted at rest with AES-256-GCM. Unlike passwords, the
+secret must be recoverable to sign outgoing payloads, so it is stored as ciphertext
+(`secret_enc` + `secret_key_version`) and never as plaintext.
+
+| Variable | Required | Description |
+|---|---|---|
+| `WEBHOOK_SECRET_ENCRYPTION_KEY` | once endpoints exist | Base64-encoded 32-byte key used to encrypt and decrypt signing secrets |
+
+```dotenv
+# Generate once and keep it in your secret manager:
+#   openssl rand -base64 32
+WEBHOOK_SECRET_ENCRYPTION_KEY=Zx9m...base64...=
+```
+
+Behaviour:
+
+- Missing key with no webhook endpoints — the service starts, but creating an endpoint
+  fails with a clear error.
+- Missing key while rows already hold ciphertext — the service **refuses to start**
+  rather than delivering payloads it cannot sign.
+- Existing plaintext secrets are encrypted automatically at startup, then the legacy
+  `secret` column is emptied.
+- Rotating an endpoint's secret (`POST /admin/webhooks/:id/rotate`) writes a new
+  ciphertext and returns the plaintext once.
+
+See [Webhooks](user/integrate/13-webhooks.md) for the receiver side.

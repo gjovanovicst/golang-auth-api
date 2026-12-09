@@ -28,8 +28,30 @@ Via the admin API (global, `X-Admin-API-Key`) or the app API (scoped, `X-App-ID`
 | Toggle | `PUT /admin/webhooks/:id/toggle` | `PUT /app/:id/webhooks/:webhook_id/toggle` |
 | Delete | `DELETE /admin/webhooks/:id` | `DELETE /app/:id/webhooks/:webhook_id` |
 | Deliveries | `GET /admin/webhooks/:id/deliveries` | `GET /app/:id/webhooks/deliveries` |
+| Rotate secret | `POST /admin/webhooks/:id/rotate` | — |
 
 The same endpoints exist in the admin GUI under *Webhooks*.
+
+## Secret storage and rotation
+
+Signing secrets are stored encrypted: the database holds AES-256-GCM ciphertext in
+`secret_enc` plus a `secret_key_version`, never the plaintext. The plaintext is
+returned exactly once — by `POST /admin/webhooks/apps/:app_id` on creation and by
+`POST /admin/webhooks/:id/rotate` on rotation — and cannot be read back afterwards.
+
+Encryption needs `WEBHOOK_SECRET_ENCRYPTION_KEY` (base64-encoded 32 bytes). If the
+variable is missing while rows already store ciphertext, the API refuses to start
+instead of silently delivering unsigned payloads. Legacy plaintext rows are encrypted
+on startup, so upgrading needs no manual data migration:
+
+```bash
+# generate a key once, store it in your secret manager
+openssl rand -base64 32
+```
+
+Rotate an endpoint's secret when it leaks or on a schedule. The receiver must accept
+the new value before the next delivery, so rotate during a deploy where both secrets
+are accepted, then drop the old one.
 
 ## Delivery format
 

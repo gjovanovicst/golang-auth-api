@@ -68,6 +68,7 @@ Recent advisories are listed on the repository's
   - `/2fa/login-verify` — 5 requests/minute per IP, lockout after 10 attempts for 15 minutes
 - **In-Memory Fallback** — Rate limiting continues to function (per-instance) when Redis is unavailable
 - **API Key Authentication** — SHA-256 hashed API keys for admin and per-application access; raw keys shown once at creation
+- **Webhook Secret Encryption** — signing secrets are stored as AES-256-GCM ciphertext (`secret_enc`, key version per row); the plaintext is shown once at creation or rotation and the legacy `secret` column is emptied. The service refuses to start when the key is missing but rows depend on it
 - **Input Validation** — All request DTOs validated with struct tags; password fields capped at 128 characters to prevent bcrypt DoS
 - **Error Sanitization** — Internal error details never exposed to API clients
 

@@ -176,8 +176,20 @@ func main() {
 
 	// Initialize Webhook Service
 	webhookRepo := webhook.NewRepository(database.DB)
-	webhookService := webhook.NewService(webhookRepo)
+	webhookCipher, err := webhook.NewCipher(viper.GetString("WEBHOOK_SECRET_ENCRYPTION_KEY"))
+	if err != nil {
+		log.Fatalf("Invalid WEBHOOK_SECRET_ENCRYPTION_KEY: %v", err)
+	}
+	webhookService := webhook.NewService(webhookRepo, webhookCipher)
 	defer webhookService.Shutdown()
+	if err := webhookService.EnsureKeyMaterial(); err != nil {
+		log.Fatalf("[webhook] refusing to start: %v", err)
+	}
+	if migrated, err := webhookService.BackfillPlaintextSecrets(); err != nil {
+		log.Fatalf("[webhook] failed to encrypt legacy webhook secrets: %v", err)
+	} else if migrated > 0 {
+		log.Printf("[webhook] encrypted %d legacy webhook secret(s)", migrated)
+	}
 	webhookHandler := webhook.NewHandler(webhookService)
 
 	// Wire WebhookService into domain services
@@ -608,6 +620,7 @@ func main() {
 		adminRoutes.POST("/webhooks/apps/:app_id", webhookHandler.AdminCreateEndpoint)
 		adminRoutes.PUT("/webhooks/:id/toggle", webhookHandler.AdminToggleEndpoint)
 		adminRoutes.DELETE("/webhooks/:id", webhookHandler.AdminDeleteEndpoint)
+		adminRoutes.POST("/webhooks/:id/rotate", webhookHandler.AdminRotateEndpointSecret)
 		adminRoutes.GET("/webhooks/:id/deliveries", webhookHandler.AdminListDeliveriesByEndpoint)
 		adminRoutes.GET("/webhooks/apps/:app_id/deliveries", webhookHandler.AdminListDeliveriesByApp)
 

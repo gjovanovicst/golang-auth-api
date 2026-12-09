@@ -1,6 +1,7 @@
 package webhook
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/gjovanovicst/auth_api/pkg/dto"
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // Handler exposes webhook management endpoints.
@@ -238,6 +240,41 @@ func (h *Handler) AdminDeleteEndpoint(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, dto.MessageResponse{Message: "Webhook endpoint deleted"})
+}
+
+// AdminRotateEndpointSecret generates a new signing secret for a webhook endpoint.
+// @Summary Rotate webhook signing secret (admin)
+// @Description Generates a new signing secret, stores it encrypted and returns the plaintext once. The receiver must be updated before the next delivery.
+// @Tags Webhooks
+// @Produce json
+// @Param id path string true "Webhook endpoint ID"
+// @Success 200 {object} dto.CreateWebhookResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/webhooks/{id}/rotate [post]
+func (h *Handler) AdminRotateEndpointSecret(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid webhook id"})
+		return
+	}
+
+	ep, secret, svcErr := h.Service.RotateEndpointSecret(id)
+	if svcErr != nil {
+		if errors.Is(svcErr, gorm.ErrRecordNotFound) {
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Webhook endpoint not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to rotate the webhook secret"})
+		return
+	}
+
+	c.JSON(http.StatusOK, dto.CreateWebhookResponse{
+		Endpoint: toEndpointResponse(*ep),
+		Secret:   secret,
+	})
 }
 
 // AdminListDeliveriesByEndpoint returns delivery logs for a specific endpoint.

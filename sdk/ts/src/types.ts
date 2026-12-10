@@ -1,0 +1,95 @@
+/** Public types shared by the client. */
+
+export interface Tokens {
+	accessToken: string;
+	refreshToken: string;
+	/** Unix seconds, parsed from the access token's exp claim when it is a JWT. */
+	expiresAt?: number;
+}
+
+export interface User {
+	id: string;
+	email: string;
+	email_verified: boolean;
+	name?: string;
+	first_name?: string;
+	last_name?: string;
+	profile_picture?: string;
+	locale?: string;
+	two_fa_enabled: boolean;
+	two_fa_method?: string;
+	has_password: boolean;
+	roles?: string[];
+}
+
+export interface TwoFAChallenge {
+	tempToken: string;
+	method: string;
+	smsRecoveryAvailable: boolean;
+}
+
+export type LoginResult =
+	| { tokens: Tokens; challenge?: undefined }
+	| { tokens?: undefined; challenge: TwoFAChallenge };
+
+export interface TOTPSetup {
+	secret: string;
+	qrCodeUrl: string;
+}
+
+export interface OIDCConfiguration {
+	issuer: string;
+	authorization_endpoint: string;
+	token_endpoint: string;
+	userinfo_endpoint: string;
+	jwks_uri: string;
+	end_session_endpoint?: string;
+	scopes_supported?: string[];
+	response_types_supported?: string[];
+	code_challenge_methods_supported?: string[];
+}
+
+export interface OIDCTokens {
+	access_token: string;
+	refresh_token?: string;
+	id_token?: string;
+	token_type: string;
+	expires_in: number;
+	scope?: string;
+}
+
+export interface JWK {
+	kty: string;
+	kid?: string;
+	alg?: string;
+	use?: string;
+	n?: string;
+	e?: string;
+}
+
+export interface AuthorizationRequest {
+	clientId: string;
+	redirectUri: string;
+	scopes?: string[];
+	state?: string;
+	nonce?: string;
+	codeChallenge?: string;
+	prompt?: string;
+	loginHint?: string;
+}
+
+export interface ExchangeCodeParams {
+	code: string;
+	redirectUri: string;
+	clientId: string;
+	clientSecret?: string;
+	codeVerifier?: string;
+}
+
+/** Per-call options: abort support and extra headers. */
+export interface RequestOptions {
+	signal?: AbortSignal;
+	headers?: Record<string, string>;
+}
+
+export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;

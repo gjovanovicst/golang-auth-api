@@ -1,0 +1,44 @@
+{
+  "name": "@gjovanovicst/auth-api-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TypeScript client for the Auth API: auth flows, 2FA, OIDC helpers and typed responses.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    },
+    "./schemas": {
+      "types": "./dist/types/generated/api-types.d.ts",
+      "import": "./dist/esm/generated/api-types.js",
+      "require": "./dist/cjs/generated/api-types.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node test/client.test.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "types:generate": "node scripts/generate-types.mjs",
+    "types:check": "node scripts/generate-types.mjs --check",
+    "check": "npm run types:check && npm run typecheck && npm run build && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "typescript": "^5.9.3"
+  }
+}
+
+
+

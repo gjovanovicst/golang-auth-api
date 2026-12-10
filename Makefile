@@ -1,6 +1,6 @@
 # Auth API Makefile
 
-.PHONY: build run dev test check check-full e2e sdk-check coverage coverage-check fmt fmt-check vet clean air setup-admin docs-site site-serve
+.PHONY: build run dev test check check-full e2e sdk-check ts-check coverage coverage-check fmt fmt-check vet clean air setup-admin docs-site site-serve
 
 # Python interpreter used to build the documentation site.
 # Windows: `make docs-site PYTHON=python`
@@ -67,6 +67,10 @@ e2e:
 # Vet and test the Go SDK (it lives in its own module under sdk/go)
 sdk-check:
 	cd sdk/go && $(GO) vet ./... && $(GO) test ./... -count=1
+
+# Typecheck, build and test the TypeScript SDK (install once: cd sdk/ts && npm ci)
+ts-check:
+	cd sdk/ts && npm run check
 
 # Coverage from a full test run (needs PostgreSQL and Redis: `make docker-dev` first)
 coverage:
@@ -257,6 +261,7 @@ help:
 	@echo "  check-full           - check + lint + security (needs the scanners installed)"
 	@echo "  e2e                  - End-to-end smoke test against a running API (BASE_URL)"
 	@echo "  sdk-check            - Vet and test the Go SDK (sdk/go module)"
+	@echo "  ts-check             - Typecheck, build and test the TypeScript SDK"
 	@echo "  coverage             - Run the suite with a coverage profile and print the total"
 	@echo "  coverage-check       - Fail when coverage is below MIN_COVERAGE (default 4.0)"
 	@echo "  test-totp            - Run TOTP test (requires TEST_TOTP_SECRET env var)"
@@ -293,5 +298,7 @@ help:
 	@echo "  migrate-init         - Initialize migration tracking table"
 	@echo "  migrate-status-tracked - Show tracked migrations in database"
 	@echo "  migrate-mark-applied - Mark migration as applied (VERSION=... NAME=...)"
+
+
 
 

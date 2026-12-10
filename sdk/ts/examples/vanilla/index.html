@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Auth API TS client — vanilla example</title>
+		<style>
+			body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 3rem auto; padding: 0 1rem; }
+			label { display: block; margin-top: 0.75rem; font-size: 0.85rem; color: #555; }
+			input { width: 100%; padding: 0.5rem; box-sizing: border-box; }
+			button { margin-top: 1rem; padding: 0.5rem 1rem; }
+			pre { background: #f4f4f5; padding: 1rem; overflow: auto; min-height: 6rem; }
+		</style>
+	</head>
+	<body>
+		<h1>Auth API TS client</h1>
+		<p>
+			Run from <code>sdk/ts</code>: <code>python -m http.server 8081</code>, then open
+			<code>http://localhost:8081/examples/vanilla/</code>.
+		</p>
+
+		<label for="baseUrl">API base URL</label>
+		<input id="baseUrl" value="http://localhost:8080" />
+
+		<label for="appId">Application ID</label>
+		<input id="appId" value="00000000-0000-0000-0000-000000000001" />
+
+		<label for="email">Email</label>
+		<input id="email" value="sdk-example@example.com" />
+
+		<label for="password">Password</label>
+		<input id="password" type="password" value="Str0ng!Passw0rd" />
+
+		<button id="login">Log in</button>
+		<button id="profile">Profile</button>
+		<button id="logout">Log out</button>
+
+		<pre id="output">Not logged in.</pre>
+
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

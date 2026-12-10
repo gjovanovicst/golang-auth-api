@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Per-endpoint webhook retry policy** — an endpoint now carries `max_attempts` (1–10), `request_timeout_seconds` (1–60), `backoff` (`exponential`, `linear`, `fixed`) and `retry_disabled`, editable in the Admin GUI and through the admin/app API; the defaults (5 attempts, 10 s, exponential) reproduce the previous behaviour. A delivery that exhausts its budget is marked `dead_letter` instead of silently losing its schedule ([#27](https://github.com/gjovanovicst/golang-auth-api/issues/27)).
 
 ### Fixed
+- **`make setup-admin` output and failure modes** — `cmd/setup` connects with a silent GORM logger, so prompts and results are no longer buried under hundreds of AutoMigrate SQL lines. Every terminal state prints one `setup:` line, refusals exit non-zero, and a run that cannot prompt (no TTY) errors instead of silently cancelling; an existing username in non-interactive mode reports how to overwrite it. `GORM_LOG_LEVEL` (`silent`, `error`, `warn`, `info`) selects the GORM log level for the API too ([#41](https://github.com/gjovanovicst/golang-auth-api/issues/41)).
 - **App-scoped delivery history route** — `GET /app/{id}/webhooks/{endpoint_id}/deliveries` was documented and parsed `endpoint_id`, but the route was registered without the path parameter, so every call answered `400 Invalid endpoint ID`. The route now carries the parameter ([#28](https://github.com/gjovanovicst/golang-auth-api/issues/28)).
 
 ### Security

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/gjovanovicst/auth_api/pkg/models"
@@ -14,8 +15,15 @@ import (
 
 var DB *gorm.DB
 
-// ConnectDatabase establishes connection to PostgreSQL database
+// ConnectDatabase establishes connection to PostgreSQL database using the log level
+// selected by GORM_LOG_LEVEL (silent|error|warn|info, default info).
 func ConnectDatabase() {
+	ConnectDatabaseWithLogLevel(gormLogLevelFromEnv())
+}
+
+// ConnectDatabaseWithLogLevel connects with an explicit GORM log level. CLIs that
+// print their own prompts pass logger.Silent so SQL never buries the output.
+func ConnectDatabaseWithLogLevel(level logger.LogLevel) {
 	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable TimeZone=UTC",
 		os.Getenv("DB_HOST"),
 		os.Getenv("DB_USER"),
@@ -28,7 +36,7 @@ func ConnectDatabase() {
 		log.New(os.Stdout, "\r\n", log.LstdFlags), // io writer
 		logger.Config{
 			SlowThreshold:             time.Second, // Slow SQL threshold
-			LogLevel:                  logger.Info, // Log level
+			LogLevel:                  level,       // Log level
 			IgnoreRecordNotFoundError: true,        // Ignore ErrRecordNotFound error for logger
 			Colorful:                  true,        // Enable color
 		},
@@ -44,6 +52,21 @@ func ConnectDatabase() {
 	}
 
 	log.Println("Database connected successfully!")
+}
+
+// gormLogLevelFromEnv maps GORM_LOG_LEVEL onto a GORM logger level.
+// Unknown or empty values keep the historical Info level.
+func gormLogLevelFromEnv() logger.LogLevel {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("GORM_LOG_LEVEL"))) {
+	case "silent":
+		return logger.Silent
+	case "error":
+		return logger.Error
+	case "warn":
+		return logger.Warn
+	default:
+		return logger.Info
+	}
 }
 
 // MigrateDatabase runs GORM auto-migration for all models

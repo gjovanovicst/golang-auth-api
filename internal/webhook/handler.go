@@ -90,6 +90,34 @@ func parsePage(c *gin.Context) (int, int) {
 	return page, pageSize
 }
 
+// deliveryFilterFromQuery builds the delivery list filter. The endpoint/app scope
+// always comes from the URL path; the rest comes from the query string. When the
+// query is invalid it writes a 400 and returns ok=false.
+func deliveryFilterFromQuery(c *gin.Context, endpointID, appID *uuid.UUID) (DeliveryFilter, bool) {
+	filter, err := ParseDeliveryFilter(c.Request.URL.Query(), endpointID, appID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})
+		return DeliveryFilter{}, false
+	}
+	return filter, true
+}
+
+// adminAPIActor is the audit actor recorded for redeliveries triggered through
+// the Admin API, where the caller is identified by an API key rather than a user.
+const adminAPIActor = "admin-api-key"
+
+// writeRedeliverError maps redelivery errors onto HTTP responses.
+func writeRedeliverError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, ErrDeliveryNotFound), errors.Is(err, ErrEndpointNotFound):
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: err.Error()})
+	case errors.Is(err, ErrEndpointInactive):
+		c.JSON(http.StatusConflict, dto.ErrorResponse{Error: err.Error()})
+	default:
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to queue redelivery"})
+	}
+}
+
 // ============================================================================
 // Admin API endpoints (X-Admin-API-Key)
 // ============================================================================
@@ -306,6 +334,11 @@ func (h *Handler) AdminRotateEndpointSecret(c *gin.Context) {
 // @Param id path string true "Webhook Endpoint ID"
 // @Param page query int false "Page number" default(1)
 // @Param page_size query int false "Page size" default(20)
+// @Param status query string false "Filter by status" Enums(success, failed, pending, dead_letter)
+// @Param event_type query string false "Filter by event type"
+// @Param q query string false "Free-text search in the response body"
+// @Param from query string false "Lower bound, YYYY-MM-DD or RFC 3339"
+// @Param to query string false "Upper bound, YYYY-MM-DD (whole day) or RFC 3339"
 // @Success 200 {object} dto.WebhookDeliveryListResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -318,7 +351,11 @@ func (h *Handler) AdminListDeliveriesByEndpoint(c *gin.Context) {
 		return
 	}
 	page, pageSize := parsePage(c)
-	deliveries, total, svcErr := h.Service.ListDeliveriesByEndpoint(id, page, pageSize)
+	filter, ok := deliveryFilterFromQuery(c, &id, nil)
+	if !ok {
+		return
+	}
+	deliveries, total, svcErr := h.Service.ListDeliveriesByEndpoint(id, filter, page, pageSize)
 	if svcErr != nil {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to fetch delivery logs"})
 		return
@@ -344,6 +381,11 @@ func (h *Handler) AdminListDeliveriesByEndpoint(c *gin.Context) {
 // @Param app_id path string true "Application ID"
 // @Param page query int false "Page number" default(1)
 // @Param page_size query int false "Page size" default(20)
+// @Param status query string false "Filter by status" Enums(success, failed, pending, dead_letter)
+// @Param event_type query string false "Filter by event type"
+// @Param q query string false "Free-text search in the response body"
+// @Param from query string false "Lower bound, YYYY-MM-DD or RFC 3339"
+// @Param to query string false "Upper bound, YYYY-MM-DD (whole day) or RFC 3339"
 // @Success 200 {object} dto.WebhookDeliveryListResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -356,7 +398,11 @@ func (h *Handler) AdminListDeliveriesByApp(c *gin.Context) {
 		return
 	}
 	page, pageSize := parsePage(c)
-	deliveries, total, svcErr := h.Service.ListDeliveriesByApp(appID, page, pageSize)
+	filter, ok := deliveryFilterFromQuery(c, nil, &appID)
+	if !ok {
+		return
+	}
+	deliveries, total, svcErr := h.Service.ListDeliveriesByApp(appID, filter, page, pageSize)
 	if svcErr != nil {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to fetch delivery logs"})
 		return
@@ -371,6 +417,74 @@ func (h *Handler) AdminListDeliveriesByApp(c *gin.Context) {
 		Total:      total,
 		Page:       page,
 		PageSize:   pageSize,
+	})
+}
+
+// AdminRedeliverDelivery queues a stored delivery payload as a new attempt.
+// @Summary Redeliver a webhook delivery (admin)
+// @Description Re-sends the stored payload of a delivery as a new attempt with a fresh retry budget
+// @Tags Webhooks
+// @Produce json
+// @Param id path string true "Delivery ID"
+// @Success 202 {object} dto.WebhookRedeliverResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 409 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/webhooks/deliveries/{id}/redeliver [post]
+func (h *Handler) AdminRedeliverDelivery(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid delivery ID"})
+		return
+	}
+
+	queued, svcErr := h.Service.Redeliver(id, adminAPIActor)
+	if svcErr != nil {
+		writeRedeliverError(c, svcErr)
+		return
+	}
+
+	c.JSON(http.StatusAccepted, dto.WebhookRedeliverResponse{
+		Queued:          true,
+		DeliveryID:      queued.Attempt.ID.String(),
+		RedeliveredFrom: queued.Source.ID.String(),
+		EndpointID:      queued.Attempt.EndpointID.String(),
+		EventType:       queued.Attempt.EventType,
+		Attempt:         queued.Attempt.Attempt,
+	})
+}
+
+// AdminRedeliverFailedDeliveries queues one new attempt per permanently failed event.
+// @Summary Retry all failed deliveries of an endpoint (admin)
+// @Description Queues a new attempt for every event of the endpoint whose last attempt failed permanently
+// @Tags Webhooks
+// @Produce json
+// @Param id path string true "Webhook Endpoint ID"
+// @Success 202 {object} dto.WebhookBulkRedeliverResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 409 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/webhooks/{id}/redeliver-failed [post]
+func (h *Handler) AdminRedeliverFailedDeliveries(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid endpoint ID"})
+		return
+	}
+
+	queued, svcErr := h.Service.RedeliverAllFailed(id, adminAPIActor)
+	if svcErr != nil {
+		writeRedeliverError(c, svcErr)
+		return
+	}
+
+	c.JSON(http.StatusAccepted, dto.WebhookBulkRedeliverResponse{
+		EndpointID: id.String(),
+		Queued:     queued,
 	})
 }
 
@@ -533,12 +647,17 @@ func (h *Handler) AppDeleteEndpoint(c *gin.Context) {
 // @Param endpoint_id path string true "Webhook Endpoint ID"
 // @Param page query int false "Page number" default(1)
 // @Param page_size query int false "Page size" default(20)
+// @Param status query string false "Filter by status" Enums(success, failed, pending, dead_letter)
+// @Param event_type query string false "Filter by event type"
+// @Param q query string false "Free-text search in the response body"
+// @Param from query string false "Lower bound, YYYY-MM-DD or RFC 3339"
+// @Param to query string false "Upper bound, YYYY-MM-DD (whole day) or RFC 3339"
 // @Success 200 {object} dto.WebhookDeliveryListResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Security AppApiKey
 // @Router /app/{id}/webhooks/{endpoint_id}/deliveries [get]
 func (h *Handler) AppListDeliveries(c *gin.Context) {
-	_, err := uuid.Parse(c.Param("id"))
+	appID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid app ID"})
 		return
@@ -551,7 +670,11 @@ func (h *Handler) AppListDeliveries(c *gin.Context) {
 	}
 
 	page, pageSize := parsePage(c)
-	deliveries, total, svcErr := h.Service.ListDeliveriesByEndpoint(endpointID, page, pageSize)
+	filter, ok := deliveryFilterFromQuery(c, &endpointID, &appID)
+	if !ok {
+		return
+	}
+	deliveries, total, svcErr := h.Service.ListDeliveriesByEndpoint(endpointID, filter, page, pageSize)
 	if svcErr != nil {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to fetch delivery logs"})
 		return

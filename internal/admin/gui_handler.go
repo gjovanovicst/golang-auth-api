@@ -4,10 +4,12 @@ import (
 	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -6565,7 +6567,43 @@ func (h *GUIHandler) WebhookDeliveries(c *gin.Context) {
 		page = 1
 	}
 
-	deliveries, total, svcErr := h.WebhookService.ListDeliveriesByEndpoint(id, page, 20)
+	filter, ok := h.webhookDeliveryFilter(c, &id)
+	if !ok {
+		return
+	}
+
+	h.renderWebhookDeliveries(c, id, page, filter, "", false)
+}
+
+// webhookDeliveryFilter parses the delivery filters from the query string. On an
+// invalid query it renders the modal with an error and reports ok=false.
+func (h *GUIHandler) webhookDeliveryFilter(c *gin.Context, endpointID *uuid.UUID) (webhook.DeliveryFilter, bool) {
+	filter, err := webhook.ParseDeliveryFilter(c.Request.URL.Query(), endpointID, nil)
+	if err != nil {
+		c.HTML(http.StatusBadRequest, "webhook_deliveries", gin.H{"Error": err.Error()})
+		return webhook.DeliveryFilter{}, false
+	}
+	return filter, true
+}
+
+// webhookFilterQuery serialises the active filters so pagination and action links
+// keep them. It returns "" when no filter is set, otherwise a string starting with "&".
+func webhookFilterQuery(c *gin.Context) string {
+	values := url.Values{}
+	for _, key := range []string{"status", "event_type", "q", "from", "to"} {
+		if v := strings.TrimSpace(c.Query(key)); v != "" {
+			values.Set(key, v)
+		}
+	}
+	if len(values) == 0 {
+		return ""
+	}
+	return "&" + values.Encode()
+}
+
+// renderWebhookDeliveries renders the delivery modal body for a filter.
+func (h *GUIHandler) renderWebhookDeliveries(c *gin.Context, endpointID uuid.UUID, page int, filter webhook.DeliveryFilter, flash string, flashIsError bool) {
+	deliveries, total, svcErr := h.WebhookService.ListDeliveriesByEndpoint(endpointID, filter, page, 20)
 	if svcErr != nil {
 		c.HTML(http.StatusInternalServerError, "webhook_deliveries", gin.H{
 			"Error": "Failed to load delivery history",
@@ -6573,8 +6611,9 @@ func (h *GUIHandler) WebhookDeliveries(c *gin.Context) {
 		return
 	}
 
-	ep, _ := h.WebhookService.GetEndpoint(id)
+	ep, _ := h.WebhookService.GetEndpoint(endpointID)
 	totalPages := int(math.Ceil(float64(total) / float64(20)))
+	deadLetters, _ := h.WebhookService.CountTerminalFailures(endpointID)
 
 	c.HTML(http.StatusOK, "webhook_deliveries", gin.H{
 		"Endpoint":   ep,
@@ -6582,8 +6621,113 @@ func (h *GUIHandler) WebhookDeliveries(c *gin.Context) {
 		"Page":       page,
 		"TotalPages": totalPages,
 		"Total":      total,
-		"CSRFToken":  getCSRFToken(c),
+		"Status":     filter.Status,
+		"EventType":  filter.EventType,
+		"Search":     filter.Search,
+		"From":       strings.TrimSpace(c.Query("from")),
+		"To":         strings.TrimSpace(c.Query("to")),
+		"Filtered":   filter.HasFilters(),
+		// FilterQuery keeps the active filters on pagination and action links.
+		"FilterQuery": webhookFilterQuery(c),
+		// DeadLetterCount is an int so templates can compare it with gt.
+		"DeadLetterCount": int(deadLetters),
+		"Flash":           flash,
+		"FlashIsError":    flashIsError,
+		"CSRFToken":       getCSRFToken(c),
 	})
+}
+
+// WebhookRedeliver queues a stored delivery payload as a new attempt and re-renders
+// the delivery list so the operator sees the queued attempt immediately.
+// POST /gui/webhooks/deliveries/:id/redeliver
+func (h *GUIHandler) WebhookRedeliver(c *gin.Context) {
+	if h.WebhookService == nil {
+		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">Webhook service unavailable</div>`)
+		return
+	}
+
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.String(http.StatusBadRequest, `<div class="alert alert-danger m-3">Invalid delivery ID</div>`)
+		return
+	}
+
+	endpointID, epErr := uuid.Parse(c.Query("endpoint_id"))
+	if epErr != nil {
+		c.String(http.StatusBadRequest, `<div class="alert alert-danger m-3">Invalid webhook ID</div>`)
+		return
+	}
+
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if page < 1 {
+		page = 1
+	}
+
+	filter, ok := h.webhookDeliveryFilter(c, &endpointID)
+	if !ok {
+		return
+	}
+
+	queued, svcErr := h.WebhookService.Redeliver(id, getAdminUsername(c))
+	if svcErr != nil {
+		h.renderWebhookDeliveries(c, endpointID, page, filter, redeliverErrorMessage(svcErr), true)
+		return
+	}
+
+	flash := fmt.Sprintf("Redelivery queued: attempt #%d for %s.", queued.Attempt.Attempt, queued.Attempt.EventType)
+	h.renderWebhookDeliveries(c, endpointID, page, filter, flash, false)
+}
+
+// WebhookRedeliverFailed queues one new attempt per permanently failed event of an
+// endpoint and re-renders the delivery list.
+// POST /gui/webhooks/:id/redeliver-failed
+func (h *GUIHandler) WebhookRedeliverFailed(c *gin.Context) {
+	if h.WebhookService == nil {
+		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">Webhook service unavailable</div>`)
+		return
+	}
+
+	endpointID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.String(http.StatusBadRequest, `<div class="alert alert-danger m-3">Invalid webhook ID</div>`)
+		return
+	}
+
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if page < 1 {
+		page = 1
+	}
+
+	filter, ok := h.webhookDeliveryFilter(c, &endpointID)
+	if !ok {
+		return
+	}
+
+	queued, svcErr := h.WebhookService.RedeliverAllFailed(endpointID, getAdminUsername(c))
+	if svcErr != nil {
+		h.renderWebhookDeliveries(c, endpointID, page, filter, redeliverErrorMessage(svcErr), true)
+		return
+	}
+
+	flash := fmt.Sprintf("Queued %d delivery attempt(s) for redelivery.", queued)
+	if queued == 0 {
+		flash = "Nothing to retry: this endpoint has no permanently failed deliveries."
+	}
+	h.renderWebhookDeliveries(c, endpointID, page, filter, flash, false)
+}
+
+// redeliverErrorMessage turns a redelivery error into text for the GUI alert.
+func redeliverErrorMessage(err error) string {
+	switch {
+	case errors.Is(err, webhook.ErrDeliveryNotFound):
+		return "Delivery not found: it may have been deleted."
+	case errors.Is(err, webhook.ErrEndpointNotFound):
+		return "Webhook endpoint no longer exists."
+	case errors.Is(err, webhook.ErrEndpointInactive):
+		return "Webhook endpoint is inactive or deleted; activate it before redelivering."
+	default:
+		return "Failed to queue redelivery. Check the API logs for details."
+	}
 }
 
 // ============================================================

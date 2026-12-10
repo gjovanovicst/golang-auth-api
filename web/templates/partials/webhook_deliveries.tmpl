@@ -3,15 +3,68 @@
     {{if .Error}}
     <div class="alert alert-danger m-3">{{.Error}}</div>
     {{else}}
+    {{if .Flash}}
+    <div class="alert {{if .FlashIsError}}alert-danger{{else}}alert-success{{end}} alert-dismissible fade show m-3 mb-0 py-2" role="alert">
+        <small><i class="bi {{if .FlashIsError}}bi-exclamation-triangle{{else}}bi-check-circle{{end}} me-1"></i>{{.Flash}}</small>
+        <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {{end}}
     {{if .Endpoint}}
     <div class="px-3 pt-3 pb-2 border-bottom bg-body-secondary">
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <span class="badge bg-primary bg-opacity-10 text-primary font-monospace">{{.Endpoint.EventType}}</span>
             <code class="small text-muted">{{.Endpoint.URL}}</code>
-            <span class="ms-auto small text-muted">{{.Total}} total deliveries</span>
+            <span class="ms-auto small text-muted">{{.Total}} matching deliveries</span>
         </div>
     </div>
+
+    <!-- Filters. The form submits itself; the hidden event_type keeps an
+         API-supplied filter alive across submissions and pagination. -->
+    <form class="row g-2 align-items-end px-3 py-2 border-bottom bg-body-tertiary"
+          hx-get="/gui/webhooks/{{.Endpoint.ID}}/deliveries"
+          hx-target="#webhook-deliveries-modal-body"
+          hx-swap="innerHTML"
+          hx-trigger="submit, change">
+        <input type="hidden" name="event_type" value="{{.EventType}}">
+        <div class="col-6 col-md-2">
+            <label class="form-label mb-1 small text-muted" for="deliveryStatus">Status</label>
+            <select class="form-select form-select-sm" id="deliveryStatus" name="status">
+                <option value="">Any</option>
+                <option value="success" {{if eq .Status "success"}}selected{{end}}>Success</option>
+                <option value="pending" {{if eq .Status "pending"}}selected{{end}}>Pending retry</option>
+                <option value="failed" {{if eq .Status "failed"}}selected{{end}}>Failed</option>
+                <option value="dead_letter" {{if eq .Status "dead_letter"}}selected{{end}}>Dead letter</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label mb-1 small text-muted" for="deliveryFrom">From</label>
+            <input type="date" class="form-control form-control-sm" id="deliveryFrom" name="from" value="{{.From}}">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label mb-1 small text-muted" for="deliveryTo">To</label>
+            <input type="date" class="form-control form-control-sm" id="deliveryTo" name="to" value="{{.To}}">
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label mb-1 small text-muted" for="deliverySearch">Response contains</label>
+            <input type="search" class="form-control form-control-sm" id="deliverySearch" name="q"
+                   value="{{.Search}}" placeholder="e.g. timeout">
+        </div>
+        <div class="col-6 col-md-1">
+            <button class="btn btn-primary btn-sm w-100" type="submit" title="Apply filters">
+                <i class="bi bi-funnel"></i>
+            </button>
+        </div>
+        <div class="col-6 col-md-2">
+            <a class="btn btn-outline-secondary btn-sm w-100"
+               href="#"
+               hx-get="/gui/webhooks/{{.Endpoint.ID}}/deliveries"
+               hx-target="#webhook-deliveries-modal-body"
+               hx-swap="innerHTML"
+               title="Clear filters">Reset</a>
+        </div>
+    </form>
     {{end}}
+
     {{if .Deliveries}}
     <div class="table-responsive">
         <table class="table table-sm table-hover align-middle mb-0">
@@ -22,8 +75,10 @@
                     <th>Status</th>
                     <th>HTTP Code</th>
                     <th>Latency</th>
+                    <th>Next retry</th>
                     <th>Error</th>
-                    <th class="pe-3">Response Snippet</th>
+                    <th>Response Snippet</th>
+                    <th class="pe-3 text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -38,6 +93,10 @@
                     <td>
                         {{if .Success}}
                         <span class="badge bg-success bg-opacity-10 text-success"><i class="bi bi-check-circle me-1"></i>Success</span>
+                        {{else if .DeadLetter}}
+                        <span class="badge bg-danger bg-opacity-10 text-danger"><i class="bi bi-envelope-x me-1"></i>Dead letter</span>
+                        {{else if .NextRetryAt}}
+                        <span class="badge bg-warning bg-opacity-10 text-warning"><i class="bi bi-clock-history me-1"></i>Pending</span>
                         {{else}}
                         <span class="badge bg-danger bg-opacity-10 text-danger"><i class="bi bi-x-circle me-1"></i>Failed</span>
                         {{end}}
@@ -57,17 +116,36 @@
                         {{end}}
                     </td>
                     <td>
+                        {{if .NextRetryAt}}
+                        <small class="text-muted" title="{{deref .NextRetryAt}}">{{formatDateTime (deref .NextRetryAt)}}</small>
+                        {{else}}
+                        <span class="text-muted small">—</span>
+                        {{end}}
+                    </td>
+                    <td>
                         {{if .ErrorMessage}}
                         <small class="text-danger" title="{{.ErrorMessage}}">{{truncate .ErrorMessage 60}}</small>
                         {{else}}
                         <span class="text-muted small">—</span>
                         {{end}}
                     </td>
-                    <td class="pe-3">
+                    <td>
                         {{if .ResponseBody}}
                         <small class="text-muted font-monospace" title="{{.ResponseBody}}">{{truncate .ResponseBody 80}}</small>
                         {{else}}
                         <span class="text-muted small">—</span>
+                        {{end}}
+                    </td>
+                    <td class="pe-3 text-end">
+                        {{if not .Success}}
+                        <button class="btn btn-outline-warning btn-sm"
+                                hx-post="/gui/webhooks/deliveries/{{.ID}}/redeliver?endpoint_id={{$.Endpoint.ID}}{{$.FilterQuery}}&amp;page={{$.Page}}"
+                                hx-target="#webhook-deliveries-modal-body"
+                                hx-swap="innerHTML"
+                                hx-confirm="Re-send this stored payload as a new attempt?"
+                                title="Redeliver this payload">
+                            <i class="bi bi-arrow-repeat"></i>
+                        </button>
                         {{end}}
                     </td>
                 </tr>
@@ -84,13 +162,13 @@
             <ul class="pagination pagination-sm mb-0">
                 <li class="page-item {{if le .Page 1}}disabled{{end}}">
                     <a class="page-link" href="#"
-                       hx-get="/gui/webhooks/{{if .Endpoint}}{{.Endpoint.ID}}{{end}}/deliveries?page={{sub .Page 1}}"
+                       hx-get="/gui/webhooks/{{if .Endpoint}}{{.Endpoint.ID}}{{end}}/deliveries?page={{sub .Page 1}}{{.FilterQuery}}"
                        hx-target="#webhook-deliveries-modal-body"
                        hx-swap="innerHTML">Previous</a>
                 </li>
                 <li class="page-item {{if ge .Page .TotalPages}}disabled{{end}}">
                     <a class="page-link" href="#"
-                       hx-get="/gui/webhooks/{{if .Endpoint}}{{.Endpoint.ID}}{{end}}/deliveries?page={{add .Page 1}}"
+                       hx-get="/gui/webhooks/{{if .Endpoint}}{{.Endpoint.ID}}{{end}}/deliveries?page={{add .Page 1}}{{.FilterQuery}}"
                        hx-target="#webhook-deliveries-modal-body"
                        hx-swap="innerHTML">Next</a>
                 </li>
@@ -102,12 +180,27 @@
     {{else}}
     <div class="text-center py-5 text-muted">
         <i class="bi bi-list-check fs-1"></i>
+        {{if .Filtered}}
+        <p class="mt-2 mb-0">No deliveries match the current filters.</p>
+        {{else}}
         <p class="mt-2 mb-0">No deliveries recorded yet for this endpoint.</p>
+        {{end}}
     </div>
     {{end}}
     {{end}}
 </div>
-<div class="modal-footer border-0">
+<div class="modal-footer border-0 d-flex justify-content-between">
+    {{if and .Endpoint .DeadLetterCount}}
+    <button class="btn btn-warning btn-sm"
+            hx-post="/gui/webhooks/{{.Endpoint.ID}}/redeliver-failed?page={{.Page}}{{.FilterQuery}}"
+            hx-target="#webhook-deliveries-modal-body"
+            hx-swap="innerHTML"
+            hx-confirm="Queue a new attempt for every permanently failed delivery of this endpoint?">
+        <i class="bi bi-arrow-repeat me-1"></i>Retry all failed ({{.DeadLetterCount}})
+    </button>
+    {{else}}
+    <span></span>
+    {{end}}
     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
 </div>
 {{end}}

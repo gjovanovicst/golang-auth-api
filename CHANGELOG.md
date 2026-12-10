@@ -8,7 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Webhook delivery log: filters, dead-letter view and manual redelivery** — deliveries can be filtered by status (`success`, `failed`, `pending`, `dead_letter`), event type, response-body text and a date/time range, in the Admin GUI and the admin/app API. A failed delivery can be replayed individually (`POST /admin/webhooks/deliveries/{id}/redeliver`) or in bulk per endpoint (`POST /admin/webhooks/{id}/redeliver-failed`), each replay starting a fresh retry budget and writing a `WEBHOOK_REDELIVERED` audit entry ([#28](https://github.com/gjovanovicst/golang-auth-api/issues/28)).
 - **Per-endpoint webhook retry policy** — an endpoint now carries `max_attempts` (1–10), `request_timeout_seconds` (1–60), `backoff` (`exponential`, `linear`, `fixed`) and `retry_disabled`, editable in the Admin GUI and through the admin/app API; the defaults (5 attempts, 10 s, exponential) reproduce the previous behaviour. A delivery that exhausts its budget is marked `dead_letter` instead of silently losing its schedule ([#27](https://github.com/gjovanovicst/golang-auth-api/issues/27)).
+
+### Fixed
+- **App-scoped delivery history route** — `GET /app/{id}/webhooks/{endpoint_id}/deliveries` was documented and parsed `endpoint_id`, but the route was registered without the path parameter, so every call answered `400 Invalid endpoint ID`. The route now carries the parameter ([#28](https://github.com/gjovanovicst/golang-auth-api/issues/28)).
 
 ### Security
 - **Webhook signing secrets are encrypted at rest** — `webhook_endpoints.secret_enc` now holds AES-256-GCM ciphertext with a `secret_key_version`, instead of the plaintext `whsec_…` value in `secret`. Existing plaintext rows are encrypted by an idempotent backfill at startup; the API refuses to start when `WEBHOOK_SECRET_ENCRYPTION_KEY` is missing while encrypted rows exist, and endpoint creation fails closed without a key. Adds `POST /admin/webhooks/{id}/rotate` to issue a new secret and show it once ([#26](https://github.com/gjovanovicst/golang-auth-api/issues/26)).

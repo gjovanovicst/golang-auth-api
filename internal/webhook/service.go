@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -17,12 +18,34 @@ import (
 
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 const (
 	retryWorkerPoll  = 30 * time.Second
 	maxResponseBytes = 1024 // Store first 1 KB of response body
 	secretPrefix     = "whsec_"
+
+	// redeliverBatchLimit caps how many terminal failures one "retry all" call
+	// inspects, and how many attempts it may queue. Both are deliberately small:
+	// a bulk redelivery is an operator action, not a replay engine.
+	redeliverBatchLimit = 200
+	maxBulkRedeliveries = 50
+
+	// auditEventRedelivered is the activity log event type written for every
+	// manual redelivery, so operators can trace who replayed what.
+	auditEventRedelivered = "WEBHOOK_REDELIVERED"
+	auditSeverity         = "IMPORTANT"
+)
+
+// Errors returned by the redelivery paths. Handlers map them onto HTTP statuses.
+var (
+	// ErrDeliveryNotFound means no delivery row carries the requested ID.
+	ErrDeliveryNotFound = errors.New("delivery not found")
+	// ErrEndpointNotFound means the endpoint the delivery belongs to no longer exists.
+	ErrEndpointNotFound = errors.New("webhook endpoint not found")
+	// ErrEndpointInactive means the endpoint was deleted or switched off.
+	ErrEndpointInactive = errors.New("webhook endpoint is inactive")
 )
 
 // Service manages webhook endpoint registration, event dispatching, HMAC signing,
@@ -230,25 +253,169 @@ func (s *Service) EnsureKeyMaterial() error {
 // ============================================================================
 
 // ListDeliveriesByEndpoint returns paginated delivery history for an endpoint.
-func (s *Service) ListDeliveriesByEndpoint(endpointID uuid.UUID, page, pageSize int) ([]models.WebhookDelivery, int64, error) {
-	if page < 1 {
-		page = 1
-	}
-	if pageSize < 1 || pageSize > 100 {
-		pageSize = 20
-	}
-	return s.repo.GetDeliveriesByEndpoint(endpointID, page, pageSize)
+// The EndpointID of the filter is always taken from the argument, so a caller
+// cannot widen the query through a query parameter. An AppID already present in
+// the filter is kept: it only narrows the result further.
+func (s *Service) ListDeliveriesByEndpoint(endpointID uuid.UUID, filter DeliveryFilter, page, pageSize int) ([]models.WebhookDelivery, int64, error) {
+	filter.EndpointID = &endpointID
+	page, pageSize = normalizePage(page, pageSize)
+	return s.repo.ListDeliveries(filter, page, pageSize)
 }
 
 // ListDeliveriesByApp returns paginated delivery history across all endpoints for an app.
-func (s *Service) ListDeliveriesByApp(appID uuid.UUID, page, pageSize int) ([]models.WebhookDelivery, int64, error) {
+func (s *Service) ListDeliveriesByApp(appID uuid.UUID, filter DeliveryFilter, page, pageSize int) ([]models.WebhookDelivery, int64, error) {
+	filter.AppID = &appID
+	page, pageSize = normalizePage(page, pageSize)
+	return s.repo.ListDeliveries(filter, page, pageSize)
+}
+
+// CountTerminalFailures reports how many attempts of an endpoint will not run again.
+func (s *Service) CountTerminalFailures(endpointID uuid.UUID) (int64, error) {
+	return s.repo.CountTerminalFailures(endpointID)
+}
+
+func normalizePage(page, pageSize int) (int, int) {
 	if page < 1 {
 		page = 1
 	}
 	if pageSize < 1 || pageSize > 100 {
 		pageSize = 20
 	}
-	return s.repo.GetDeliveriesByApp(appID, page, pageSize)
+	return page, pageSize
+}
+
+// ============================================================================
+// Manual redelivery
+// ============================================================================
+
+// QueuedDelivery is the result of a manual redelivery: the source attempt that
+// was replayed and the fresh attempt that was queued for it.
+type QueuedDelivery struct {
+	Source  models.WebhookDelivery
+	Attempt models.WebhookDelivery
+}
+
+// Redeliver re-sends the stored payload of a delivery as a new attempt.
+//
+// The new attempt starts a fresh retry budget (attempt number 1) so a manual
+// replay is not immediately dead-lettered by the budget the original attempt
+// already spent. The source row is left untouched; the audit trail records both.
+func (s *Service) Redeliver(deliveryID uuid.UUID, actor string) (*QueuedDelivery, error) {
+	source, err := s.repo.GetDeliveryByID(deliveryID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrDeliveryNotFound
+		}
+		return nil, err
+	}
+
+	ep, err := s.repo.GetEndpointByID(source.EndpointID)
+	if err != nil || ep == nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrEndpointNotFound
+		}
+		return nil, err
+	}
+	if ep.DeletedAt != nil || !ep.IsActive {
+		return nil, ErrEndpointInactive
+	}
+
+	attempt := newAttempt(*source)
+	go s.deliver(*ep, &attempt, []byte(attempt.Payload))
+
+	s.auditRedelivery(*ep, *source, attempt, actor, false)
+
+	return &QueuedDelivery{Source: *source, Attempt: attempt}, nil
+}
+
+// RedeliverAllFailed queues one new attempt for every event of an endpoint whose
+// last attempt failed permanently. Attempts of the same event share a payload, so
+// only the newest failure per payload is replayed — otherwise one broken event
+// with five attempts would produce five deliveries.
+func (s *Service) RedeliverAllFailed(endpointID uuid.UUID, actor string) (int, error) {
+	ep, err := s.repo.GetEndpointByID(endpointID)
+	if err != nil || ep == nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return 0, ErrEndpointNotFound
+		}
+		return 0, err
+	}
+	if ep.DeletedAt != nil || !ep.IsActive {
+		return 0, ErrEndpointInactive
+	}
+
+	failures, err := s.repo.ListTerminalFailures(endpointID, redeliverBatchLimit)
+	if err != nil {
+		return 0, err
+	}
+
+	seen := make(map[string]struct{}, len(failures))
+	queued := 0
+	for _, source := range failures {
+		if queued >= maxBulkRedeliveries {
+			break
+		}
+		if _, duplicate := seen[source.Payload]; duplicate {
+			continue
+		}
+		seen[source.Payload] = struct{}{}
+
+		attempt := newAttempt(source)
+		go s.deliver(*ep, &attempt, []byte(attempt.Payload))
+		s.auditRedelivery(*ep, source, attempt, actor, true)
+		queued++
+	}
+
+	return queued, nil
+}
+
+// newAttempt builds the delivery row for a manual replay.
+func newAttempt(source models.WebhookDelivery) models.WebhookDelivery {
+	return models.WebhookDelivery{
+		ID:         uuid.New(),
+		EndpointID: source.EndpointID,
+		AppID:      source.AppID,
+		EventType:  source.EventType,
+		Payload:    source.Payload,
+		Attempt:    1,
+	}
+}
+
+// auditRedelivery records a WEBHOOK_REDELIVERED activity log entry. Audit failures
+// never fail the redelivery itself: the attempt is already queued at that point.
+func (s *Service) auditRedelivery(ep models.WebhookEndpoint, source, attempt models.WebhookDelivery, actor string, bulk bool) {
+	if actor == "" {
+		actor = "unknown"
+	}
+	details, err := json.Marshal(map[string]interface{}{
+		"endpoint_id":         ep.ID.String(),
+		"event_type":          ep.EventType,
+		"delivery_id":         source.ID.String(),
+		"new_delivery_id":     attempt.ID.String(),
+		"source_attempt":      source.Attempt,
+		"redelivered_attempt": attempt.Attempt,
+		"bulk":                bulk,
+		"actor":               actor,
+	})
+	if err != nil {
+		log.Printf("[webhook] failed to marshal redelivery audit details for delivery %s: %v", source.ID, err)
+		return
+	}
+
+	entry := &models.ActivityLog{
+		AppID:     ep.AppID,
+		EventType: auditEventRedelivered,
+		Timestamp: time.Now().UTC(),
+		Severity:  auditSeverity,
+		Details:   details,
+	}
+	if actorID, parseErr := uuid.Parse(actor); parseErr == nil {
+		entry.UserID = actorID
+	}
+
+	if err := s.repo.CreateActivityLog(entry); err != nil {
+		log.Printf("[webhook] failed to record redelivery audit for delivery %s: %v", source.ID, err)
+	}
 }
 
 // ============================================================================

@@ -266,6 +266,39 @@ jobs:
           go test ./... -count=1
           go build ./...
 
+  ts-sdk:
+    name: TypeScript SDK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk/ts
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: sdk/ts/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check generated schema types
+        run: npm run types:check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build ESM + CJS + declarations
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
   deploy-staging:
     name: Deploy to Staging
     runs-on: ubuntu-latest
@@ -321,5 +354,6 @@ jobs:
           # Here you would add your actual deployment commands
           # For example, using kubectl, docker-compose, or cloud provider CLI
           echo "Production deployment completed successfully"
+
 
 

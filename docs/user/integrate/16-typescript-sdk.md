@@ -1,0 +1,130 @@
+# TypeScript client
+
+A dependency-free TypeScript client for the public API, shipped as ESM + CJS with type
+declarations. It uses the platform `fetch` and Web Crypto, so it runs in browsers,
+Node 20+, Deno and edge runtimes.
+
+The package lives in `sdk/ts` and is built from source while it is unpublished:
+
+```bash
+cd sdk/ts
+npm ci
+npm run build          # dist/esm, dist/cjs, dist/types
+
+# in your app
+npm install ../../path/to/sdk/ts
+```
+
+```ts
+import { AuthClient } from "@gjovanovicst/auth-api-client";
+
+const client = new AuthClient({
+	baseUrl: "https://auth.example.com",
+	appId: "00000000-0000-0000-0000-000000000001",
+	// storage: new WebStorageTokenStorage(localStorage) — the default is in-memory
+});
+```
+
+Every call returns a promise; every request carries `X-App-ID`. Pass `{ signal }` as the
+last argument of any method to cancel it.
+
+## Log in
+
+```ts
+const result = await client.login("user@example.com", "Str0ng!Passw0rd");
+
+if (result.challenge) {
+	const code = await askTheUser();
+	await client.verify2FALogin(result.challenge.tempToken, code);
+}
+
+const user = await client.profile();
+```
+
+Tokens live in a `TokenStorage` (`load` / `save` / `clear`). `MemoryTokenStorage` is the
+default; `WebStorageTokenStorage` persists them in `localStorage`, which any script on
+the origin can read — use it only if that trade-off is acceptable, otherwise keep tokens
+in memory and proxy through your backend.
+
+When a request answers `401` and a refresh token is stored, the client refreshes **once**
+and retries. Concurrent requests share a single refresh request; if the refresh fails the
+store is cleared and the original error is thrown.
+
+| Method | Endpoint |
+|---|---|
+| `register`, `verifyEmail`, `resendVerification` | `/register`, `/verify-email`, `/resend-verification` |
+| `login`, `verify2FALogin`, `refresh`, `logout`, `profile` | `/login`, `/2fa/login-verify`, `/refresh-token`, `/logout`, `/profile` |
+| `forgotPassword`, `resetPassword` | `/forgot-password`, `/reset-password` |
+| `generateTotp`, `verifyTotpSetup`, `enableTwoFactor`, `disableTwoFactor` | `/2fa/...` |
+
+## OIDC with PKCE
+
+```ts
+import { generatePkce, randomState } from "@gjovanovicst/auth-api-client";
+
+const config = await client.oidcDiscovery();
+const pkce = await generatePkce();
+
+const url = client.authorizationUrl(config, {
+	clientId: "my-spa",
+	redirectUri: window.location.origin + "/callback",
+	state: randomState(),
+	codeChallenge: pkce.challenge,
+});
+window.location.assign(url);
+
+// on /callback
+const tokens = await client.exchangeCode(config, {
+	code: new URL(location.href).searchParams.get("code")!,
+	redirectUri: window.location.origin + "/callback",
+	clientId: "my-spa",
+	codeVerifier: sessionStorage.getItem("pkce")!,
+});
+const claims = await client.userinfo(config, tokens.access_token);
+const keys = await client.jwks(config); // cached for five minutes
+```
+
+`authorizationUrl` is pure — no request is made. OIDC calls skip `X-App-ID`; the
+application is part of the issuer path.
+
+## Errors, retries, timeouts
+
+Non-2xx responses throw `ApiError` with `status`, `message`, `requestId` and `body`;
+`ApiError.isStatus(err, 409)` is the shorthand. Idempotent `GET`s are retried twice on
+`429`/`5xx` (honouring `Retry-After`); writes are never retried. `timeoutMs` defaults to
+30 s and is combined with your `signal`.
+
+```ts
+try {
+	await client.register(email, password);
+} catch (error) {
+	if (ApiError.isStatus(error, 409)) {
+		// already registered
+	}
+}
+```
+
+## Schema types
+
+`npm run types:generate` turns `docs/swagger.json` into interfaces under the
+`@gjovanovicst/auth-api-client/schemas` subpath; CI fails when the file is stale.
+
+```ts
+import type { LoginRequest, UserResponse } from "@gjovanovicst/auth-api-client/schemas";
+```
+
+## Example and tests
+
+The vanilla example runs against a local stack with no bundler:
+
+```bash
+make docker-dev
+cd sdk/ts && npm run build && python -m http.server 8081
+# open http://localhost:8081/examples/vanilla/
+```
+
+`npm test` runs 14 tests with the built-in `node:test` runner against stubbed `fetch`
+calls — token storage, the 2FA challenge, refresh-on-401 and the single-flight refresh,
+logout, retry policy, error mapping, abort handling and the OIDC helpers. CI runs
+`types:check`, `typecheck`, `build` and `test` in the `TypeScript SDK` job
+(`make ts-check` locally after `npm ci`).

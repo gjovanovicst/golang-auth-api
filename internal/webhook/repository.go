@@ -151,38 +151,61 @@ func (r *Repository) CreateDelivery(d *models.WebhookDelivery) error {
 	return r.db.Create(d).Error
 }
 
-// GetDeliveriesByEndpoint returns delivery history for a specific endpoint, paginated.
-func (r *Repository) GetDeliveriesByEndpoint(endpointID uuid.UUID, page, pageSize int) ([]models.WebhookDelivery, int64, error) {
+// GetDeliveryByID returns a single delivery attempt by primary key.
+func (r *Repository) GetDeliveryByID(id uuid.UUID) (*models.WebhookDelivery, error) {
+	var delivery models.WebhookDelivery
+	if err := r.db.First(&delivery, "id = ?", id).Error; err != nil {
+		return nil, err
+	}
+	return &delivery, nil
+}
+
+// ListDeliveries returns delivery attempts matching the filter, newest first.
+func (r *Repository) ListDeliveries(filter DeliveryFilter, page, pageSize int) ([]models.WebhookDelivery, int64, error) {
 	var deliveries []models.WebhookDelivery
 	var total int64
 
-	query := r.db.Model(&models.WebhookDelivery{}).Where("endpoint_id = ?", endpointID)
-	if err := query.Count(&total).Error; err != nil {
+	countQuery := filter.apply(r.db.Model(&models.WebhookDelivery{}))
+	if err := countQuery.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
 	offset := (page - 1) * pageSize
-	if err := query.Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&deliveries).Error; err != nil {
+	dataQuery := filter.apply(r.db.Model(&models.WebhookDelivery{}))
+	if err := dataQuery.Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&deliveries).Error; err != nil {
 		return nil, 0, err
 	}
+
 	return deliveries, total, nil
 }
 
-// GetDeliveriesByApp returns delivery history across all endpoints for an app, paginated.
-func (r *Repository) GetDeliveriesByApp(appID uuid.UUID, page, pageSize int) ([]models.WebhookDelivery, int64, error) {
+// ListTerminalFailures returns failed attempts that will not run again: dead letters
+// and failures that never got a retry scheduled. Results are newest first so the
+// caller can keep the latest payload for each event.
+func (r *Repository) ListTerminalFailures(endpointID uuid.UUID, limit int) ([]models.WebhookDelivery, error) {
 	var deliveries []models.WebhookDelivery
+	if err := r.db.
+		Where("endpoint_id = ? AND success = ? AND (dead_letter = ? OR next_retry_at IS NULL)", endpointID, false, true).
+		Order("created_at DESC").
+		Limit(limit).
+		Find(&deliveries).Error; err != nil {
+		return nil, err
+	}
+	return deliveries, nil
+}
+
+// CountTerminalFailures counts the attempts that will not run again for an endpoint.
+func (r *Repository) CountTerminalFailures(endpointID uuid.UUID) (int64, error) {
 	var total int64
+	err := r.db.Model(&models.WebhookDelivery{}).
+		Where("endpoint_id = ? AND success = ? AND (dead_letter = ? OR next_retry_at IS NULL)", endpointID, false, true).
+		Count(&total).Error
+	return total, err
+}
 
-	query := r.db.Model(&models.WebhookDelivery{}).Where("app_id = ?", appID)
-	if err := query.Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-
-	offset := (page - 1) * pageSize
-	if err := query.Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&deliveries).Error; err != nil {
-		return nil, 0, err
-	}
-	return deliveries, total, nil
+// CreateActivityLog persists an audit trail entry.
+func (r *Repository) CreateActivityLog(entry *models.ActivityLog) error {
+	return r.db.Create(entry).Error
 }
 
 // GetPendingRetries returns all delivery records where next_retry_at <= now and success = false.

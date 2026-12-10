@@ -623,6 +623,8 @@ func main() {
 		adminRoutes.POST("/webhooks/:id/rotate", webhookHandler.AdminRotateEndpointSecret)
 		adminRoutes.GET("/webhooks/:id/deliveries", webhookHandler.AdminListDeliveriesByEndpoint)
 		adminRoutes.GET("/webhooks/apps/:app_id/deliveries", webhookHandler.AdminListDeliveriesByApp)
+		adminRoutes.POST("/webhooks/deliveries/:id/redeliver", webhookHandler.AdminRedeliverDelivery)
+		adminRoutes.POST("/webhooks/:id/redeliver-failed", webhookHandler.AdminRedeliverFailedDeliveries)
 
 		// User Import/Export (Admin)
 		adminRoutes.GET("/users/export", adminHandler.ExportUsers)
@@ -656,7 +658,7 @@ func main() {
 		appRoutes.POST("/webhooks", webhookHandler.AppCreateEndpoint)
 		appRoutes.PUT("/webhooks/:webhook_id/toggle", webhookHandler.AppToggleEndpoint)
 		appRoutes.DELETE("/webhooks/:webhook_id", webhookHandler.AppDeleteEndpoint)
-		appRoutes.GET("/webhooks/deliveries", webhookHandler.AppListDeliveries)
+		appRoutes.GET("/webhooks/:endpoint_id/deliveries", webhookHandler.AppListDeliveries)
 	}
 
 	// GUI routes (Admin web interface)
@@ -908,6 +910,8 @@ func main() {
 			guiAuth.DELETE("/webhooks/:id", guiHandler.WebhookDelete)
 			guiAuth.PUT("/webhooks/:id/toggle", guiHandler.WebhookToggle)
 			guiAuth.GET("/webhooks/:id/deliveries", guiHandler.WebhookDeliveries)
+			guiAuth.POST("/webhooks/deliveries/:id/redeliver", guiHandler.WebhookRedeliver)
+			guiAuth.POST("/webhooks/:id/redeliver-failed", guiHandler.WebhookRedeliverFailed)
 
 			// OIDC client management (GUI)
 			guiAuth.GET("/oidc-clients", guiHandler.OIDCClientsPage)

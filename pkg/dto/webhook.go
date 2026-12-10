@@ -82,3 +82,24 @@ type WebhookDeliveryListResponse struct {
 	Page       int                       `json:"page" example:"1"`
 	PageSize   int                       `json:"page_size" example:"20"`
 }
+
+// ============================================================================
+// Webhook Redelivery DTOs
+// ============================================================================
+
+// WebhookRedeliverResponse reports the attempt queued by a manual redelivery.
+// The new attempt starts a fresh retry budget, so Attempt is 1 again.
+type WebhookRedeliverResponse struct {
+	Queued          bool   `json:"queued" example:"true"`
+	DeliveryID      string `json:"delivery_id" example:"550e8400-e29b-41d4-a716-446655440000"`      // new attempt
+	RedeliveredFrom string `json:"redelivered_from" example:"550e8400-e29b-41d4-a716-446655440001"` // source attempt
+	EndpointID      string `json:"endpoint_id" example:"550e8400-e29b-41d4-a716-446655440002"`
+	EventType       string `json:"event_type" example:"user.registered"`
+	Attempt         int    `json:"attempt" example:"1"`
+}
+
+// WebhookBulkRedeliverResponse reports how many events a "retry all failed" call queued.
+type WebhookBulkRedeliverResponse struct {
+	EndpointID string `json:"endpoint_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Queued     int    `json:"queued" example:"3"`
+}

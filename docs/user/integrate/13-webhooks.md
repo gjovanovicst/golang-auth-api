@@ -27,7 +27,9 @@ Via the admin API (global, `X-Admin-API-Key`) or the app API (scoped, `X-App-ID`
 | Create | `POST /admin/webhooks/apps/:app_id` | `POST /app/:id/webhooks` |
 | Toggle | `PUT /admin/webhooks/:id/toggle` | `PUT /app/:id/webhooks/:webhook_id/toggle` |
 | Delete | `DELETE /admin/webhooks/:id` | `DELETE /app/:id/webhooks/:webhook_id` |
-| Deliveries | `GET /admin/webhooks/:id/deliveries` | `GET /app/:id/webhooks/deliveries` |
+| Deliveries | `GET /admin/webhooks/:id/deliveries` | `GET /app/:id/webhooks/:endpoint_id/deliveries` |
+| Redeliver one attempt | `POST /admin/webhooks/deliveries/:id/redeliver` | — |
+| Retry all failed | `POST /admin/webhooks/:id/redeliver-failed` | — |
 | Rotate secret | `POST /admin/webhooks/:id/rotate` | — |
 
 The same endpoints exist in the admin GUI under *Webhooks*.
@@ -103,6 +105,42 @@ When the attempt budget is spent — or retries are disabled — the last delive
 `dead_letter: true` and no further attempt is scheduled. A dead letter is a normal
 outcome, not an error: the receiver never accepted the payload. Endpoints can be disabled
 without deleting their history.
+
+## Filtering the delivery log and redelivering
+
+The deliveries endpoints accept the same filters the GUI offers, and they survive
+pagination:
+
+| Parameter | Values | Meaning |
+|---|---|---|
+| `status` | `success`, `pending`, `failed`, `dead_letter` | Mutually exclusive outcome of the attempt |
+| `event_type` | e.g. `user.registered` | Narrows an app-wide list to one event |
+| `q` | free text | Case-insensitive search inside the response body |
+| `from`, `to` | `YYYY-MM-DD` or RFC 3339 | Creation time range; a bare `to` date covers the whole day |
+
+`pending` means a retry is still scheduled; `failed` means the attempt will not run
+again (dead letter, or no retry was ever scheduled).
+
+After fixing a receiver, replay the stored payload instead of waiting for the next real
+event:
+
+```bash
+# one attempt (also available per row in the GUI)
+curl -X POST -H "X-Admin-API-Key: $ADMIN_API_KEY" \
+  http://localhost:8080/admin/webhooks/deliveries/<delivery-id>/redeliver
+
+# every event of an endpoint whose last attempt failed permanently
+curl -X POST -H "X-Admin-API-Key: $ADMIN_API_KEY" \
+  http://localhost:8080/admin/webhooks/<endpoint-id>/redeliver-failed
+```
+
+A redelivery creates a **new** delivery row with a fresh retry budget (attempt #1) and
+leaves the original attempt untouched, so the history stays auditable. Attempts of the
+same event share a payload, so *retry all failed* replays the newest failure of each
+payload once, up to 50 events per call. Both actions write a `WEBHOOK_REDELIVERED`
+entry to the activity log with the endpoint, both delivery IDs and the acting admin
+(user or `admin-api-key`).
+
 
 ## Choosing between webhooks and polling
 

@@ -1678,6 +1678,15 @@ definitions:
     required:
     - code
     type: object
+  dto.WebhookBulkRedeliverResponse:
+    properties:
+      endpoint_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      queued:
+        example: 3
+        type: integer
+    type: object
   dto.WebhookDeliveryListResponse:
     properties:
       deliveries:
@@ -1785,6 +1794,29 @@ definitions:
         type: string
       url:
         example: https://your-app.com/webhooks/auth
+        type: string
+    type: object
+  dto.WebhookRedeliverResponse:
+    properties:
+      attempt:
+        example: 1
+        type: integer
+      delivery_id:
+        description: new attempt
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      endpoint_id:
+        example: 550e8400-e29b-41d4-a716-446655440002
+        type: string
+      event_type:
+        example: user.registered
+        type: string
+      queued:
+        example: true
+        type: boolean
+      redelivered_from:
+        description: source attempt
+        example: 550e8400-e29b-41d4-a716-446655440001
         type: string
     type: object
   oidc.JWK:
@@ -2916,6 +2948,31 @@ paths:
         in: query
         name: page_size
         type: integer
+      - description: Filter by status
+        enum:
+        - success
+        - failed
+        - pending
+        - dead_letter
+        in: query
+        name: status
+        type: string
+      - description: Filter by event type
+        in: query
+        name: event_type
+        type: string
+      - description: Free-text search in the response body
+        in: query
+        name: q
+        type: string
+      - description: Lower bound, YYYY-MM-DD or RFC 3339
+        in: query
+        name: from
+        type: string
+      - description: Upper bound, YYYY-MM-DD (whole day) or RFC 3339
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -4931,6 +4988,31 @@ paths:
         in: query
         name: page_size
         type: integer
+      - description: Filter by status
+        enum:
+        - success
+        - failed
+        - pending
+        - dead_letter
+        in: query
+        name: status
+        type: string
+      - description: Filter by event type
+        in: query
+        name: event_type
+        type: string
+      - description: Free-text search in the response body
+        in: query
+        name: q
+        type: string
+      - description: Lower bound, YYYY-MM-DD or RFC 3339
+        in: query
+        name: from
+        type: string
+      - description: Upper bound, YYYY-MM-DD (whole day) or RFC 3339
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -4949,6 +5031,44 @@ paths:
       security:
       - AdminApiKey: []
       summary: List delivery logs for endpoint (admin)
+      tags:
+      - Webhooks
+  /admin/webhooks/{id}/redeliver-failed:
+    post:
+      description: Queues a new attempt for every event of the endpoint whose last
+        attempt failed permanently
+      parameters:
+      - description: Webhook Endpoint ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/dto.WebhookBulkRedeliverResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Retry all failed deliveries of an endpoint (admin)
       tags:
       - Webhooks
   /admin/webhooks/{id}/rotate:
@@ -5020,6 +5140,44 @@ paths:
       security:
       - AdminApiKey: []
       summary: Toggle webhook endpoint active state (admin)
+      tags:
+      - Webhooks
+  /admin/webhooks/deliveries/{id}/redeliver:
+    post:
+      description: Re-sends the stored payload of a delivery as a new attempt with
+        a fresh retry budget
+      parameters:
+      - description: Delivery ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/dto.WebhookRedeliverResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Redeliver a webhook delivery (admin)
       tags:
       - Webhooks
   /app-config/{app_id}:
@@ -5174,6 +5332,31 @@ paths:
         in: query
         name: page_size
         type: integer
+      - description: Filter by status
+        enum:
+        - success
+        - failed
+        - pending
+        - dead_letter
+        in: query
+        name: status
+        type: string
+      - description: Filter by event type
+        in: query
+        name: event_type
+        type: string
+      - description: Free-text search in the response body
+        in: query
+        name: q
+        type: string
+      - description: Lower bound, YYYY-MM-DD or RFC 3339
+        in: query
+        name: from
+        type: string
+      - description: Upper bound, YYYY-MM-DD (whole day) or RFC 3339
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:

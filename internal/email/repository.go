@@ -1,6 +1,8 @@
 package email
 
 import (
+	"time"
+
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -370,4 +372,13 @@ func (r *Repository) UpsertGlobalTemplate(emailTypeID uuid.UUID, template *model
 	template.AppID = nil
 	template.EmailTypeID = emailTypeID
 	return r.DB.Create(template).Error
+}
+
+// SaveSenderCheck stores the latest sender verification report for a config.
+func (r *Repository) SaveSenderCheck(id uuid.UUID, status string, report []byte, checkedAt time.Time) error {
+	return r.DB.Model(&models.EmailServerConfig{}).Where("id = ?", id).Updates(map[string]interface{}{
+		"sender_check_status": status,
+		"sender_check_report": gorm.Expr("?::jsonb", string(report)),
+		"sender_checked_at":   checkedAt,
+	}).Error
 }

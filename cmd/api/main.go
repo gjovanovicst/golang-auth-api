@@ -585,6 +585,7 @@ func main() {
 		adminRoutes.PUT("/email-servers/:id", adminHandler.UpdateEmailServerConfigByID)
 		adminRoutes.DELETE("/email-servers/:id", adminHandler.DeleteEmailServerConfigByID)
 		adminRoutes.POST("/email-servers/:id/test", adminHandler.SendTestEmailByConfigID)
+		adminRoutes.POST("/email-servers/:id/verify-sender", adminHandler.VerifySenderDomain)
 
 		// Email type CRUD & send email
 		adminRoutes.POST("/email-types", adminHandler.CreateEmailType)
@@ -787,6 +788,7 @@ func main() {
 			guiAuth.GET("/email-servers/:id/delete", guiHandler.EmailServerDeleteConfirm)
 			guiAuth.DELETE("/email-servers/:id", guiHandler.EmailServerDelete)
 			guiAuth.POST("/email-servers/:id/test", guiHandler.EmailServerSendTest)
+			guiAuth.POST("/email-servers/:id/verify-sender", guiHandler.EmailServerVerifySender)
 
 			// Email template management
 			guiAuth.GET("/email-templates", guiHandler.EmailTemplatesPage)

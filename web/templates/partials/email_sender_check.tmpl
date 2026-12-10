@@ -1,0 +1,66 @@
+{{define "email_sender_check"}}
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        {{if .Error}}
+        <div class="alert alert-danger mb-0">
+            <i class="bi bi-exclamation-triangle me-2"></i>{{.Error}}
+        </div>
+        {{else}}
+        <div class="d-flex align-items-center gap-2 flex-wrap mb-3">
+            <h6 class="mb-0 fw-bold">
+                <i class="bi bi-shield-check me-2"></i>Sender check: <span class="font-monospace">{{.Report.Domain}}</span>
+            </h6>
+            {{if eq .Report.Status "pass"}}
+            <span class="badge bg-success">pass</span>
+            {{else if eq .Report.Status "warn"}}
+            <span class="badge bg-warning text-dark">warn</span>
+            {{else}}
+            <span class="badge bg-danger">fail</span>
+            {{end}}
+            <span class="ms-auto small text-muted">
+                checked {{.Report.CheckedAt.Format "2006-01-02 15:04"}} UTC · From: {{.Report.FromAddress}}
+            </span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-3">
+                <tbody>
+                    {{range .Report.Checks}}
+                    <tr>
+                        <td class="fw-semibold" style="width: 90px">{{.Name}}</td>
+                        <td style="width: 80px">
+                            {{if eq .Status "pass"}}
+                            <span class="badge bg-success bg-opacity-10 text-success">pass</span>
+                            {{else if eq .Status "warn"}}
+                            <span class="badge bg-warning bg-opacity-10 text-warning">warn</span>
+                            {{else}}
+                            <span class="badge bg-danger bg-opacity-10 text-danger">fail</span>
+                            {{end}}
+                        </td>
+                        <td>
+                            <small>{{.Detail}}</small>
+                            {{range .Records}}
+                            <pre class="small mb-0 mt-1 text-break">{{.}}</pre>
+                            {{end}}
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-outline-primary"
+                    hx-post="/gui/email-servers/{{.Config.ID}}/verify-sender?refresh=1"
+                    hx-target="#email-server-check-result"
+                    hx-swap="innerHTML">
+                <i class="bi bi-arrow-repeat me-1"></i>Re-check now
+            </button>
+            <a class="btn btn-sm btn-outline-secondary"
+               href="https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/user/deploy/21-email.md#sender-verification"
+               target="_blank" rel="noopener">
+                <i class="bi bi-book me-1"></i>How to fix
+            </a>
+        </div>
+        {{end}}
+    </div>
+</div>
+{{end}}

@@ -1841,6 +1841,34 @@ definitions:
           $ref: '#/definitions/oidc.JWK'
         type: array
     type: object
+  sendercheck.Check:
+    properties:
+      detail:
+        type: string
+      name:
+        type: string
+      records:
+        items:
+          type: string
+        type: array
+      status:
+        type: string
+    type: object
+  sendercheck.Report:
+    properties:
+      checked_at:
+        type: string
+      checks:
+        items:
+          $ref: '#/definitions/sendercheck.Check'
+        type: array
+      domain:
+        type: string
+      from_address:
+        type: string
+      status:
+        type: string
+    type: object
   sso.exchangeRequest:
     properties:
       sso_token:
@@ -3770,6 +3798,45 @@ paths:
       security:
       - AdminApiKey: []
       summary: Send test email by config ID
+      tags:
+      - Admin - Email Servers
+  /admin/email-servers/{id}/verify-sender:
+    post:
+      description: Looks up the SPF, DKIM (common selectors) and DMARC records for
+        the From domain and stores the report. A report younger than one hour is reused
+        unless refresh=true.
+      parameters:
+      - description: Config ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Force a new DNS lookup
+        in: query
+        name: refresh
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/sendercheck.Report'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Verify the sender domain of an SMTP config
       tags:
       - Admin - Email Servers
   /admin/email-templates:

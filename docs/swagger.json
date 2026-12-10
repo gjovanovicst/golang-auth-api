@@ -2916,6 +2916,64 @@
                 }
             }
         },
+        "/admin/email-servers/{id}/verify-sender": {
+            "post": {
+                "security": [
+                    {
+                        "AdminApiKey": []
+                    }
+                ],
+                "description": "Looks up the SPF, DKIM (common selectors) and DMARC records for the From domain and stores the report. A report younger than one hour is reused unless refresh=true.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin - Email Servers"
+                ],
+                "summary": "Verify the sender domain of an SMTP config",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Config ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Force a new DNS lookup",
+                        "name": "refresh",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/sendercheck.Report"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/admin/email-templates": {
             "get": {
                 "security": [
@@ -10898,6 +10956,49 @@
                     "items": {
                         "$ref": "#/definitions/oidc.JWK"
                     }
+                }
+            }
+        },
+        "sendercheck.Check": {
+            "type": "object",
+            "properties": {
+                "detail": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "records": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "sendercheck.Report": {
+            "type": "object",
+            "properties": {
+                "checked_at": {
+                    "type": "string"
+                },
+                "checks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/sendercheck.Check"
+                    }
+                },
+                "domain": {
+                    "type": "string"
+                },
+                "from_address": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
                 }
             }
         },

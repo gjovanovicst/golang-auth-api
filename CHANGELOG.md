@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-10
+
 ### Added
 - **Go SDK** — a dependency-free client in its own module (`sdk/go/authapi`): typed methods with `context.Context`, a token store with automatic refresh-on-401, TOTP enrolment, password reset and the OIDC relying-party helpers (discovery, PKCE authorize URL, code exchange, userinfo, cached JWKS), plus retries for idempotent requests and a structured `APIError` ([#23](https://github.com/gjovanovicst/golang-auth-api/issues/23)).
 - **Email suppression list** — addresses that hard-bounced, complained or were blocked are stored per application in `email_suppressions`; every send checks the list before the SMTP call and skips suppressed addresses with a log line. Manage it in the GUI (*Email Servers → Suppressed addresses*) or through `GET/POST/DELETE /admin/email-suppressions`; `soft_bounce` entries may carry an expiry, hard bounces and complaints are permanent ([#29](https://github.com/gjovanovicst/golang-auth-api/issues/29)).
@@ -976,6 +978,7 @@ LOG_CLEANUP_INTERVAL=24h
 - Activity logging
 - Redis-based session management
 - Comprehensive API documentation with Swagger
+
 
 
 

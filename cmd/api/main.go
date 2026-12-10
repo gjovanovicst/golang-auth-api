@@ -38,7 +38,7 @@ import (
 )
 
 // @title           Authentication and Authorization API
-// @version         1.0.0
+// @version         1.1.0
 // @description     This is a sample authentication and authorization API built with Go and Gin.
 // @termsOfService  http://swagger.io/terms/
 
@@ -74,7 +74,7 @@ import (
 
 // Build metadata, injected by the release workflow:
 //
-//	go build -ldflags "-X main.version=1.0.0 -X main.commit=abc1234"
+//	go build -ldflags "-X main.version=1.1.0 -X main.commit=abc1234"
 var (
 	version = "dev"
 	commit  = "none"

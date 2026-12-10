@@ -242,7 +242,7 @@ func (c *Client) send(ctx context.Context, req request, out any) (int, error) {
 		}
 
 		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if readErr != nil {
 			return 0, fmt.Errorf("authapi: read response: %w", readErr)
 		}

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"flag"
 	"fmt"
-	"log"
 	"os"
 	"strings"
 	"syscall"
@@ -16,6 +15,7 @@ import (
 	"github.com/joho/godotenv"
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/term"
+	"gorm.io/gorm/logger"
 )
 
 const (
@@ -38,11 +38,11 @@ func main() {
 
 	// Load environment variables
 	if err := godotenv.Load(); err != nil {
-		log.Println("No .env file found, relying on environment variables")
+		fmt.Fprintln(os.Stderr, "setup: no .env file found, relying on environment variables")
 	}
 
 	// Connect to database
-	database.ConnectDatabase()
+	database.ConnectDatabaseWithLogLevel(logger.Silent)
 	database.MigrateDatabase()
 
 	// Initialize repository
@@ -51,13 +51,15 @@ func main() {
 	// Check existing admin count
 	count, err := repo.Count()
 	if err != nil {
-		log.Fatalf("Failed to check existing admin accounts: %v", err)
+		fail("failed to check existing admin accounts: %v", err)
 	}
+
+	nonInteractive := *username != "" && *password != ""
 
 	if count > 0 {
 		accounts, err := repo.ListAll()
 		if err != nil {
-			log.Fatalf("Failed to list existing admin accounts: %v", err)
+			fail("failed to list existing admin accounts: %v", err)
 		}
 		fmt.Printf("Found %d existing admin account(s):\n", count)
 		for _, acc := range accounts {
@@ -73,22 +75,33 @@ func main() {
 		}
 		fmt.Println()
 
-		if !confirmAction("Do you want to create an additional admin account?") {
-			fmt.Println("Setup cancelled.")
-			return
+		if nonInteractive {
+			// Creating an additional account non-interactively is legitimate; the
+			// username check below decides whether it collides with an existing one.
+			fmt.Println("setup: non-interactive mode, creating the requested account.")
+		} else {
+			if !stdinIsTerminal() {
+				fail("admin account(s) already exist and stdin is not a terminal, so there is nothing to ask; run interactively or pass -username and -password")
+			}
+			if !confirmAction("Do you want to create an additional admin account?") {
+				fmt.Println("setup: cancelled; no changes were made.")
+				return
+			}
 		}
 	}
 
 	// Get credentials
 	var adminUsername, adminPassword, adminEmail string
 
-	if *username != "" && *password != "" {
-		// Non-interactive mode
+	if nonInteractive {
 		adminUsername = *username
 		adminPassword = *password
 		adminEmail = *emailFlag
 	} else {
-		// Interactive mode
+		if !stdinIsTerminal() {
+			fail("interactive mode needs a terminal; pass -username and -password for non-interactive use")
+		}
+		fmt.Printf("Password policy: at least %d characters with upper and lower case, a digit and a special character.\n", minPasswordLen)
 		adminUsername = promptUsername()
 		adminPassword = promptPassword()
 		adminEmail = promptEmail()
@@ -97,31 +110,30 @@ func main() {
 	// Validate email if provided
 	if adminEmail != "" {
 		if err := validateEmail(adminEmail); err != nil {
-			log.Fatalf("Invalid email: %v", err)
+			fail("invalid email: %v", err)
 		}
 	}
 
 	// Validate username
 	if err := validateUsername(adminUsername); err != nil {
-		log.Fatalf("Invalid username: %v", err)
+		fail("invalid username: %v", err)
 	}
 
 	// Check if username already exists
 	existing, _ := repo.GetByUsername(adminUsername)
 	if existing != nil {
-		if *username != "" {
-			// Non-interactive mode: fail
-			log.Fatalf("Username '%s' already exists. Choose a different username.", adminUsername)
+		if nonInteractive {
+			fail("username %q already exists; run without flags to overwrite its password interactively, or delete the row first", adminUsername)
 		}
 		// Interactive mode: ask to overwrite
 		if !confirmAction(fmt.Sprintf("Username '%s' already exists. Overwrite the password?", adminUsername)) {
-			fmt.Println("Setup cancelled.")
+			fmt.Println("setup: cancelled; no changes were made.")
 			return
 		}
 		// Update existing account password
 		hashedPassword, err := bcrypt.GenerateFromPassword([]byte(adminPassword), bcryptCost)
 		if err != nil {
-			log.Fatalf("Failed to hash password: %v", err)
+			fail("failed to hash password: %v", err)
 		}
 		updates := map[string]interface{}{
 			"password_hash": string(hashedPassword),
@@ -130,7 +142,7 @@ func main() {
 			updates["email"] = adminEmail
 		}
 		if err := database.DB.Model(existing).Updates(updates).Error; err != nil {
-			log.Fatalf("Failed to update admin account: %v", err)
+			fail("failed to update the admin account: %v", err)
 		}
 		fmt.Println()
 		fmt.Println("===========================================")
@@ -144,13 +156,13 @@ func main() {
 
 	// Validate password
 	if err := validatePassword(adminPassword); err != nil {
-		log.Fatalf("Invalid password: %v", err)
+		fail("invalid password: %v", err)
 	}
 
 	// Hash password
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(adminPassword), bcryptCost)
 	if err != nil {
-		log.Fatalf("Failed to hash password: %v", err)
+		fail("failed to hash password: %v", err)
 	}
 
 	// Create admin account
@@ -161,7 +173,7 @@ func main() {
 	}
 
 	if err := repo.Create(account); err != nil {
-		log.Fatalf("Failed to create admin account: %v", err)
+		fail("failed to create admin account: %v", err)
 	}
 
 	fmt.Println()
@@ -181,7 +193,7 @@ func promptUsername() string {
 		fmt.Print("Enter admin username: ")
 		input, err := reader.ReadString('\n')
 		if err != nil {
-			log.Fatalf("Failed to read input: %v", err)
+			fail("failed to read the username: %v (interactive mode needs a terminal; pass -username and -password instead)", err)
 		}
 		username := strings.TrimSpace(input)
 		if err := validateUsername(username); err != nil {
@@ -198,7 +210,7 @@ func promptPassword() string {
 		fmt.Print("Enter admin password: ")
 		password, err := readPassword()
 		if err != nil {
-			log.Fatalf("Failed to read password: %v", err)
+			fail("failed to read the password: %v (interactive mode needs a terminal; pass -username and -password instead)", err)
 		}
 		fmt.Println() // newline after masked input
 
@@ -210,7 +222,7 @@ func promptPassword() string {
 		fmt.Print("Confirm admin password: ")
 		confirm, err := readPassword()
 		if err != nil {
-			log.Fatalf("Failed to read password confirmation: %v", err)
+			fail("failed to read the password confirmation: %v (interactive mode needs a terminal; pass -username and -password instead)", err)
 		}
 		fmt.Println() // newline after masked input
 
@@ -312,7 +324,7 @@ func promptEmail() string {
 		fmt.Print("Enter admin email (optional, press Enter to skip): ")
 		input, err := reader.ReadString('\n')
 		if err != nil {
-			log.Fatalf("Failed to read input: %v", err)
+			fail("failed to read the username: %v (interactive mode needs a terminal; pass -username and -password instead)", err)
 		}
 		email := strings.TrimSpace(input)
 		if email == "" {
@@ -343,4 +355,16 @@ func validateEmail(email string) error {
 		return fmt.Errorf("email must have a valid domain (e.g. user@example.com)")
 	}
 	return nil
+}
+
+// fail prints one "setup: ..." line to stderr and exits non-zero, so a caller can
+// tell a refusal apart from a successful no-op.
+func fail(format string, args ...interface{}) {
+	fmt.Fprintf(os.Stderr, "setup: "+format+"\n", args...)
+	os.Exit(1)
+}
+
+// stdinIsTerminal reports whether the process can actually prompt the operator.
+func stdinIsTerminal() bool {
+	return term.IsTerminal(int(syscall.Stdin))
 }

@@ -164,6 +164,9 @@ jobs:
           fi
           echo "docs/ matches the handler annotations."
 
+      - name: Check the Postman collection matches the spec
+        run: python3 scripts/build_postman_collection.py --check
+
   e2e:
     name: E2E Smoke
     runs-on: ubuntu-latest

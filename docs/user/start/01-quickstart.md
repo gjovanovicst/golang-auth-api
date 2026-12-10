@@ -87,6 +87,11 @@ you submit to `/2fa/login-verify`.
 | <http://localhost:8080/gui/login> | Admin GUI |
 | <http://localhost:8080/app-config/:app_id> | Public login configuration for a frontend |
 
+For a client to click through instead of `curl`, import the
+[Postman collection](https://github.com/gjovanovicst/golang-auth-api/tree/main/examples) —
+it contains every documented endpoint and stores the tokens from the login request
+automatically.
+
 ## 7. Optional: seed development users
 
 ```powershell

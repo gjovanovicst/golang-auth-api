@@ -1,0 +1,5016 @@
+{
+  "info": {
+    "name": "Auth API",
+    "description": "Every endpoint documented in the OpenAPI spec, generated from\n`docs/swagger.json`.\n\n## Setup\n\n1. Import this collection and `auth-api.postman_environment.json`.\n2. Pick the environment, set `base_url` (default `http://localhost:8080`) and `app_id`.\n3. Create an admin API key in the GUI (*Settings → API keys*) and put it in\n   `admin_api_key` if you want to call the admin routes.\n4. Run **Auth → User login**; its test script stores `access_token` and `refresh_token`\n   in the collection variables, so the protected requests work afterwards.\n\n## Conventions\n\n- `{{base_url}}` and the path variables (for example `{{id}}`) are collection variables:\n  fill them per run or override them in the environment.\n- Admin routes use `X-Admin-API-Key`, app-scoped routes use `X-App-API-Key`, and JWT\n  routes use `Authorization: Bearer {{access_token}}` — this mirrors the spec's\n  `security` entries.\n- Regenerate with `python scripts/build_postman_collection.py` after changing handlers;\n  CI fails when the collection and the spec disagree.\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "app_id",
+      "value": "00000000-0000-0000-0000-000000000001"
+    },
+    {
+      "key": "admin_api_key",
+      "value": ""
+    },
+    {
+      "key": "app_api_key",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "refresh_token",
+      "value": ""
+    },
+    {
+      "key": "cid",
+      "value": ""
+    },
+    {
+      "key": "code",
+      "value": ""
+    },
+    {
+      "key": "device_id",
+      "value": ""
+    },
+    {
+      "key": "endpoint_id",
+      "value": ""
+    },
+    {
+      "key": "id",
+      "value": ""
+    },
+    {
+      "key": "rule_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Request password reset",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/forgot-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "forgot-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Initiate password reset process\n\n`POST /forgot-password`"
+        },
+        {
+          "name": "User login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"Str0ng!Passw0rd\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Authenticate user and issue JWTs\n\n`POST /login`",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.access_token) { pm.collectionVariables.set('access_token', data.access_token); }",
+                  "if (data.refresh_token) { pm.collectionVariables.set('refresh_token', data.refresh_token); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "User logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "logout"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"access_token\": \"\",\n  \"refresh_token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Logout user and revoke refresh token\n\n`POST /logout`"
+        },
+        {
+          "name": "Request a magic link login email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/magic-link/request",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "magic-link",
+                "request"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Send a magic link to the user's email for passwordless authentication. Always returns 200 regardless of whether the email exists (to prevent enumeration).\n\n`POST /magic-link/request`"
+        },
+        {
+          "name": "Verify a magic link token and log in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/magic-link/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "magic-link",
+                "verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Verify the magic link token from the email and return access/refresh tokens. The token is single-use and expires after 10 minutes.\n\n`POST /magic-link/verify`"
+        },
+        {
+          "name": "Refresh access token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/refresh-token",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "refresh-token"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Get new access token using refresh token\n\n`POST /refresh-token`",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.access_token) { pm.collectionVariables.set('access_token', data.access_token); }",
+                  "if (data.refresh_token) { pm.collectionVariables.set('refresh_token', data.refresh_token); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register a new user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"Str0ng!Passw0rd\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Register a new user with email and password\n\n`POST /register`"
+        },
+        {
+          "name": "Resend email verification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/resend-verification",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "resend-verification"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Resend verification email to user. Returns a generic success message regardless of whether the email exists or is already verified (to prevent email enumeration).\n\n`POST /resend-verification`"
+        },
+        {
+          "name": "Reset password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reset-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reset-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_password\": \"Str0ng!Passw0rd\",\n  \"token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Complete password reset process\n\n`POST /reset-password`"
+        },
+        {
+          "name": "Verify email",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/verify-email",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "verify-email"
+              ]
+            }
+          },
+          "description": "Verify user's email address\n\n`GET /verify-email`"
+        }
+      ]
+    },
+    {
+      "name": "2FA",
+      "item": [
+        {
+          "name": "Add backup email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/backup-email",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "backup-email"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"backup_email\": \"user@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Register a secondary email address for 2FA recovery (sends verification email)\n\n`POST /2fa/backup-email`"
+        },
+        {
+          "name": "Remove backup email",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/backup-email",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "backup-email"
+              ]
+            }
+          },
+          "description": "Remove the backup email address from the user account\n\n`DELETE /2fa/backup-email`"
+        },
+        {
+          "name": "Disable backup email 2FA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/backup-email/disable",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "backup-email",
+                "disable"
+              ]
+            }
+          },
+          "description": "Disable backup-email-based 2FA for the authenticated user. No verification code required — authentication alone is sufficient.\n\n`POST /2fa/backup-email/disable`"
+        },
+        {
+          "name": "Enable backup email 2FA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/backup-email/enable",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "backup-email",
+                "enable"
+              ]
+            }
+          },
+          "description": "Enable backup-email-based 2FA for the authenticated user. The backup email must already be verified.\n\n`POST /2fa/backup-email/enable`"
+        },
+        {
+          "name": "Resend backup email 2FA code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/backup-email/resend",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "backup-email",
+                "resend"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"temp_token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Resend a new 2FA verification code to the user's backup email during login\n\n`POST /2fa/backup-email/resend`"
+        },
+        {
+          "name": "Get backup email status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/backup-email/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "backup-email",
+                "status"
+              ]
+            }
+          },
+          "description": "Return the current backup email address and whether it is verified\n\n`GET /2fa/backup-email/status`"
+        },
+        {
+          "name": "Verify backup email",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/backup-email/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "backup-email",
+                "verify"
+              ]
+            }
+          },
+          "description": "Confirm a backup email using the token from the verification email\n\n`GET /2fa/backup-email/verify`"
+        },
+        {
+          "name": "Disable 2FA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/disable",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "disable"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Disable 2FA for the user (requires TOTP code or email 2FA code)\n\n`POST /2fa/disable`"
+        },
+        {
+          "name": "Enable email-based 2FA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/email/enable",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "email",
+                "enable"
+              ]
+            }
+          },
+          "description": "Enable email-based 2FA for the user (sends codes to registered email)\n\n`POST /2fa/email/enable`"
+        },
+        {
+          "name": "Resend email 2FA code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/email/resend",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "email",
+                "resend"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"temp_token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Resend a new 2FA verification code to the user's email during login\n\n`POST /2fa/email/resend`"
+        },
+        {
+          "name": "Enable 2FA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/enable",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "enable"
+              ]
+            }
+          },
+          "description": "Enable 2FA for the user after successful verification\n\n`POST /2fa/enable`"
+        },
+        {
+          "name": "Generate 2FA setup",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/generate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "generate"
+              ]
+            }
+          },
+          "description": "Generate a 2FA secret and QR code for user setup\n\n`POST /2fa/generate`"
+        },
+        {
+          "name": "Verify 2FA during login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/login-verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "login-verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"temp_token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Verify the 2FA code during the login process (supports TOTP, email code, or recovery code)\n\n`POST /2fa/login-verify`",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.access_token) { pm.collectionVariables.set('access_token', data.access_token); }",
+                  "if (data.refresh_token) { pm.collectionVariables.set('refresh_token', data.refresh_token); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get available 2FA methods",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/methods",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "methods"
+              ]
+            }
+          },
+          "description": "Get the 2FA methods available for the current application\n\n`GET /2fa/methods`"
+        },
+        {
+          "name": "Begin passkey 2FA verification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/passkey/begin",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "passkey",
+                "begin"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"temp_token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Start the WebAuthn assertion ceremony for 2FA verification during login\n\n`POST /2fa/passkey/begin`"
+        },
+        {
+          "name": "Finish passkey 2FA verification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/passkey/finish",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "passkey",
+                "finish"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"credential\": {},\n  \"temp_token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Complete the WebAuthn assertion ceremony for 2FA verification during login\n\n`POST /2fa/passkey/finish`"
+        },
+        {
+          "name": "Generate new recovery codes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/recovery-codes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "recovery-codes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Generate and display new recovery codes (requires password and/or TOTP code)\n\n`POST /2fa/recovery-codes`"
+        },
+        {
+          "name": "Enable SMS-based 2FA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/sms/enable",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "sms",
+                "enable"
+              ]
+            }
+          },
+          "description": "Enable SMS-based 2FA for the user (phone number must be verified first)\n\n`POST /2fa/sms/enable`"
+        },
+        {
+          "name": "Send an SMS recovery code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/sms/recovery/send",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "sms",
+                "recovery",
+                "send"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"temp_token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Send a one-time recovery code via SMS during login. This is a fallback for\nusers whose primary 2FA method (e.g. an authenticator app) is unavailable.\nRequires: SMS 2FA enabled for the application, a configured SMS provider,\n2FA active on the user, and a verified phone number. The code is valid for\n5 minutes and must be submitted to POST /2fa/login-verify with method=\"sms_recovery\".\n\n`POST /2fa/sms/recovery/send`"
+        },
+        {
+          "name": "Resend SMS 2FA code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/sms/resend",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "sms",
+                "resend"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"temp_token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Resend a new SMS 2FA verification code to the user's phone during login\n\n`POST /2fa/sms/resend`"
+        },
+        {
+          "name": "List trusted devices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/trusted-devices",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "trusted-devices"
+              ]
+            }
+          },
+          "description": "List all trusted devices for the authenticated user in the current app\n\n`GET /2fa/trusted-devices`"
+        },
+        {
+          "name": "Revoke all trusted devices",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/trusted-devices",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "trusted-devices"
+              ]
+            }
+          },
+          "description": "Revoke all trusted devices for the authenticated user in the current app\n\n`DELETE /2fa/trusted-devices`"
+        },
+        {
+          "name": "Revoke a trusted device",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/trusted-devices/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "trusted-devices",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Revoke a specific trusted device by ID\n\n`DELETE /2fa/trusted-devices/{id}`"
+        },
+        {
+          "name": "Verify 2FA setup",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/2fa/verify-setup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "2fa",
+                "verify-setup"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Verify the initial 2FA setup with a TOTP code\n\n`POST /2fa/verify-setup`"
+        },
+        {
+          "name": "Add phone number",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/phone",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "phone"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone_number\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Register a phone number for SMS 2FA (sends verification SMS)\n\n`POST /phone`"
+        },
+        {
+          "name": "Remove phone number",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/phone",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "phone"
+              ]
+            }
+          },
+          "description": "Remove the phone number from the user account\n\n`DELETE /phone`"
+        },
+        {
+          "name": "Get phone number status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/phone/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "phone",
+                "status"
+              ]
+            }
+          },
+          "description": "Return the current phone number and whether it is verified\n\n`GET /phone/status`"
+        },
+        {
+          "name": "Verify phone number",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/phone/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "phone",
+                "verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Confirm a phone number using the code from the verification SMS\n\n`POST /phone/verify`"
+        }
+      ]
+    },
+    {
+      "name": "Sessions",
+      "item": [
+        {
+          "name": "List active sessions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sessions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sessions"
+              ]
+            }
+          },
+          "description": "List all active sessions (devices/IPs) for the authenticated user\n\n`GET /sessions`"
+        },
+        {
+          "name": "Revoke all other sessions",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sessions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sessions"
+              ]
+            }
+          },
+          "description": "Revoke all sessions except the current one\n\n`DELETE /sessions`"
+        },
+        {
+          "name": "Revoke a specific session",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sessions/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sessions",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Revoke a specific session by its ID (logout a specific device)\n\n`DELETE /sessions/{id}`"
+        }
+      ]
+    },
+    {
+      "name": "OIDC",
+      "item": [
+        {
+          "name": "JWKS endpoint",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/oidc/{{app_id}}/.well-known/jwks.json",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "oidc",
+                "{{app_id}}",
+                ".well-known",
+                "jwks.json"
+              ]
+            }
+          }
+        },
+        {
+          "name": "OIDC discovery document",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/oidc/{{app_id}}/.well-known/openid-configuration",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "oidc",
+                "{{app_id}}",
+                ".well-known",
+                "openid-configuration"
+              ]
+            }
+          }
+        },
+        {
+          "name": "OIDC authorization endpoint",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/oidc/{{app_id}}/authorize",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "oidc",
+                "{{app_id}}",
+                "authorize"
+              ]
+            }
+          }
+        },
+        {
+          "name": "OIDC authorize form submit",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/oidc/{{app_id}}/authorize",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "oidc",
+                "{{app_id}}",
+                "authorize"
+              ]
+            }
+          }
+        },
+        {
+          "name": "OIDC RP-Initiated Logout",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/oidc/{{app_id}}/end_session",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "oidc",
+                "{{app_id}}",
+                "end_session"
+              ]
+            }
+          }
+        },
+        {
+          "name": "OIDC token introspection (RFC 7662)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/oidc/{{app_id}}/introspect",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "oidc",
+                "{{app_id}}",
+                "introspect"
+              ]
+            }
+          }
+        },
+        {
+          "name": "OIDC token revocation (RFC 7009)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/oidc/{{app_id}}/revoke",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "oidc",
+                "{{app_id}}",
+                "revoke"
+              ]
+            }
+          }
+        },
+        {
+          "name": "OIDC token endpoint",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/oidc/{{app_id}}/token",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "oidc",
+                "{{app_id}}",
+                "token"
+              ]
+            }
+          }
+        },
+        {
+          "name": "OIDC userinfo endpoint",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/oidc/{{app_id}}/userinfo",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "oidc",
+                "{{app_id}}",
+                "userinfo"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Passkeys",
+      "item": [
+        {
+          "name": "Begin passwordless login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/passkey/login/begin",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "passkey",
+                "login",
+                "begin"
+              ]
+            }
+          },
+          "description": "Start a passwordless login ceremony using discoverable credentials (passkeys)\n\n`POST /passkey/login/begin`"
+        },
+        {
+          "name": "Finish passwordless login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/passkey/login/finish",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "passkey",
+                "login",
+                "finish"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"credential\": {},\n  \"session_id\": \"00000000-0000-0000-0000-000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Complete the passwordless login ceremony with the client's assertion response\n\n`POST /passkey/login/finish`"
+        },
+        {
+          "name": "Begin passkey registration",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/passkey/register/begin",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "passkey",
+                "register",
+                "begin"
+              ]
+            }
+          },
+          "description": "Start the WebAuthn registration ceremony to add a new passkey\n\n`POST /passkey/register/begin`"
+        },
+        {
+          "name": "Finish passkey registration",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/passkey/register/finish",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "passkey",
+                "register",
+                "finish"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"credential\": {},\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Complete the WebAuthn registration ceremony with the client's attestation response\n\n`POST /passkey/register/finish`"
+        },
+        {
+          "name": "List passkeys",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/passkeys",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "passkeys"
+              ]
+            }
+          },
+          "description": "List all registered passkeys for the authenticated user\n\n`GET /passkeys`"
+        },
+        {
+          "name": "Rename a passkey",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/passkeys/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "passkeys",
+                "{{id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Update the friendly name of a registered passkey\n\n`PUT /passkeys/{id}`"
+        },
+        {
+          "name": "Delete a passkey",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/passkeys/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "passkeys",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Remove a registered passkey\n\n`DELETE /passkeys/{id}`"
+        }
+      ]
+    },
+    {
+      "name": "Webhooks",
+      "item": [
+        {
+          "name": "List all delivery logs for an app (admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{app_id}}/webhook-deliveries",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{app_id}}",
+                "webhook-deliveries"
+              ]
+            }
+          },
+          "description": "Get paginated delivery history for all webhook endpoints of an application\n\n`GET /admin/apps/{app_id}/webhook-deliveries`"
+        },
+        {
+          "name": "List webhook endpoints for an app (admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{app_id}}/webhooks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{app_id}}",
+                "webhooks"
+              ]
+            }
+          },
+          "description": "Returns all webhook endpoints registered for the given application\n\n`GET /admin/apps/{app_id}/webhooks`"
+        },
+        {
+          "name": "Create webhook endpoint (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{app_id}}/webhooks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{app_id}}",
+                "webhooks"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_type\": \"\",\n  \"url\": \"https://example.com/webhook\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Register a new webhook endpoint for an application. Returns the secret only once.\n\n`POST /admin/apps/{app_id}/webhooks`"
+        },
+        {
+          "name": "List all webhook endpoints (admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/webhooks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "webhooks"
+              ]
+            }
+          },
+          "description": "Returns all registered webhook endpoints across all applications\n\n`GET /admin/webhooks`"
+        },
+        {
+          "name": "Redeliver a webhook delivery (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/webhooks/deliveries/{{id}}/redeliver",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "webhooks",
+                "deliveries",
+                "{{id}}",
+                "redeliver"
+              ]
+            }
+          },
+          "description": "Re-sends the stored payload of a delivery as a new attempt with a fresh retry budget\n\n`POST /admin/webhooks/deliveries/{id}/redeliver`"
+        },
+        {
+          "name": "Delete webhook endpoint (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/webhooks/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "webhooks",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Soft-delete a webhook endpoint\n\n`DELETE /admin/webhooks/{id}`"
+        },
+        {
+          "name": "List delivery logs for endpoint (admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/webhooks/{{id}}/deliveries",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "webhooks",
+                "{{id}}",
+                "deliveries"
+              ]
+            }
+          },
+          "description": "Get paginated delivery history for a specific webhook endpoint\n\n`GET /admin/webhooks/{id}/deliveries`"
+        },
+        {
+          "name": "Retry all failed deliveries of an endpoint (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/webhooks/{{id}}/redeliver-failed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "webhooks",
+                "{{id}}",
+                "redeliver-failed"
+              ]
+            }
+          },
+          "description": "Queues a new attempt for every event of the endpoint whose last attempt failed permanently\n\n`POST /admin/webhooks/{id}/redeliver-failed`"
+        },
+        {
+          "name": "Rotate webhook signing secret (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/webhooks/{{id}}/rotate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "webhooks",
+                "{{id}}",
+                "rotate"
+              ]
+            }
+          },
+          "description": "Generates a new signing secret, stores it encrypted and returns the plaintext once. The receiver must be updated before the next delivery.\n\n`POST /admin/webhooks/{id}/rotate`"
+        },
+        {
+          "name": "Toggle webhook endpoint active state (admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/webhooks/{{id}}/toggle",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "webhooks",
+                "{{id}}",
+                "toggle"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Enable or disable a webhook endpoint\n\n`PUT /admin/webhooks/{id}/toggle`"
+        },
+        {
+          "name": "List webhook endpoints (app API)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "X-App-API-Key",
+                "value": "{{app_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/{{id}}/webhooks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "{{id}}",
+                "webhooks"
+              ]
+            }
+          },
+          "description": "Returns all webhook endpoints for this application\n\n`GET /app/{id}/webhooks`"
+        },
+        {
+          "name": "Create webhook endpoint (app API)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-App-API-Key",
+                "value": "{{app_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/{{id}}/webhooks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "{{id}}",
+                "webhooks"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_type\": \"\",\n  \"url\": \"https://example.com/webhook\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Register a new webhook endpoint for this application. Returns the secret only once.\n\n`POST /app/{id}/webhooks`"
+        },
+        {
+          "name": "Delete webhook endpoint (app API)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "X-App-API-Key",
+                "value": "{{app_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/{{id}}/webhooks/{{endpoint_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "{{id}}",
+                "webhooks",
+                "{{endpoint_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List webhook delivery logs (app API)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "X-App-API-Key",
+                "value": "{{app_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/{{id}}/webhooks/{{endpoint_id}}/deliveries",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "{{id}}",
+                "webhooks",
+                "{{endpoint_id}}",
+                "deliveries"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Toggle webhook endpoint (app API)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-App-API-Key",
+                "value": "{{app_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app/{{id}}/webhooks/{{endpoint_id}}/toggle",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app",
+                "{{id}}",
+                "webhooks",
+                "{{endpoint_id}}",
+                "toggle"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Export users as CSV or JSON (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/users/export",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "export"
+              ]
+            }
+          },
+          "description": "Export all users as CSV or JSON (max 10,000 rows). Optionally filter by app_id or search term.\nUse the X-Export-Truncated response header to detect if the result was capped at 10,000 rows.\n\n`GET /admin/users/export`"
+        },
+        {
+          "name": "Bulk import users from CSV or JSON (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/users/import",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "import"
+              ]
+            }
+          },
+          "description": "Upload a CSV or JSON file to bulk-create users under a specific application.\nThe app_id query parameter is required. Duplicate emails are skipped and reported.\nImported users have no password — they must use the password reset flow to set one.\nCSV expected columns: email (required), name, first_name, last_name, locale (all optional).\nJSON: top-level array or {\"users\":[...]} object, same fields.\n\n`POST /admin/users/import`"
+        }
+      ]
+    },
+    {
+      "name": "User",
+      "item": [
+        {
+          "name": "Get user profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile"
+              ]
+            }
+          },
+          "description": "Retrieve authenticated user's profile information\n\n`GET /profile`"
+        },
+        {
+          "name": "Update user profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"\",\n  \"last_name\": \"\",\n  \"locale\": \"\",\n  \"name\": \"\",\n  \"profile_picture\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Update authenticated user's profile information (name, first_name, last_name, profile_picture, locale)\n\n`PUT /profile`"
+        },
+        {
+          "name": "Delete user account",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm_deletion\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Delete authenticated user's account permanently. Password is required for password-based accounts; omit for social-only (OAuth) accounts.\n\n`DELETE /profile`"
+        },
+        {
+          "name": "Update user email",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile/email",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile",
+                "email"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"Str0ng!Passw0rd\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Update authenticated user's email address (requires password verification and email re-verification)\n\n`PUT /profile/email`"
+        },
+        {
+          "name": "Update user password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile/password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile",
+                "password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"Str0ng!Passw0rd\",\n  \"new_password\": \"Str0ng!Passw0rd\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Update authenticated user's password (requires current password verification)\n\n`PUT /profile/password`"
+        },
+        {
+          "name": "Set initial password for social-only users",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile/set-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile",
+                "set-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_password\": \"Str0ng!Passw0rd\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Set a password for a user who registered via social login and has no password yet. Returns 409 if a password is already set.\n\n`POST /profile/set-password`"
+        }
+      ]
+    },
+    {
+      "name": "Activity Logs",
+      "item": [
+        {
+          "name": "Get user activity logs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/activity-logs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "activity-logs"
+              ]
+            }
+          },
+          "description": "Retrieve the authenticated user's activity logs with pagination and filtering\n\n`GET /activity-logs`"
+        },
+        {
+          "name": "Get available event types",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/activity-logs/event-types",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "activity-logs",
+                "event-types"
+              ]
+            }
+          },
+          "description": "Retrieve list of available activity log event types for filtering\n\n`GET /activity-logs/event-types`"
+        },
+        {
+          "name": "Export user activity logs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/activity-logs/export",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "activity-logs",
+                "export"
+              ]
+            }
+          },
+          "description": "Export the authenticated user's activity logs as CSV or JSON (max 10,000 rows). Use the X-Export-Truncated response header to detect if the result was capped.\n\n`GET /activity-logs/export`"
+        },
+        {
+          "name": "Get activity log by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/activity-logs/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "activity-logs",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Retrieve a specific activity log by ID (users can only access their own logs)\n\n`GET /activity-logs/{id}`"
+        },
+        {
+          "name": "Get all activity logs (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/activity-logs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "activity-logs"
+              ]
+            }
+          },
+          "description": "Retrieve all users' activity logs with pagination and filtering (admin access required)\n\n`GET /admin/activity-logs`"
+        },
+        {
+          "name": "Export all activity logs (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/activity-logs/export",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "activity-logs",
+                "export"
+              ]
+            }
+          },
+          "description": "Export all users' activity logs as CSV or JSON (max 10,000 rows). Use the X-Export-Truncated response header to detect if the result was capped.\n\n`GET /admin/activity-logs/export`"
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Create a new application",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"tenant_id\": \"00000000-0000-0000-0000-000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Register a new application under a specific tenant\n\n`POST /admin/apps`"
+        },
+        {
+          "name": "Get application details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Retrieve details of a specific application including OAuth configurations\n\n`GET /admin/apps/{id}`"
+        },
+        {
+          "name": "Set OAuth configuration",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/oauth-config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "oauth-config"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": \"00000000-0000-0000-0000-000000000001\",\n  \"client_secret\": \"\",\n  \"provider\": \"\",\n  \"redirect_url\": \"https://example.com/webhook\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Configure OAuth provider credentials (Google, GitHub, etc.) for an application\n\n`POST /admin/apps/{id}/oauth-config`"
+        },
+        {
+          "name": "List all tenants",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/tenants",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "tenants"
+              ]
+            }
+          },
+          "description": "Retrieve a paginated list of all tenants\n\n`GET /admin/tenants`"
+        },
+        {
+          "name": "Create a new tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/tenants",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "tenants"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Register a new tenant organization in the system\n\n`POST /admin/tenants`"
+        },
+        {
+          "name": "List trusted devices for a user",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/users/{{id}}/trusted-devices",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{id}}",
+                "trusted-devices"
+              ]
+            }
+          },
+          "description": "Returns all trusted devices registered by a specific user across all apps\n\n`GET /admin/users/{id}/trusted-devices`"
+        },
+        {
+          "name": "Revoke all trusted devices for a user",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/users/{{id}}/trusted-devices",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{id}}",
+                "trusted-devices"
+              ]
+            }
+          },
+          "description": "Removes all trusted devices for a user, forcing full 2FA on all devices\n\n`DELETE /admin/users/{id}/trusted-devices`"
+        },
+        {
+          "name": "Revoke a trusted device (DELETE)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/users/{{id}}/trusted-devices/{{device_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{id}}",
+                "trusted-devices",
+                "{{device_id}}"
+              ]
+            }
+          },
+          "description": "Removes a specific trusted device, forcing the user to re-authenticate with 2FA on that device\n\n`DELETE /admin/users/{id}/trusted-devices/{device_id}`"
+        }
+      ]
+    },
+    {
+      "name": "Admin - RBAC",
+      "item": [
+        {
+          "name": "List all permissions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/rbac/permissions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "rbac",
+                "permissions"
+              ]
+            }
+          },
+          "description": "Retrieve all available permissions in the system\n\n`GET /admin/rbac/permissions`"
+        },
+        {
+          "name": "Create a permission",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/rbac/permissions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "rbac",
+                "permissions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"\",\n  \"resource\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Create a new custom permission (resource:action pair)\n\n`POST /admin/rbac/permissions`"
+        },
+        {
+          "name": "List roles for an application",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/rbac/roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "rbac",
+                "roles"
+              ]
+            }
+          },
+          "description": "Retrieve all roles (including permissions) for a specific application\n\n`GET /admin/rbac/roles`"
+        },
+        {
+          "name": "Create a new role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/rbac/roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "rbac",
+                "roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"app_id\": \"00000000-0000-0000-0000-000000000001\",\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Create a custom role for an application\n\n`POST /admin/rbac/roles`"
+        },
+        {
+          "name": "Get role by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/rbac/roles/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "rbac",
+                "roles",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Retrieve a specific role with its permissions\n\n`GET /admin/rbac/roles/{id}`"
+        },
+        {
+          "name": "Update a role",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/rbac/roles/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "rbac",
+                "roles",
+                "{{id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Update a role's name and description (system roles cannot be renamed)\n\n`PUT /admin/rbac/roles/{id}`"
+        },
+        {
+          "name": "Delete a role",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/rbac/roles/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "rbac",
+                "roles",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Delete a custom role (system roles cannot be deleted)\n\n`DELETE /admin/rbac/roles/{id}`"
+        },
+        {
+          "name": "Set role permissions",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/rbac/roles/{{id}}/permissions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "rbac",
+                "roles",
+                "{{id}}",
+                "permissions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permission_ids\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Replace all permissions for a role with the specified permission IDs\n\n`PUT /admin/rbac/roles/{id}/permissions`"
+        },
+        {
+          "name": "List user-role assignments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/rbac/user-roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "rbac",
+                "user-roles"
+              ]
+            }
+          },
+          "description": "Retrieve all user-role assignments for a specific application with pagination\n\n`GET /admin/rbac/user-roles`"
+        },
+        {
+          "name": "Assign a role to a user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/rbac/user-roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "rbac",
+                "user-roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role_id\": \"00000000-0000-0000-0000-000000000001\",\n  \"user_id\": \"00000000-0000-0000-0000-000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Assign a role to a user within an application\n\n`POST /admin/rbac/user-roles`"
+        },
+        {
+          "name": "Revoke a role from a user",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/rbac/user-roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "rbac",
+                "user-roles"
+              ]
+            }
+          },
+          "description": "Remove a role assignment from a user within an application\n\n`DELETE /admin/rbac/user-roles`"
+        },
+        {
+          "name": "Get user's roles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/rbac/user-roles/user",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "rbac",
+                "user-roles",
+                "user"
+              ]
+            }
+          },
+          "description": "Retrieve all roles assigned to a specific user in an application\n\n`GET /admin/rbac/user-roles/user`"
+        }
+      ]
+    },
+    {
+      "name": "Admin - Email",
+      "item": [
+        {
+          "name": "Get default SMTP config for application",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/email-config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "email-config"
+              ]
+            }
+          },
+          "description": "Retrieve the default SMTP server configuration for an application\n\n`GET /admin/apps/{id}/email-config`"
+        },
+        {
+          "name": "Save SMTP config for application",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/email-config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "email-config"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from_address\": \"\",\n  \"smtp_host\": \"\",\n  \"smtp_port\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Create or update an SMTP server configuration for an application\n\n`PUT /admin/apps/{id}/email-config`"
+        },
+        {
+          "name": "Delete SMTP configs for application",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/email-config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "email-config"
+              ]
+            }
+          },
+          "description": "Remove all SMTP server configurations for an application (falls back to global)\n\n`DELETE /admin/apps/{id}/email-config`"
+        },
+        {
+          "name": "Send test email (app-scoped)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/email-test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "email-test"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_email\": \"user@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Send a test email to verify the default SMTP configuration for an application\n\n`POST /admin/apps/{id}/email-test`"
+        },
+        {
+          "name": "Send an email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/send-email",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "send-email"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_email\": \"user@example.com\",\n  \"type_code\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Send an email of the specified type using app's SMTP config and templates\n\n`POST /admin/apps/{id}/send-email`"
+        },
+        {
+          "name": "List email templates",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-templates",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-templates"
+              ]
+            }
+          },
+          "description": "Retrieve email templates for a specific app or global defaults\n\n`GET /admin/email-templates`"
+        },
+        {
+          "name": "Save email template",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-templates",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-templates"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"subject\": \"\",\n  \"template_engine\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Create or update an email template for a specific app or as global default\n\n`POST /admin/email-templates`"
+        },
+        {
+          "name": "Preview email template",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-templates/preview",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-templates",
+                "preview"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"\",\n  \"template_engine\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Render a template with sample variables for preview\n\n`POST /admin/email-templates/preview`"
+        },
+        {
+          "name": "Get email template",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-templates/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-templates",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Retrieve a specific email template by ID\n\n`GET /admin/email-templates/{id}`"
+        },
+        {
+          "name": "Delete email template",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-templates/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-templates",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Remove an email template by ID\n\n`DELETE /admin/email-templates/{id}`"
+        },
+        {
+          "name": "List all email types",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-types",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-types"
+              ]
+            }
+          },
+          "description": "Retrieve all registered email types\n\n`GET /admin/email-types`"
+        },
+        {
+          "name": "Create a custom email type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-types",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-types"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"\",\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Register a new custom email type for use in templates\n\n`POST /admin/email-types`"
+        },
+        {
+          "name": "Get email type by code",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-types/{{code}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-types",
+                "{{code}}"
+              ]
+            }
+          },
+          "description": "Retrieve a specific email type by its code\n\n`GET /admin/email-types/{code}`"
+        },
+        {
+          "name": "Update an email type",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-types/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-types",
+                "{{id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"default_subject\": \"\",\n  \"description\": \"\",\n  \"is_active\": false,\n  \"name\": \"\",\n  \"variables\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Update an existing email type's name, description, subject, or variables\n\n`PUT /admin/email-types/{id}`"
+        },
+        {
+          "name": "Delete a custom email type",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-types/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-types",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Delete a custom email type (system types cannot be deleted)\n\n`DELETE /admin/email-types/{id}`"
+        },
+        {
+          "name": "List well-known email template variables",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-variables",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-variables"
+              ]
+            }
+          },
+          "description": "Returns all variables that the system can automatically resolve from user profiles, app settings, or that must be passed explicitly. Use this as a reference when adding variables to email types.\n\n`GET /admin/email-variables`"
+        }
+      ]
+    },
+    {
+      "name": "Admin - Email Servers",
+      "item": [
+        {
+          "name": "List SMTP configs for application",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/email-servers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "email-servers"
+              ]
+            }
+          },
+          "description": "Retrieve all SMTP server configurations for a specific application\n\n`GET /admin/apps/{id}/email-servers`"
+        },
+        {
+          "name": "List all SMTP configs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-servers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-servers"
+              ]
+            }
+          },
+          "description": "Retrieve all SMTP server configurations across all applications\n\n`GET /admin/email-servers`"
+        },
+        {
+          "name": "Create SMTP config",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-servers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-servers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from_address\": \"\",\n  \"smtp_host\": \"\",\n  \"smtp_port\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Create a new SMTP server configuration for an application\n\n`POST /admin/email-servers`"
+        },
+        {
+          "name": "Get SMTP config by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-servers/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-servers",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Retrieve a specific SMTP server configuration by its ID\n\n`GET /admin/email-servers/{id}`"
+        },
+        {
+          "name": "Update SMTP config",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-servers/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-servers",
+                "{{id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from_address\": \"\",\n  \"smtp_host\": \"\",\n  \"smtp_port\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Update an existing SMTP server configuration by its ID\n\n`PUT /admin/email-servers/{id}`"
+        },
+        {
+          "name": "Delete SMTP config by ID",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-servers/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-servers",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Remove a specific SMTP server configuration by its ID\n\n`DELETE /admin/email-servers/{id}`"
+        },
+        {
+          "name": "Send test email by config ID",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-servers/{{id}}/test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-servers",
+                "{{id}}",
+                "test"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_email\": \"user@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Send a test email to verify a specific SMTP configuration\n\n`POST /admin/email-servers/{id}/test`"
+        }
+      ]
+    },
+    {
+      "name": "Admin - IP Rules",
+      "item": [
+        {
+          "name": "List IP rules for an application",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/ip-rules",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "ip-rules"
+              ]
+            }
+          },
+          "description": "Retrieve all IP access rules (allow/block) for a specific application\n\n`GET /admin/apps/{id}/ip-rules`"
+        },
+        {
+          "name": "Create an IP rule",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/ip-rules",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "ip-rules"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"match_type\": \"\",\n  \"rule_type\": \"\",\n  \"value\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Add a new IP access rule (allow or block) for a specific application\n\n`POST /admin/apps/{id}/ip-rules`"
+        },
+        {
+          "name": "Check IP access",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/ip-rules/check",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "ip-rules",
+                "check"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ip_address\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Evaluate whether a specific IP address is allowed to access an application based on its IP rules\n\n`POST /admin/apps/{id}/ip-rules/check`"
+        },
+        {
+          "name": "Get an IP rule",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/ip-rules/{{rule_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "ip-rules",
+                "{{rule_id}}"
+              ]
+            }
+          },
+          "description": "Retrieve a specific IP access rule by its ID\n\n`GET /admin/apps/{id}/ip-rules/{rule_id}`"
+        },
+        {
+          "name": "Update an IP rule",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/ip-rules/{{rule_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "ip-rules",
+                "{{rule_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"\",\n  \"is_active\": false,\n  \"match_type\": \"\",\n  \"rule_type\": \"\",\n  \"value\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Update an existing IP access rule by its ID\n\n`PUT /admin/apps/{id}/ip-rules/{rule_id}`"
+        },
+        {
+          "name": "Delete an IP rule",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/ip-rules/{{rule_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "ip-rules",
+                "{{rule_id}}"
+              ]
+            }
+          },
+          "description": "Remove an IP access rule by its ID\n\n`DELETE /admin/apps/{id}/ip-rules/{rule_id}`"
+        }
+      ]
+    },
+    {
+      "name": "Admin OIDC",
+      "item": [
+        {
+          "name": "List OIDC clients for an app",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/oidc/apps/{{id}}/clients",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "oidc",
+                "apps",
+                "{{id}}",
+                "clients"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create an OIDC client",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/oidc/apps/{{id}}/clients",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "oidc",
+                "apps",
+                "{{id}}",
+                "clients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allowed_grant_types\": \"\",\n  \"allowed_scopes\": \"\",\n  \"name\": \"\",\n  \"redirect_uris\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get a single OIDC client",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/oidc/apps/{{id}}/clients/{{cid}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "oidc",
+                "apps",
+                "{{id}}",
+                "clients",
+                "{{cid}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update an OIDC client",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/oidc/apps/{{id}}/clients/{{cid}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "oidc",
+                "apps",
+                "{{id}}",
+                "clients",
+                "{{cid}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allowed_grant_types\": \"\",\n  \"allowed_scopes\": \"\",\n  \"description\": \"\",\n  \"is_active\": false,\n  \"is_confidential\": false,\n  \"login_primary_color\": \"\",\n  \"login_theme\": \"\",\n  \"logo_url\": \"https://example.com/webhook\",\n  \"name\": \"\",\n  \"pkce_required\": false,\n  \"redirect_uris\": \"\",\n  \"require_consent\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete an OIDC client",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/oidc/apps/{{id}}/clients/{{cid}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "oidc",
+                "apps",
+                "{{id}}",
+                "clients",
+                "{{cid}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rotate client secret",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/oidc/apps/{{id}}/clients/{{cid}}/rotate-secret",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "oidc",
+                "apps",
+                "{{id}}",
+                "clients",
+                "{{cid}}",
+                "rotate-secret"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "System health check",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "description": "Checks the connectivity and latency of PostgreSQL, Redis, and SMTP. Returns 200 when all configured components are up, 503 when any are down.\n\n`GET /health`"
+        },
+        {
+          "name": "Prometheus metrics",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/metrics",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "metrics"
+              ]
+            }
+          },
+          "description": "Exposes application and runtime metrics in Prometheus exposition format. Requires Admin API Key authentication.\n\n`GET /metrics`"
+        }
+      ]
+    },
+    {
+      "name": "Public",
+      "item": [
+        {
+          "name": "Get public login configuration for an app",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/app-config/{{app_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "app-config",
+                "{{app_id}}"
+              ]
+            }
+          },
+          "description": "Returns enabled social providers and OIDC availability for the login/register UI\n\n`GET /app-config/{app_id}`"
+        }
+      ]
+    },
+    {
+      "name": "social",
+      "item": [
+        {
+          "name": "Facebook OAuth2 Callback",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/facebook/callback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "facebook",
+                "callback"
+              ]
+            }
+          },
+          "description": "Handles Facebook OAuth2 callback and returns JWT tokens\n\n`GET /auth/facebook/callback`"
+        },
+        {
+          "name": "Link Facebook account",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/facebook/link",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "facebook",
+                "link"
+              ]
+            }
+          },
+          "description": "Initiates OAuth flow to link a Facebook account to the authenticated user\n\n`GET /auth/facebook/link`"
+        },
+        {
+          "name": "Facebook link callback",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/facebook/link/callback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "facebook",
+                "link",
+                "callback"
+              ]
+            }
+          },
+          "description": "Handles callback from Facebook OAuth to link account to existing user\n\n`GET /auth/facebook/link/callback`"
+        },
+        {
+          "name": "Facebook OAuth2 Login",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/facebook/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "facebook",
+                "login"
+              ]
+            }
+          },
+          "description": "Redirects user to Facebook OAuth2 login page\n\n`GET /auth/facebook/login`"
+        },
+        {
+          "name": "GitHub OAuth2 Callback",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/github/callback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "github",
+                "callback"
+              ]
+            }
+          },
+          "description": "Handles GitHub OAuth2 callback and returns JWT tokens\n\n`GET /auth/github/callback`"
+        },
+        {
+          "name": "Link GitHub account",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/github/link",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "github",
+                "link"
+              ]
+            }
+          },
+          "description": "Initiates OAuth flow to link a GitHub account to the authenticated user\n\n`GET /auth/github/link`"
+        },
+        {
+          "name": "GitHub link callback",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/github/link/callback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "github",
+                "link",
+                "callback"
+              ]
+            }
+          },
+          "description": "Handles callback from GitHub OAuth to link account to existing user\n\n`GET /auth/github/link/callback`"
+        },
+        {
+          "name": "GitHub OAuth2 Login",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/github/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "github",
+                "login"
+              ]
+            }
+          },
+          "description": "Redirects user to GitHub OAuth2 login page\n\n`GET /auth/github/login`"
+        },
+        {
+          "name": "Google OAuth2 Callback",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/google/callback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "google",
+                "callback"
+              ]
+            }
+          },
+          "description": "Handles Google OAuth2 callback and returns JWT tokens\n\n`GET /auth/google/callback`"
+        },
+        {
+          "name": "Link Google account",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/google/link",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "google",
+                "link"
+              ]
+            }
+          },
+          "description": "Initiates OAuth flow to link a Google account to the authenticated user\n\n`GET /auth/google/link`"
+        },
+        {
+          "name": "Google link callback",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/google/link/callback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "google",
+                "link",
+                "callback"
+              ]
+            }
+          },
+          "description": "Handles callback from Google OAuth to link account to existing user\n\n`GET /auth/google/link/callback`"
+        },
+        {
+          "name": "Google OAuth2 Login",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/google/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "google",
+                "login"
+              ]
+            }
+          },
+          "description": "Redirects user to Google OAuth2 login page\n\n`GET /auth/google/login`"
+        },
+        {
+          "name": "Confirm account merge",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/merge/confirm",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "merge",
+                "confirm"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"merge_token\": \"\",\n  \"password\": \"Str0ng!Passw0rd\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Confirms merging a social-login provider into an existing email/password account.\n\n`POST /auth/merge/confirm`"
+        },
+        {
+          "name": "List linked social accounts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile/social-accounts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile",
+                "social-accounts"
+              ]
+            }
+          },
+          "description": "Returns all social accounts linked to the authenticated user\n\n`GET /profile/social-accounts`"
+        },
+        {
+          "name": "Unlink a social account",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile/social-accounts/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile",
+                "social-accounts",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Removes a linked social account from the authenticated user's profile\n\n`DELETE /profile/social-accounts/{id}`"
+        }
+      ]
+    },
+    {
+      "name": "sso",
+      "item": [
+        {
+          "name": "Exchange SSO token for app-scoped tokens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sso/exchange",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sso",
+                "exchange"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sso_token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Consume a single-use SSO token and receive access/refresh tokens for the target app.\n\n`POST /sso/exchange`"
+        },
+        {
+          "name": "Get SSO peer apps",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sso/peers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sso",
+                "peers"
+              ]
+            }
+          },
+          "description": "Return peer apps in the same session group (no auth required).\n\n`GET /sso/peers`"
+        },
+        {
+          "name": "Issue SSO exchange token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sso/token",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sso",
+                "token"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_app_id\": \"00000000-0000-0000-0000-000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Issue a 60-second single-use SSO token for cross-app login.\n\n`POST /sso/token`"
+        }
+      ]
+    },
+    {
+      "name": "auth",
+      "item": [
+        {
+          "name": "Validate JWT Token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/validate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "validate"
+              ]
+            }
+          },
+          "description": "Validates a JWT token and returns basic user info for external services\n\n`GET /auth/validate`"
+        }
+      ]
+    }
+  ]
+}

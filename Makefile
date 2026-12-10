@@ -1,6 +1,6 @@
 # Auth API Makefile
 
-.PHONY: build run dev test check check-full e2e fmt fmt-check vet clean air setup-admin docs-site site-serve
+.PHONY: build run dev test check check-full e2e coverage coverage-check fmt fmt-check vet clean air setup-admin docs-site site-serve
 
 # Python interpreter used to build the documentation site.
 # Windows: `make docs-site PYTHON=python`
@@ -63,6 +63,15 @@ check-full: check lint security
 # PostgreSQL/Redis the API uses; `make docker-dev` provides both.
 e2e:
 	$(GO) test -tags e2e ./test/e2e -v -count=1
+
+# Coverage from a full test run (needs PostgreSQL and Redis: `make docker-dev` first)
+coverage:
+	$(GO) test -coverprofile=coverage.out ./...
+	@$(GO) tool cover -func=coverage.out | tail -n 1
+
+# Fail when statement coverage is below MIN_COVERAGE (default 4.0)
+coverage-check:
+	@sh scripts/check_coverage.sh coverage.out "$${MIN_COVERAGE:-4.0}"
 
 # Create database backup
 backup-db:
@@ -243,6 +252,8 @@ help:
 	@echo "  check                - Pre-PR gate: fmt-check, vet, tests"
 	@echo "  check-full           - check + lint + security (needs the scanners installed)"
 	@echo "  e2e                  - End-to-end smoke test against a running API (BASE_URL)"
+	@echo "  coverage             - Run the suite with a coverage profile and print the total"
+	@echo "  coverage-check       - Fail when coverage is below MIN_COVERAGE (default 4.0)"
 	@echo "  test-totp            - Run TOTP test (requires TEST_TOTP_SECRET env var)"
 	@echo "  clean                - Clean build artifacts"
 	@echo "  install-air          - Install Air for hot reloading"

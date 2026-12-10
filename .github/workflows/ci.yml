@@ -246,6 +246,26 @@ jobs:
         if: failure()
         run: tail -n 200 /tmp/api.log
 
+  sdk:
+    name: Go SDK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: "1.23"
+
+      - name: Vet, test and build the SDK
+        working-directory: sdk/go
+        run: |
+          go vet ./...
+          go test ./... -count=1
+          go build ./...
+
   deploy-staging:
     name: Deploy to Staging
     runs-on: ubuntu-latest
@@ -301,4 +321,5 @@ jobs:
           # Here you would add your actual deployment commands
           # For example, using kubectl, docker-compose, or cloud provider CLI
           echo "Production deployment completed successfully"
+
 

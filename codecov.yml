@@ -1,0 +1,22 @@
+# Codecov status checks express the "no regression" rule: the project total may not
+# drop by more than one point, and a patch must not lower coverage on its own.
+# The absolute floor lives in CI (scripts/check_coverage.sh), so a red check does not
+# depend on the Codecov app being installed.
+coverage:
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 1%
+    patch:
+      default:
+        target: auto
+        threshold: 1%
+
+ignore:
+  - "docs/docs.go"
+  - "test/e2e/**"
+  - "tmp/**"
+
+comment:
+  layout: "reach, diff, files"

@@ -77,6 +77,12 @@ jobs:
           flags: unittests
           name: codecov-umbrella
 
+      # The absolute floor does not depend on the Codecov app being installed.
+      - name: Enforce the coverage floor
+        env:
+          MIN_COVERAGE: "4.0"
+        run: make coverage-check
+
   build:
     name: Build
     runs-on: ubuntu-latest
@@ -292,3 +298,4 @@ jobs:
           # Here you would add your actual deployment commands
           # For example, using kubectl, docker-compose, or cloud provider CLI
           echo "Production deployment completed successfully"
+

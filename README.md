@@ -12,6 +12,7 @@ A complete authentication and authorization system with multi-tenancy, social lo
 [![Swagger](https://img.shields.io/badge/API-Swagger-85EA2D?style=flat&logo=swagger)](http://localhost:8080/swagger/index.html)
 [![Release](https://img.shields.io/github/v/release/gjovanovicst/golang-auth-api?sort=semver)](https://github.com/gjovanovicst/golang-auth-api/releases)
 [![Docs](https://img.shields.io/badge/docs-github%20pages-4f46e5)](https://gjovanovicst.github.io/golang-auth-api/)
+[![codecov](https://codecov.io/gh/gjovanovicst/golang-auth-api/branch/main/graph/badge.svg)](https://codecov.io/gh/gjovanovicst/golang-auth-api)
 [![GHCR](https://img.shields.io/badge/ghcr.io-golang--auth--api-2496ED?style=flat&logo=github)](https://github.com/gjovanovicst/golang-auth-api/pkgs/container/golang-auth-api)
 
 [Quick Start](#quick-start) · [Documentation](#documentation) · [Contributing](#contributing)

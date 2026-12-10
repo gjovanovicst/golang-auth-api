@@ -43,6 +43,27 @@ make test-totp
 
 ## Test Coverage
 
+`make coverage` runs the suite with a profile and prints the total; part of the suite
+needs PostgreSQL and Redis, so start the dev stack first:
+
+```bash
+make docker-dev
+make coverage          # writes coverage.out and prints the total
+```
+
+CI enforces an absolute floor in the `Test` job (`make coverage-check`, currently **4.0%** — measured 4.6% when the gate was added, so
+CI noise has headroom; override with `MIN_COVERAGE`) and Codecov posts the project/patch status with
+a one-point tolerance, so a PR cannot quietly lower coverage. Generated code
+(`docs/docs.go`) and the e2e package are excluded from both.
+
+```bash
+make coverage-check                    # against the existing coverage.out
+MIN_COVERAGE=10 make coverage-check    # when raising the floor
+```
+
+The floor is meant to move up as the suite grows: raise `MIN_COVERAGE` in
+`.github/workflows/ci.yml` when the real total has comfortable headroom.
+
 The project includes:
 
 - Unit tests for core logic
@@ -113,3 +134,5 @@ fall behind the code.
 
 If it fails, run `make swag-init`, review the diff (a new route, a changed DTO, a
 corrected annotation) and commit the regenerated files with the code change.
+
+

@@ -26,14 +26,34 @@ func NewHandler(service *Service) *Handler {
 // toEndpointResponse converts a model to its DTO representation.
 func toEndpointResponse(ep models.WebhookEndpoint) dto.WebhookEndpointResponse {
 	return dto.WebhookEndpointResponse{
-		ID:        ep.ID.String(),
-		AppID:     ep.AppID.String(),
-		EventType: ep.EventType,
-		URL:       ep.URL,
-		IsActive:  ep.IsActive,
-		CreatedAt: ep.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
-		UpdatedAt: ep.UpdatedAt.UTC().Format("2006-01-02T15:04:05Z"),
+		ID:                    ep.ID.String(),
+		AppID:                 ep.AppID.String(),
+		EventType:             ep.EventType,
+		URL:                   ep.URL,
+		IsActive:              ep.IsActive,
+		MaxAttempts:           ep.MaxAttempts,
+		RequestTimeoutSeconds: ep.RequestTimeoutSeconds,
+		Backoff:               ep.Backoff,
+		RetryDisabled:         ep.RetryDisabled,
+		CreatedAt:             ep.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
+		UpdatedAt:             ep.UpdatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 	}
+}
+
+// policyFromRequest overlays the optional request fields onto the defaults.
+func policyFromRequest(req dto.CreateWebhookRequest) RetryPolicy {
+	policy := DefaultRetryPolicy()
+	if req.MaxAttempts != nil {
+		policy.MaxAttempts = *req.MaxAttempts
+	}
+	if req.RequestTimeoutSeconds != nil {
+		policy.RequestTimeoutSeconds = *req.RequestTimeoutSeconds
+	}
+	if req.Backoff != "" {
+		policy.Backoff = req.Backoff
+	}
+	policy.Disabled = req.RetryDisabled
+	return policy
 }
 
 func toDeliveryResponse(d models.WebhookDelivery) dto.WebhookDeliveryResponse {
@@ -48,6 +68,7 @@ func toDeliveryResponse(d models.WebhookDelivery) dto.WebhookDeliveryResponse {
 		LatencyMs:    d.LatencyMs,
 		Success:      d.Success,
 		ErrorMessage: d.ErrorMessage,
+		DeadLetter:   d.DeadLetter,
 		CreatedAt:    d.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 	}
 	if d.NextRetryAt != nil {
@@ -131,7 +152,7 @@ func (h *Handler) AdminCreateEndpoint(c *gin.Context) {
 		return
 	}
 
-	ep, secret, svcErr := h.Service.RegisterEndpoint(appID, req.EventType, req.URL)
+	ep, secret, svcErr := h.Service.RegisterEndpoint(appID, req.EventType, req.URL, policyFromRequest(req))
 	if svcErr != nil {
 		if isConflict(svcErr) {
 			c.JSON(http.StatusConflict, dto.ErrorResponse{Error: svcErr.Error()})
@@ -383,7 +404,7 @@ func (h *Handler) AppCreateEndpoint(c *gin.Context) {
 		return
 	}
 
-	ep, secret, svcErr := h.Service.RegisterEndpoint(appID, req.EventType, req.URL)
+	ep, secret, svcErr := h.Service.RegisterEndpoint(appID, req.EventType, req.URL, policyFromRequest(req))
 	if svcErr != nil {
 		if isConflict(svcErr) {
 			c.JSON(http.StatusConflict, dto.ErrorResponse{Error: svcErr.Error()})

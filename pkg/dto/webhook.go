@@ -9,18 +9,29 @@ package dto
 type CreateWebhookRequest struct {
 	EventType string `json:"event_type" binding:"required" example:"user.registered"`
 	URL       string `json:"url" binding:"required,url" example:"https://your-app.com/webhooks/auth"`
+
+	// Optional retry policy. Omitted fields fall back to the defaults (5 attempts,
+	// 10-second timeout, exponential backoff), which is what every endpoint used before.
+	MaxAttempts           *int   `json:"max_attempts,omitempty" binding:"omitempty,min=1,max=10" example:"5"`
+	RequestTimeoutSeconds *int   `json:"request_timeout_seconds,omitempty" binding:"omitempty,min=1,max=60" example:"10"`
+	Backoff               string `json:"backoff,omitempty" binding:"omitempty,oneof=fixed linear exponential" example:"exponential"`
+	RetryDisabled         bool   `json:"retry_disabled,omitempty" example:"false"`
 }
 
 // WebhookEndpointResponse is the standard response for a webhook endpoint.
 // The secret is NOT included here — it is only returned once at creation time.
 type WebhookEndpointResponse struct {
-	ID        string `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
-	AppID     string `json:"app_id" example:"00000000-0000-0000-0000-000000000001"`
-	EventType string `json:"event_type" example:"user.registered"`
-	URL       string `json:"url" example:"https://your-app.com/webhooks/auth"`
-	IsActive  bool   `json:"is_active" example:"true"`
-	CreatedAt string `json:"created_at" example:"2024-01-01T00:00:00Z"`
-	UpdatedAt string `json:"updated_at" example:"2024-01-01T00:00:00Z"`
+	ID                    string `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	AppID                 string `json:"app_id" example:"00000000-0000-0000-0000-000000000001"`
+	EventType             string `json:"event_type" example:"user.registered"`
+	URL                   string `json:"url" example:"https://your-app.com/webhooks/auth"`
+	IsActive              bool   `json:"is_active" example:"true"`
+	MaxAttempts           int    `json:"max_attempts" example:"5"`
+	RequestTimeoutSeconds int    `json:"request_timeout_seconds" example:"10"`
+	Backoff               string `json:"backoff" example:"exponential"`
+	RetryDisabled         bool   `json:"retry_disabled" example:"false"`
+	CreatedAt             string `json:"created_at" example:"2024-01-01T00:00:00Z"`
+	UpdatedAt             string `json:"updated_at" example:"2024-01-01T00:00:00Z"`
 }
 
 // CreateWebhookResponse is returned only once at creation time and includes the plaintext secret.
@@ -60,6 +71,7 @@ type WebhookDeliveryResponse struct {
 	Success      bool    `json:"success" example:"true"`
 	ErrorMessage string  `json:"error_message,omitempty"`
 	NextRetryAt  *string `json:"next_retry_at,omitempty" example:"2024-01-01T00:05:00Z"`
+	DeadLetter   bool    `json:"dead_letter" example:"false"`
 	CreatedAt    string  `json:"created_at" example:"2024-01-01T00:00:00Z"`
 }
 

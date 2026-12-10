@@ -21,7 +21,10 @@ type WebhookDelivery struct {
 	Success      bool       `gorm:"not null;default:false;index" json:"success"` // true = 2xx response
 	ErrorMessage string     `json:"error_message"`                               // Network or timeout error
 	NextRetryAt  *time.Time `gorm:"index" json:"next_retry_at"`                  // nil = no more retries
-	CreatedAt    time.Time  `json:"created_at"`
+	// DeadLetter marks a delivery that will not be retried again: attempts exhausted,
+	// retries disabled, or the payload could not be signed.
+	DeadLetter bool      `gorm:"column:dead_letter;not null;default:false" json:"dead_letter"`
+	CreatedAt  time.Time `json:"created_at"`
 
 	// Relationship (for preloading, not always needed)
 	Endpoint *WebhookEndpoint `gorm:"foreignKey:EndpointID" json:"endpoint,omitempty"`

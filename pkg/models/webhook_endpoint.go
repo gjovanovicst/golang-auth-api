@@ -21,11 +21,16 @@ type WebhookEndpoint struct {
 	// The plaintext is shown once, at creation or rotation time, and never read back.
 	SecretEnc []byte `gorm:"column:secret_enc" json:"-"`
 	// SecretKeyVersion is the key version that produced SecretEnc.
-	SecretKeyVersion int16      `gorm:"column:secret_key_version;not null;default:0" json:"-"`
-	IsActive         bool       `gorm:"not null;default:true" json:"is_active"`
-	CreatedAt        time.Time  `json:"created_at"`
-	UpdatedAt        time.Time  `json:"updated_at"`
-	DeletedAt        *time.Time `gorm:"index" json:"-"`
+	SecretKeyVersion int16 `gorm:"column:secret_key_version;not null;default:0" json:"-"`
+	// Retry policy: how many attempts, how long each may take, and how the delay grows.
+	MaxAttempts           int        `gorm:"column:max_attempts;not null;default:5" json:"max_attempts"`
+	RequestTimeoutSeconds int        `gorm:"column:request_timeout_seconds;not null;default:10" json:"request_timeout_seconds"`
+	Backoff               string     `gorm:"column:backoff;type:varchar(20);not null;default:'exponential'" json:"backoff"`
+	RetryDisabled         bool       `gorm:"column:retry_disabled;not null;default:false" json:"retry_disabled"`
+	IsActive              bool       `gorm:"not null;default:true" json:"is_active"`
+	CreatedAt             time.Time  `json:"created_at"`
+	UpdatedAt             time.Time  `json:"updated_at"`
+	DeletedAt             *time.Time `gorm:"index" json:"-"`
 }
 
 // TableName specifies the table name for WebhookEndpoint

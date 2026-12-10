@@ -8491,9 +8491,35 @@ const docTemplate = `{
                 "url"
             ],
             "properties": {
+                "backoff": {
+                    "type": "string",
+                    "enum": [
+                        "fixed",
+                        "linear",
+                        "exponential"
+                    ],
+                    "example": "exponential"
+                },
                 "event_type": {
                     "type": "string",
                     "example": "user.registered"
+                },
+                "max_attempts": {
+                    "description": "Optional retry policy. Omitted fields fall back to the defaults (5 attempts,\n10-second timeout, exponential backoff), which is what every endpoint used before.",
+                    "type": "integer",
+                    "maximum": 10,
+                    "minimum": 1,
+                    "example": 5
+                },
+                "request_timeout_seconds": {
+                    "type": "integer",
+                    "maximum": 60,
+                    "minimum": 1,
+                    "example": 10
+                },
+                "retry_disabled": {
+                    "type": "boolean",
+                    "example": false
                 },
                 "url": {
                     "type": "string",
@@ -10466,6 +10492,10 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2024-01-01T00:00:00Z"
                 },
+                "dead_letter": {
+                    "type": "boolean",
+                    "example": false
+                },
                 "endpoint_id": {
                     "type": "string",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
@@ -10533,6 +10563,10 @@ const docTemplate = `{
                     "type": "string",
                     "example": "00000000-0000-0000-0000-000000000001"
                 },
+                "backoff": {
+                    "type": "string",
+                    "example": "exponential"
+                },
                 "created_at": {
                     "type": "string",
                     "example": "2024-01-01T00:00:00Z"
@@ -10548,6 +10582,18 @@ const docTemplate = `{
                 "is_active": {
                     "type": "boolean",
                     "example": true
+                },
+                "max_attempts": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "request_timeout_seconds": {
+                    "type": "integer",
+                    "example": 10
+                },
+                "retry_disabled": {
+                    "type": "boolean",
+                    "example": false
                 },
                 "updated_at": {
                     "type": "string",

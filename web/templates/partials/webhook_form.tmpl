@@ -39,6 +39,34 @@
                     <div class="form-text">Must be a publicly reachable HTTPS URL.</div>
                 </div>
             </div>
+            <div class="row g-3 mt-1">
+                <div class="col-md-3">
+                    <label for="webhookMaxAttempts" class="form-label small text-muted">Max attempts</label>
+                    <input type="number" class="form-control" id="webhookMaxAttempts" name="max_attempts"
+                           min="1" max="10" value="5">
+                    <div class="form-text">Total deliveries, 1–10.</div>
+                </div>
+                <div class="col-md-3">
+                    <label for="webhookTimeout" class="form-label small text-muted">Timeout (seconds)</label>
+                    <input type="number" class="form-control" id="webhookTimeout" name="request_timeout_seconds"
+                           min="1" max="60" value="10">
+                    <div class="form-text">Per attempt, 1–60 s.</div>
+                </div>
+                <div class="col-md-3">
+                    <label for="webhookBackoff" class="form-label small text-muted">Backoff</label>
+                    <select class="form-select" id="webhookBackoff" name="backoff">
+                        <option value="exponential" selected>Exponential</option>
+                        <option value="linear">Linear</option>
+                        <option value="fixed">Fixed (60 s)</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="webhookRetryDisabled" name="retry_disabled">
+                        <label class="form-check-label small" for="webhookRetryDisabled">Disable retries</label>
+                    </div>
+                </div>
+            </div>
             <div class="mt-3 d-flex gap-2">
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-broadcast me-1"></i>Register Endpoint

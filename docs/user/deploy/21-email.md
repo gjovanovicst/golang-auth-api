@@ -66,6 +66,48 @@ Body (text): …
 This is intentional: you can complete every flow locally without an SMTP server. The
 verification link in the log can be pasted into the browser.
 
+## Sender verification
+
+Mail from `FromAddress` is only trusted if the domain publishes the records receivers
+check. The API can inspect them for you: *Email Servers* → the shield icon on a row, or
+
+```bash
+curl -sX POST "http://localhost:8080/admin/email-servers/$CONFIG_ID/verify-sender?refresh=1" \
+  -H "X-Admin-API-Key: $ADMIN_KEY" | jq
+```
+
+The check does three DNS lookups on the From domain:
+
+| Record | Where | What a good result looks like |
+|---|---|---|
+| SPF | `TXT example.com` | exactly one `v=spf1 …` record that authorises your provider |
+| DKIM | `TXT <selector>._domainkey.example.com` | a `v=DKIM1; p=…` record |
+| DMARC | `TXT _dmarc.example.com` | `v=DMARC1; p=quarantine` or `p=reject` |
+
+Statuses are `pass`, `warn` and `fail` per record, and the overall result is the worst
+one. Missing SPF/DKIM/DMARC is a `warn`, not a failure — mail still delivers, it just
+lands in spam more often. `fail` means the lookup itself could not be answered.
+
+DKIM needs a selector, which is provider-specific, so the API probes the common ones
+(`default`, `google`, `selector1`, `selector2`, `s1`, `s2`, `k1`, `mail`). If your
+provider uses a custom selector, publish it under one of those names or expect a `warn`.
+
+The report is stored on the SMTP config with its timestamp and reused for one hour;
+`refresh=1` (or the *Re-check now* button) forces a new lookup.
+
+### Worked example: SendGrid
+
+1. **SPF** — add `include:sendgrid.net` to the existing record:
+   `v=spf1 include:sendgrid.net include:_spf.google.com -all` (one record only).
+2. **DKIM** — SendGrid hands you two CNAMEs (`s1._domainkey`, `s2._domainkey`). Once they
+   resolve, the check finds a TXT record for `s1` and reports `pass`.
+3. **DMARC** — start with `v=DMARC1; p=none; rua=mailto:dmarc@example.com`, watch the
+   reports for a week, then move to `p=quarantine` and finally `p=reject`.
+
+The check reports the record contents it found, so an unexpected value (for example two
+SPF records, which receivers treat as `permerror`) is visible in the GUI without leaving
+the page.
+
 ## Deliverability checklist
 
 - Use a dedicated subdomain (e.g. `auth.example.com`) and publish SPF, DKIM and DMARC.

@@ -1,6 +1,7 @@
 package models
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,8 +25,12 @@ type EmailServerConfig struct {
 	UseTLS       bool       `gorm:"default:true" json:"use_tls"`
 	IsDefault    bool       `gorm:"default:true" json:"is_default"` // Only one default per scope (app or global)
 	IsActive     bool       `gorm:"default:true" json:"is_active"`
-	CreatedAt    time.Time  `gorm:"autoCreateTime" json:"created_at"`
-	UpdatedAt    time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
+	// Sender verification: the last SPF/DKIM/DMARC report for FromAddress.
+	SenderCheckStatus string          `gorm:"type:varchar(10)" json:"sender_check_status,omitempty"`
+	SenderCheckReport json.RawMessage `gorm:"type:jsonb" json:"sender_check_report,omitempty"`
+	SenderCheckedAt   *time.Time      `json:"sender_checked_at,omitempty"`
+	CreatedAt         time.Time       `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt         time.Time       `gorm:"autoUpdateTime" json:"updated_at"`
 }
 
 // TableName specifies the table name for EmailServerConfig.

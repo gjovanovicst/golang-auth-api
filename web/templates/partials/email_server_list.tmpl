@@ -67,6 +67,13 @@
                                     title="Send Test Email">
                                 <i class="bi bi-send"></i>
                             </button>
+                            <button class="btn btn-outline-secondary btn-sm me-1"
+                                    hx-post="/gui/email-servers/{{.ID}}/verify-sender?refresh=1"
+                                    hx-target="#email-server-check-result"
+                                    hx-swap="innerHTML"
+                                    title="Check SPF, DKIM and DMARC">
+                                <i class="bi bi-shield-check"></i>
+                            </button>
                             <button class="btn btn-outline-primary btn-sm me-1"
                                     hx-get="/gui/email-servers/{{.ID}}/edit"
                                     hx-target="#email-server-form-container"

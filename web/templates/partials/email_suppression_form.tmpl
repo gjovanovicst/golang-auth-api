@@ -1,0 +1,62 @@
+{{define "email_suppression_form"}}
+<div class="card border-0 shadow-sm border-start border-primary border-3">
+    <div class="card-body">
+        <h6 class="fw-bold mb-3">
+            <i class="bi bi-slash-circle me-2"></i>Suppress an address
+        </h6>
+        {{if .Error}}
+        <div class="alert alert-danger mb-3">
+            <i class="bi bi-exclamation-triangle me-2"></i>{{.Error}}
+        </div>
+        {{end}}
+        <form hx-post="/gui/email-suppressions"
+              hx-target="#suppression-list"
+              hx-swap="innerHTML">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label for="suppressionApp" class="form-label small text-muted">Application</label>
+                    <select class="form-select" id="suppressionApp" name="app_id" required>
+                        <option value="">Select an application...</option>
+                        {{range .Apps}}
+                        <option value="{{.ID}}">{{.Name}} ({{.TenantName}})</option>
+                        {{end}}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="suppressionEmail" class="form-label small text-muted">Address</label>
+                    <input type="email" class="form-control" id="suppressionEmail" name="email"
+                           value="{{.Email}}" placeholder="bounced@example.com" required>
+                </div>
+                <div class="col-md-2">
+                    <label for="suppressionReason" class="form-label small text-muted">Reason</label>
+                    <select class="form-select" id="suppressionReason" name="reason">
+                        {{range .Reasons}}
+                        <option value="{{.}}">{{.}}</option>
+                        {{end}}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="suppressionExpires" class="form-label small text-muted">Expires (optional)</label>
+                    <input type="date" class="form-control" id="suppressionExpires" name="expires_at">
+                </div>
+                <div class="col-md-2">
+                    <label for="suppressionNote" class="form-label small text-muted">Note</label>
+                    <input type="text" class="form-control" id="suppressionNote" name="note"
+                           placeholder="550 5.1.1 mailbox unavailable">
+                </div>
+            </div>
+            <div class="mt-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-1"></i>Add to list
+                </button>
+                <button type="button" class="btn btn-outline-secondary"
+                        hx-get="/gui/email-suppressions/new"
+                        hx-target="#suppression-form"
+                        hx-swap="innerHTML">
+                    Reset
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}

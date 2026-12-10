@@ -234,6 +234,29 @@ definitions:
     - name
     - tenant_id
     type: object
+  dto.CreateEmailSuppressionRequest:
+    properties:
+      app_id:
+        example: 00000000-0000-0000-0000-000000000001
+        type: string
+      email:
+        example: bounced@example.com
+        type: string
+      expires_at:
+        description: RFC 3339; only meaningful for soft bounces
+        example: "2027-01-01T00:00:00Z"
+        type: string
+      note:
+        example: 550 5.1.1 mailbox unavailable
+        type: string
+      reason:
+        example: hard_bounce
+        type: string
+    required:
+    - app_id
+    - email
+    - reason
+    type: object
   dto.CreateEmailTypeRequest:
     properties:
       code:
@@ -472,6 +495,48 @@ definitions:
         type: string
       use_tls:
         type: boolean
+    type: object
+  dto.EmailSuppressionListResponse:
+    properties:
+      page:
+        example: 1
+        type: integer
+      page_size:
+        example: 20
+        type: integer
+      suppressions:
+        items:
+          $ref: '#/definitions/dto.EmailSuppressionResponse'
+        type: array
+      total:
+        example: 3
+        type: integer
+    type: object
+  dto.EmailSuppressionResponse:
+    properties:
+      app_id:
+        example: 00000000-0000-0000-0000-000000000001
+        type: string
+      created_at:
+        example: "2024-01-01T00:00:00Z"
+        type: string
+      email:
+        example: bounced@example.com
+        type: string
+      expires_at:
+        example: "2027-01-01T00:00:00Z"
+        type: string
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      note:
+        type: string
+      reason:
+        example: hard_bounce
+        type: string
+      source:
+        example: manual
+        type: string
     type: object
   dto.EmailTemplateRequest:
     properties:
@@ -3837,6 +3902,111 @@ paths:
       security:
       - AdminApiKey: []
       summary: Verify the sender domain of an SMTP config
+      tags:
+      - Admin - Email Servers
+  /admin/email-suppressions:
+    get:
+      description: Returns addresses that must not receive mail, newest first. Filter
+        with app_id and q.
+      parameters:
+      - description: Application ID
+        in: query
+        name: app_id
+        type: string
+      - description: Search in address and note
+        in: query
+        name: q
+        type: string
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Page size
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.EmailSuppressionListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List suppressed addresses
+      tags:
+      - Admin - Email Servers
+    post:
+      consumes:
+      - application/json
+      description: Adds or refreshes a suppression entry. Hard bounces and complaints
+        are permanent; soft bounces may carry expires_at.
+      parameters:
+      - description: Suppression entry
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateEmailSuppressionRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.EmailSuppressionResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Suppress an address
+      tags:
+      - Admin - Email Servers
+  /admin/email-suppressions/{id}:
+    delete:
+      description: Deletes one suppression entry; mail may be sent to the address
+        again.
+      parameters:
+      - description: Suppression ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Remove a suppression
       tags:
       - Admin - Email Servers
   /admin/email-templates:

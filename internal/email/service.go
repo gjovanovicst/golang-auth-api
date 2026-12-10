@@ -14,22 +14,27 @@ import (
 // Service is the main email service that orchestrates template resolution,
 // rendering, variable resolution, SMTP config resolution, and email sending.
 type Service struct {
-	repo     *Repository
-	renderer *Renderer
-	sender   *Sender
-	resolver *VariableResolver
+	repo         *Repository
+	suppressions SuppressionStore
+	renderer     *Renderer
+	sender       *Sender
+	resolver     *VariableResolver
 }
 
 // NewService creates a new email Service with all its dependencies.
 // The db parameter is used for variable resolution (user lookups, settings).
 // If repo is nil, the service operates in legacy mode (no DB templates, global SMTP only).
 func NewService(repo *Repository, db *gorm.DB) *Service {
-	return &Service{
+	service := &Service{
 		repo:     repo,
 		renderer: NewRenderer(),
 		sender:   NewSender(),
 		resolver: NewVariableResolver(db),
 	}
+	if repo != nil {
+		service.suppressions = repo
+	}
+	return service
 }
 
 // SendEmail is a backward-compatible wrapper around SendEmailWithContext.
@@ -51,6 +56,11 @@ func (s *Service) SendEmail(appID uuid.UUID, emailTypeCode string, toEmail strin
 //   - App/system settings (app_name, frontend_url, etc.)
 //   - Static default values defined on the email type's variable declarations
 func (s *Service) SendEmailWithContext(appID uuid.UUID, emailTypeCode string, toEmail string, userID *uuid.UUID, vars map[string]string) error {
+	// 0. A bounced, complaining or manually blocked address must not receive more mail.
+	if s.IsSuppressed(appID, toEmail) {
+		return nil
+	}
+
 	// Resolve all variables through the pipeline
 	resolvedVars := s.resolver.ResolveVariables(appID, emailTypeCode, toEmail, userID, vars)
 

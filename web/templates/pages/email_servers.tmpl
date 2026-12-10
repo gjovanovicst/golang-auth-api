@@ -9,12 +9,17 @@
     <h4 class="mb-0 fw-bold">
         <i class="bi bi-envelope-at me-2"></i>Email Server Config
     </h4>
-    <button class="btn btn-primary btn-sm"
-            hx-get="/gui/email-servers/new"
-            hx-target="#email-server-form-container"
-            hx-swap="innerHTML">
-        <i class="bi bi-plus-lg me-1"></i>Add SMTP Config
-    </button>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="/gui/email-suppressions">
+            <i class="bi bi-slash-circle me-1"></i>Suppressed addresses
+        </a>
+        <button class="btn btn-primary btn-sm"
+                hx-get="/gui/email-servers/new"
+                hx-target="#email-server-form-container"
+                hx-swap="innerHTML">
+            <i class="bi bi-plus-lg me-1"></i>Add SMTP Config
+        </button>
+    </div>
 </div>
 
 <p class="text-muted small mb-3">

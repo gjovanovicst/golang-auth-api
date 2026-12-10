@@ -35,9 +35,9 @@ per IP.
 | **Applications** | Create/edit applications: branding, password policy, 2FA policy, token TTLs, brute-force overrides, OAuth providers, frontend URLs |
 | **Users** | Search, inspect, deactivate, unlock, revoke sessions, delete; import/export CSV |
 | **Roles / Permissions / User Roles** | RBAC per application |
-| **Email Servers** | SMTP configurations (global or per app) and test sends |
+| **Email Servers** | SMTP configurations (global or per app), test sends, the sender-domain check (SPF/DKIM/DMARC) and the per-app [suppression list](21-email.md) |
 | **Email Types / Templates** | The template registry, the editor with variable hints and live preview |
-| **Webhooks** | Endpoints, events, deliveries |
+| **Webhooks** | Endpoints, events, and a filterable delivery log (status, event, body search, date range) with manual redelivery and dead-letter marking |
 | **OIDC Clients** | Clients for the built-in OIDC provider, secret rotation |
 | **Session Groups** | Cross-app SSO groups and their member applications |
 | **Sessions** | All active sessions per app; revoke one or all for a user |
@@ -49,6 +49,18 @@ per IP.
 | **My Account** | The admin's own password, email, 2FA, passkeys, magic link, backup email, trusted devices |
 
 ![Email templates: global defaults with engine, scope and active state](../assets/screens/email-templates-1440.webp)
+
+Two pages are reachable from the email area rather than the sidebar:
+
+- **Suppressed addresses** (*Email Servers → Suppressed addresses*) lists every address
+  that must not receive mail, with its reason, source and expiry. Add entries manually
+  when a provider reports a bounce you have not automated yet.
+- **Sender check** (the shield icon on an SMTP row) runs the SPF/DKIM/DMARC lookup for
+  that configuration's From domain and shows the records it found.
+
+On the webhook side, *Webhooks → Deliveries* is the operation console: filter by status
+(`success`, `pending`, `failed`, `dead_letter`), search the response body, and replay one
+attempt or every permanently failed event of an endpoint.
 
 ## Application settings worth knowing
 
@@ -82,3 +94,4 @@ design — operators must be able to pin critical values outside the database.
   `ADMIN_API_KEY` like any other secret.
 - The GUI does not implement per-admin roles: every admin account is a superuser. Create
   one account per person, give each its own password and 2FA, and remove leavers.
+

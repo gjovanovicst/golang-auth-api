@@ -4,6 +4,24 @@ The API ships as a single Go binary and a Docker image. Upgrading is a restart p
 whatever migrations the release carries — but auth is the worst place to improvise, so
 follow the checklist.
 
+## Upgrading to 1.1.0
+
+1.1.0 adds webhook secret encryption, per-endpoint retry policies, delivery filters and
+redelivery, an email suppression list and sender verification. Two things must be in
+place **before** the new binary starts:
+
+1. **Set `WEBHOOK_SECRET_ENCRYPTION_KEY`** (base64, 32 bytes — `openssl rand -base64 32`)
+   if the deployment has any webhook endpoint. The API encrypts the existing plaintext
+   secrets on boot and refuses to start without a key, so an upgrade without it looks
+   like a crash loop.
+2. **Run the migrations first** (`make migrate-up`): `20261209`–`20261212` add the webhook
+   secret columns, the retry-policy fields and delivery indexes, the email suppression
+   table and the sender-check columns.
+
+After the restart, sign in to *Webhooks → Deliveries* and check that the list still loads
+(it now filters by status) and open *Email Servers → Suppressed addresses* once to
+confirm the new page renders.
+
 ## Before you upgrade
 
 1. Read the release notes and

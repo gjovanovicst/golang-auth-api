@@ -44,6 +44,21 @@ allowed to serve half-working authentication.
 Per-application overrides: `access_token_ttl_minutes` and `refresh_token_ttl_hours`
 (0 = use the global value).
 
+## Webhooks
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `WEBHOOK_SECRET_ENCRYPTION_KEY` | — | Base64-encoded 32-byte AES key that encrypts webhook signing secrets at rest (`secret_enc`). Required as soon as any webhook endpoint exists: without it the API refuses to start rather than deliver payloads it cannot sign. Plaintext rows from older versions are encrypted automatically at startup. |
+
+See [Webhooks](../integrate/13-webhooks.md) for the endpoint behaviour and the rotation
+procedure.
+
+## Logging
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GORM_LOG_LEVEL` | `info` | SQL logging: `silent`, `error`, `warn`, `info`. `cmd/setup` always connects silently so its prompts stay readable. |
+
 ## Social providers
 
 ```

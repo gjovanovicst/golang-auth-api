@@ -1,0 +1,88 @@
+{{define "email_suppression_list"}}
+{{if .Error}}
+<div class="alert alert-danger">
+    <i class="bi bi-exclamation-triangle me-2"></i>{{.Error}}
+</div>
+{{else}}
+{{if .Flash}}
+<div class="alert {{if .FlashIsError}}alert-danger{{else}}alert-success{{end}} alert-dismissible fade show">
+    {{.Flash}}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{{end}}
+
+<form class="d-flex gap-2 mb-3" hx-get="/gui/email-suppressions/list" hx-target="#suppression-list" hx-swap="innerHTML">
+    <input type="search" class="form-control form-control-sm" name="q" value="{{.Query}}"
+           placeholder="Search address or note...">
+    <button type="submit" class="btn btn-outline-secondary btn-sm">Search</button>
+</form>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-3">Address</th>
+                    <th>Application</th>
+                    <th>Reason</th>
+                    <th>Source</th>
+                    <th>Added</th>
+                    <th>Expires</th>
+                    <th>Note</th>
+                    <th class="pe-3 text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Suppressions}}
+                <tr>
+                    <td class="ps-3"><span class="font-monospace">{{.Email}}</span></td>
+                    <td>{{.AppName}}</td>
+                    <td>
+                        {{if eq .Reason "hard_bounce"}}
+                        <span class="badge bg-danger bg-opacity-10 text-danger">hard bounce</span>
+                        {{else if eq .Reason "soft_bounce"}}
+                        <span class="badge bg-warning bg-opacity-10 text-warning">soft bounce</span>
+                        {{else if eq .Reason "complaint"}}
+                        <span class="badge bg-danger bg-opacity-10 text-danger">complaint</span>
+                        {{else}}
+                        <span class="badge bg-secondary bg-opacity-10 text-secondary">manual</span>
+                        {{end}}
+                    </td>
+                    <td><small class="text-muted">{{.Source}}</small></td>
+                    <td><small>{{.CreatedAt.Format "2006-01-02"}}</small></td>
+                    <td>
+                        {{if .ExpiresAt}}
+                        <small>{{.ExpiresAt.Format "2006-01-02"}}</small>
+                        {{else}}
+                        <small class="text-muted">never</small>
+                        {{end}}
+                    </td>
+                    <td><small class="text-muted">{{.Note}}</small></td>
+                    <td class="pe-3 text-end">
+                        <button class="btn btn-outline-danger btn-sm"
+                                hx-delete="/gui/email-suppressions/{{.ID}}"
+                                hx-target="#suppression-list"
+                                hx-swap="innerHTML"
+                                hx-confirm="Remove this suppression? Mail may be sent to the address again."
+                                title="Remove">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+                {{else}}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">
+                        <i class="bi bi-inbox fs-3 d-block mb-2"></i>
+                        {{if .Query}}No suppressions match "{{.Query}}".{{else}}Nothing is suppressed yet.{{end}}
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer bg-transparent text-muted small">
+        {{.Total}} suppressed address(es) total.
+    </div>
+</div>
+{{end}}
+{{end}}

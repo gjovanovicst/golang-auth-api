@@ -1,0 +1,45 @@
+{{define "email_suppressions"}}
+{{template "base" .}}
+{{end}}
+
+{{define "title"}}Suppressed addresses{{end}}
+
+{{define "content"}}
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h4 class="mb-0 fw-bold">
+        <i class="bi bi-slash-circle me-2"></i>Suppressed addresses
+    </h4>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="/gui/email-servers">
+            <i class="bi bi-arrow-left me-1"></i>Email servers
+        </a>
+        <button class="btn btn-primary btn-sm"
+                hx-get="/gui/email-suppressions/new"
+                hx-target="#suppression-form"
+                hx-swap="innerHTML">
+            <i class="bi bi-plus-lg me-1"></i>Suppress address
+        </button>
+    </div>
+</div>
+
+<p class="text-muted small mb-3">
+    Addresses on this list never receive mail from their application: the API checks it
+    before the SMTP call. Hard bounces and complaints are permanent; a soft bounce can
+    carry an expiry date.
+</p>
+
+<div id="suppression-form" class="mb-3"></div>
+
+<div id="suppression-list"
+     hx-get="/gui/email-suppressions/list"
+     hx-trigger="load"
+     hx-swap="innerHTML">
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-4">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}

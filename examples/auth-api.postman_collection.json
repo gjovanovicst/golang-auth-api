@@ -4033,6 +4033,89 @@
             }
           },
           "description": "Looks up the SPF, DKIM (common selectors) and DMARC records for the From domain and stores the report. A report younger than one hour is reused unless refresh=true.\n\n`POST /admin/email-servers/{id}/verify-sender`"
+        },
+        {
+          "name": "List suppressed addresses",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-suppressions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-suppressions"
+              ]
+            }
+          },
+          "description": "Returns addresses that must not receive mail, newest first. Filter with app_id and q.\n\n`GET /admin/email-suppressions`"
+        },
+        {
+          "name": "Suppress an address",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-suppressions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-suppressions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"app_id\": \"00000000-0000-0000-0000-000000000001\",\n  \"email\": \"user@example.com\",\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Adds or refreshes a suppression entry. Hard bounces and complaints are permanent; soft bounces may carry expires_at.\n\n`POST /admin/email-suppressions`"
+        },
+        {
+          "name": "Remove a suppression",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/email-suppressions/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "email-suppressions",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Deletes one suppression entry; mail may be sent to the address again.\n\n`DELETE /admin/email-suppressions/{id}`"
         }
       ]
     },

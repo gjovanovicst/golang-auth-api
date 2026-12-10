@@ -1,11 +1,13 @@
 package email
 
 import (
+	"strings"
 	"time"
 
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // Repository handles database operations for the email system.
@@ -381,4 +383,61 @@ func (r *Repository) SaveSenderCheck(id uuid.UUID, status string, report []byte,
 		"sender_check_report": gorm.Expr("?::jsonb", string(report)),
 		"sender_checked_at":   checkedAt,
 	}).Error
+}
+
+// ============================================================================
+// Email suppression list
+// ============================================================================
+
+// IsSuppressed reports whether an address is currently suppressed for an application.
+// Expired soft bounces are ignored.
+func (r *Repository) IsSuppressed(appID uuid.UUID, email string, now time.Time) (bool, error) {
+	var count int64
+	err := r.DB.Model(&models.EmailSuppression{}).
+		Where("app_id = ? AND email = ? AND (expires_at IS NULL OR expires_at > ?)", appID, strings.ToLower(strings.TrimSpace(email)), now).
+		Count(&count).Error
+	return count > 0, err
+}
+
+// UpsertSuppression inserts a suppression or refreshes the existing row for the same
+// (app, address) pair, so a second complaint does not create a duplicate.
+func (r *Repository) UpsertSuppression(suppression *models.EmailSuppression) error {
+	return r.DB.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "app_id"}, {Name: "email"}},
+		DoUpdates: clause.AssignmentColumns([]string{"reason", "source", "note", "expires_at"}),
+	}).Create(suppression).Error
+}
+
+// ListSuppressions returns suppressions, newest first, with optional app filter and
+// free-text search over the address and note.
+func (r *Repository) ListSuppressions(appID *uuid.UUID, query string, page, pageSize int) ([]models.EmailSuppression, int64, error) {
+	var suppressions []models.EmailSuppression
+	var total int64
+
+	build := func() *gorm.DB {
+		q := r.DB.Model(&models.EmailSuppression{})
+		if appID != nil {
+			q = q.Where("app_id = ?", *appID)
+		}
+		if query != "" {
+			like := "%" + strings.ToLower(query) + "%"
+			q = q.Where("email LIKE ? OR note ILIKE ?", like, like)
+		}
+		return q
+	}
+
+	if err := build().Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	offset := (page - 1) * pageSize
+	if err := build().Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&suppressions).Error; err != nil {
+		return nil, 0, err
+	}
+	return suppressions, total, nil
+}
+
+// DeleteSuppression removes one suppression row.
+func (r *Repository) DeleteSuppression(id uuid.UUID) error {
+	return r.DB.Delete(&models.EmailSuppression{}, "id = ?", id).Error
 }

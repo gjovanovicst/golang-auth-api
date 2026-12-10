@@ -66,6 +66,48 @@ Body (text): …
 This is intentional: you can complete every flow locally without an SMTP server. The
 verification link in the log can be pasted into the browser.
 
+## Suppression list
+
+Addresses that hard-bounced, complained or were blocked by an operator are stored per
+application in `email_suppressions`. Every send path checks the list **before** the SMTP
+call and skips the message with a log line:
+
+```
+[email] suppressed send to bounced@example.com for app 00000000-…
+```
+
+Manage it in the GUI (*Email Servers → Suppressed addresses*) or through the admin API:
+
+```bash
+# list, optionally filtered
+curl -s -H "X-Admin-API-Key: $ADMIN_KEY" \
+  "http://localhost:8080/admin/email-suppressions?app_id=$APP&q=example.com" | jq
+
+# suppress an address
+curl -sX POST http://localhost:8080/admin/email-suppressions \
+  -H "X-Admin-API-Key: $ADMIN_KEY" -H "Content-Type: application/json" \
+  -d '{"app_id":"'$APP'","email":"bounced@example.com","reason":"hard_bounce","note":"550 5.1.1"}'
+
+# allow it again
+curl -sX DELETE -H "X-Admin-API-Key: $ADMIN_KEY" \
+  "http://localhost:8080/admin/email-suppressions/$ID"
+```
+
+| Reason | Duration | Use |
+|---|---|---|
+| `hard_bounce` | permanent | mailbox does not exist |
+| `complaint` | permanent | the recipient marked the mail as spam |
+| `manual` | permanent | operator decision |
+| `soft_bounce` | optional `expires_at` | mailbox full / temporary failure |
+
+**Decision record (ingestion).** This release ships the store, the enforcement and the
+admin surface; bounces enter the list through the API or the GUI. Automatic ingestion is
+deliberately split out: provider adapters (SES/SNS, SendGrid Event Webhook, Postmark) and
+an SMTP DSN reader each need their own authentication model and payload verification, and
+the classification rules (how many soft bounces before suppressing) deserve their own
+review. Until they land, wire your provider's bounce webhook to a small function that
+POSTs to the admin API above.
+
 ## Sender verification
 
 Mail from `FromAddress` is only trusted if the domain publishes the records receivers

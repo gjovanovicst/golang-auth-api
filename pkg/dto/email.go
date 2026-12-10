@@ -187,3 +187,36 @@ type TwoFAEmail2FASetupRequest struct {
 type TwoFAEmailCodeRequest struct {
 	Code string `json:"code" validate:"required,len=6"`
 }
+
+// ============================================================================
+// Email suppression DTOs
+// ============================================================================
+
+// CreateEmailSuppressionRequest adds an address to an application's suppression list.
+type CreateEmailSuppressionRequest struct {
+	AppID     string  `json:"app_id" validate:"required" example:"00000000-0000-0000-0000-000000000001"`
+	Email     string  `json:"email" validate:"required,email" example:"bounced@example.com"`
+	Reason    string  `json:"reason" validate:"required" example:"hard_bounce"`
+	Note      string  `json:"note,omitempty" example:"550 5.1.1 mailbox unavailable"`
+	ExpiresAt *string `json:"expires_at,omitempty" example:"2027-01-01T00:00:00Z"` // RFC 3339; only meaningful for soft bounces
+}
+
+// EmailSuppressionResponse is one suppression entry.
+type EmailSuppressionResponse struct {
+	ID        string  `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	AppID     string  `json:"app_id" example:"00000000-0000-0000-0000-000000000001"`
+	Email     string  `json:"email" example:"bounced@example.com"`
+	Reason    string  `json:"reason" example:"hard_bounce"`
+	Source    string  `json:"source" example:"manual"`
+	Note      string  `json:"note,omitempty"`
+	CreatedAt string  `json:"created_at" example:"2024-01-01T00:00:00Z"`
+	ExpiresAt *string `json:"expires_at,omitempty" example:"2027-01-01T00:00:00Z"`
+}
+
+// EmailSuppressionListResponse is the paginated suppression list.
+type EmailSuppressionListResponse struct {
+	Suppressions []EmailSuppressionResponse `json:"suppressions"`
+	Total        int64                      `json:"total" example:"3"`
+	Page         int                        `json:"page" example:"1"`
+	PageSize     int                        `json:"page_size" example:"20"`
+}

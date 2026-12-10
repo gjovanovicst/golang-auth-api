@@ -1,0 +1,269 @@
+# Operations runbook
+
+What to look at, what to do, and what to say when the Auth API misbehaves in
+production. This is the page to open at 03:00; the [configuration reference](20-configuration.md)
+and [upgrade checklist](24-upgrades.md) explain *why* things are configured the way
+they are.
+
+Everything below assumes the API runs from the Docker image
+(`ghcr.io/gjovanovicst/golang-auth-api`) with PostgreSQL and Redis reachable through
+the variables in `.env`.
+
+---
+
+## 1. Is it up?
+
+### Health
+
+```bash
+curl -s -H "X-App-ID: 00000000-0000-0000-0000-000000000001" \
+  http://localhost:8080/health | jq
+```
+
+`X-App-ID` is mandatory: `/health` lives behind the same app-context middleware as the
+rest of the public API, so a call without it answers `400`.
+
+| HTTP | Body | Meaning |
+|---|---|---|
+| `200` | `"status": "healthy"` | Database, Redis (and SMTP, when configured) answer |
+| `503` | `"status": "unhealthy"` | At least one dependency is `down`; the body names it |
+
+Each component reports `status` (`up`, `down`, `unconfigured`), a latency in
+milliseconds, and an error string when it failed. The probes use short timeouts
+(3 s for PostgreSQL), so a healthy-but-slow database shows up as `down` before the
+request times out — check the database itself before restarting the API.
+
+`smtp: unconfigured` is **not** a failure: it means no global SMTP settings are set
+because the application sends mail through per-app `EmailServerConfig` rows. Treat it
+as a warning only when that app is supposed to send mail.
+
+### Metrics
+
+Prometheus exposition lives at `/metrics` and requires the admin key, because the
+counters expose internal telemetry:
+
+```bash
+curl -s -H "X-Admin-API-Key: $ADMIN_API_KEY" http://localhost:8080/metrics | grep -E '^(http|auth|db|active)'
+```
+
+| Metric | Watch for |
+|---|---|
+| `http_requests_total{method,path,status_code}` | `5xx` rate climbing on one path |
+| `http_request_duration_seconds` | p95 above your latency budget |
+| `auth_login_success_total` / `auth_login_failure_total{reason}` | failure spikes = credential stuffing or a broken client |
+| `auth_register_total`, `auth_logout_total` | drops to zero = clients cannot reach you |
+| `db_connections_open`, `db_connections_in_use`, `db_connections_idle` | `in_use` pinned at the pool limit |
+| `active_sessions_total` | sudden drop = Redis flushed or restarted |
+
+The same numbers are rendered for humans at **/gui/monitoring/metrics**.
+
+---
+
+## 2. What to alert on (log lines)
+
+The API logs to stdout, one line per event, no JSON. Grep for these:
+
+| Signal | Line | Meaning | First action |
+|---|---|---|---|
+| Start-up failure | `Could not connect to Redis: ...` | Redis unreachable at boot; process exits | Fix Redis, restart |
+| Start-up failure | `Failed to connect to database: ...` | PostgreSQL unreachable at boot | Check the database and `DB_*`, restart |
+| Start-up failure | `FATAL: JWT_SECRET ...` | Missing or too short signing key | Restore the secret from the vault |
+| Start-up failure | `[webhook] refusing to start: ...` | Encrypted webhook secrets but no `WEBHOOK_SECRET_ENCRYPTION_KEY` (or plaintext rows left) | Restore the key — do **not** "fix" it by clearing the table |
+| Schema drift | `GORM AutoMigrate Warning: ...` | AutoMigrate could not apply a change | Run the SQL migrations (`22-migrations.md`), investigate |
+| Webhook backlog | `[webhook] retry worker: failed to fetch pending retries` | The worker cannot read its queue | Check PostgreSQL; retries resume on their own |
+| Webhook delivery | `[webhook] refusing to deliver endpoint=...` | Secret could not be decrypted/signed | Check the encryption key; the attempt is a dead letter |
+| Webhook persistence | `[webhook] failed to persist delivery record ...` | Delivery result lost | Check PostgreSQL disk/connection limits |
+| OIDC keys | `[OIDC] Generated RSA key for application ...` | A signing key was created on demand | Expected once per app; repeated lines mean the key is not persisted |
+| Session expiry | `[SessionGroup] ...` | Keyspace listener or fallback scanner status | If scanning is the only mode, expect up to `SESSION_GROUP_EXPIRY_SCAN_INTERVAL` delay |
+| Login storms | `423`/`429` in the access log | Brute-force protection or rate limiting tripped | See §3, "Login storm" |
+
+There is no separate access log line format: Gin writes request logs, and the
+`http_requests_total` metric is the reliable source for rates.
+
+---
+
+## 3. Triage
+
+### Database is down
+
+1. `psql "$DATABASE_URL" -c 'select 1'` from a host in the same network.
+2. `/health` reports `database: down` with the driver error.
+3. While the database is down the API still answers `503` on `/health` and `500` on
+   data paths; logins fail, so users see errors rather than being logged out.
+4. Restore the database ([Backups](23-backups.md)) and restart the API only if it
+   exited (it does `log.Fatalf` on boot, not at runtime).
+
+### Redis is down
+
+Redis holds sessions, refresh tokens, blacklist entries, 2FA temporary codes and
+rate-limit counters. Consequences:
+
+- Access tokens keep validating (JWT is stateless), but logout and refresh fail.
+- Rate limiting falls back to per-instance in-memory counters, so limits are no longer
+  global.
+- `/health` reports `redis: down` and answers `503`.
+
+Restart Redis; users may need to log in again. Do not point the API at a different
+Redis database index without expecting every session to disappear.
+
+### Half-applied migration
+
+Symptom: the API boots but a query fails with `column ... does not exist`, or
+AutoMigrate warns at startup.
+
+```bash
+make migrate-status-tracked     # what the database believes was applied
+make migrate-list               # what is on disk
+```
+
+Apply the missing file with `make migrate-up`, or use the rollback file that shipped
+with the migration if it must come out. Never edit a migration that has run in
+production; add a corrective one ([Migrations](22-migrations.md)).
+
+### SMTP is failing
+
+- `/health` shows `smtp: down` (only when a global SMTP host is configured).
+- Registration still succeeds; the verification mail is not delivered.
+- With no SMTP at all the API logs the message and the account stays unverified —
+  that is the development fallback, not a production mode.
+
+Check the per-app `EmailServerConfig` in the admin GUI (*Applications → Email*), then
+the provider status. Resend verification for a user from the GUI or
+`POST /resend-verification`.
+
+### Webhook backlog or dead letters
+
+```sql
+-- pending retries (the worker will pick these up)
+SELECT count(*) FROM webhook_deliveries
+WHERE success = false AND dead_letter = false AND next_retry_at IS NOT NULL;
+
+-- permanently failed attempts
+SELECT endpoint_id, event_type, count(*)
+FROM webhook_deliveries
+WHERE success = false AND dead_letter = true
+GROUP BY 1, 2 ORDER BY 3 DESC;
+```
+
+The retry worker polls every 30 s and processes at most 100 deliveries per tick. A
+backlog larger than that drains at 100 per 30 s; scale by running the API on more
+instances (each runs a worker) — deliveries are at-least-once, so receivers must be
+idempotent.
+
+When the receiver is fixed, replay from the GUI (*Webhooks → Deliveries → Retry all
+failed*) or `POST /admin/webhooks/{id}/redeliver-failed`. Each replay starts a fresh
+retry budget and writes a `WEBHOOK_REDELIVERED` activity-log entry with the operator.
+
+### OIDC/JWKS failures
+
+Relying parties fetch `/.well-known/jwks.json`. If signing keys are missing the
+provider generates one on first use (`[OIDC] Generated RSA key`) and persists it. A
+restored database without the `oidc_*` key rows invalidates every issued ID token —
+relying parties must re-authenticate.
+
+### Login storm / brute force
+
+Expect `423 Locked` for locked accounts and `429 Too Many Requests` per IP. Limits and
+lockout windows are listed in [`SECURITY.md`](https://github.com/gjovanovicst/golang-auth-api/blob/main/SECURITY.md).
+Unlock an account in the admin GUI (*Users → Unlock*) rather than restarting the API;
+the counter lives in Redis.
+
+---
+
+## 4. Secret rotation
+
+| Secret | Where it lives | Rotate by | Effect |
+|---|---|---|---|
+| `JWT_SECRET` | environment | new value + rolling restart | **Every access and refresh token becomes invalid**; all users log in again |
+| `WEBHOOK_SECRET_ENCRYPTION_KEY` | environment | see below | Existing endpoint secrets become unreadable |
+| SMTP password | per-app `EmailServerConfig` (GUI) | edit and save | Next send uses the new credentials |
+| OIDC client secret | bcrypt hash in the database | issue a new secret for the client, update the client | Old secret stops working immediately |
+| Admin API key | `ADMIN_API_KEY` env, or DB-backed keys | rotate in the GUI / replace the env value | Old key rejected on the next request |
+| Admin GUI password | bcrypt hash in `admin_accounts` | `make setup-admin` (interactive overwrite) | No effect on user sessions |
+
+### Rotating `JWT_SECRET`
+
+There is one signing key and no key ID, so rotation is a hard cut: generate a new
+secret (32+ bytes), update the secret store, restart every instance, and expect a
+logout wave. Announce it. Do not keep the old value "for compatibility" — the API
+reads a single variable.
+
+### Rotating `WEBHOOK_SECRET_ENCRYPTION_KEY`
+
+Not yet supported in place: ciphertext is sealed with the configured key and the
+service decrypts only with that key (`secret_key_version` is stored, but one key is
+loaded). Changing the variable makes every existing `secret_enc` undecryptable, and
+deliveries fail closed as dead letters.
+
+Until multi-key support lands, rotate endpoint secrets instead of the master key: for
+each endpoint call `POST /admin/webhooks/{id}/rotate`, hand the new `whsec_…` to the
+receiver, and keep both values accepted receiver-side until the next delivery. If the
+master key itself is compromised, plan a maintenance window: rotate every endpoint
+secret, then replace the key.
+
+### Rotating per-app SMTP and OIDC credentials
+
+Both are per application, so rotation is scoped: update the app's configuration, then
+send a test mail / authorize a test client. No restart needed for SMTP; a new OIDC
+secret takes effect on the next token request.
+
+---
+
+## 5. Restore drill
+
+Run this once per quarter against a scratch instance, not production. Record the date
+and the outcome at the bottom of this page.
+
+1. **Take a dump** of production ([Backups](23-backups.md)):
+   `pg_dump -Fc "$DATABASE_URL" > auth_$(date +%F).dump`.
+2. **Start a scratch stack** with the same image version and a fresh database, plus
+   Redis. Do not point it at production.
+3. **Restore**: `pg_restore --clean --if-exists -d "$SCRATCH_DATABASE_URL" auth_$(date +%F).dump`.
+4. **Start the API** against the scratch database and wait for
+   `Server starting on port 8080`.
+5. **Verify**, in this order:
+   - `/health` → `200 healthy`;
+   - log in with a real account (2FA included, so the TOTP secret survived);
+   - open a delivery record and the audit log in the GUI — old rows are readable;
+   - rotate a webhook secret on a test endpoint — proves `WEBHOOK_SECRET_ENCRYPTION_KEY`
+     matches the data;
+   - trigger a webhook to a test receiver — proves signing works.
+6. **Destroy** the scratch stack and the dump.
+
+| Drill date | Restored from | Duration | Result | Notes |
+|---|---|---|---|---|
+| _(not yet run in this repository)_ | | | | |
+
+---
+
+## 6. Capacity notes
+
+- **PostgreSQL**: the API does not call `SetMaxOpenConns`; Go's default is unlimited
+  open connections with two idle, which is fine for a single instance and dangerous for
+  many. Put PgBouncer in front, or add pool limits, when you scale out. Watch
+  `db_connections_in_use`.
+- **Redis**: sessions, refresh tokens, blacklist, rate-limit counters and 2FA codes.
+  Losing it logs everyone out; it needs memory, not durability. `maxmemory-policy
+  noeviction` is the safe choice — eviction of session keys is an outage.
+- **Webhook worker**: one goroutine per instance, 30 s tick, 100 deliveries per tick.
+  Retry budgets are per endpoint (default 5 attempts, exponential backoff capped at one
+  hour), so a long outage produces a burst of retries rather than an immediate flood.
+- **Rate limiting**: fixed windows per endpoint and per IP; see `SECURITY.md`. When
+  Redis is unavailable the counters fall back to per-instance memory, so effective
+  limits multiply by the instance count.
+- **Email**: sending is synchronous per request path that triggers it (registration,
+  reset, 2FA). A slow SMTP server slows those endpoints; keep the SMTP timeout short.
+
+---
+
+## 7. On-call checklist
+
+1. `/health` with `X-App-ID` — which component is down?
+2. `/metrics` — error rate, latency, `db_connections_in_use`, `active_sessions_total`.
+3. Logs — the lines from §2, newest first.
+4. Database reachable? Redis reachable? SMTP configured for the affected app?
+5. Recent deploy or migration? Compare with [Upgrades](24-upgrades.md), which has the
+   rollback steps.
+6. Webhook backlog: dead letters for the affected endpoint?
+7. Record what you saw and what you did in the incident ticket; if a runbook step was
+   wrong, fix this page in the same week.

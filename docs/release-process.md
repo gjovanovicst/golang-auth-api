@@ -66,6 +66,8 @@ gh run watch $(gh run list --workflow release.yml --limit 1 --json databaseId --
 - [ ] `sha256sum -c checksums.txt` passes on one archive.
 - [ ] The documentation site deployed and the API page shows the new version.
 - [ ] `docker run … /health` with a real `.env` returns `healthy`.
+- [ ] The [operations runbook](user/deploy/26-runbook.md) still matches the release: new
+      log lines, metrics, secrets or failure modes are documented there.
 - [ ] The milestone is closed and the `CHANGELOG.md` links match the issues it shipped.
 
 **First release only:** the GHCR package is created private. Make it public once in

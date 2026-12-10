@@ -87,3 +87,8 @@ The service is stateless apart from PostgreSQL and Redis, so a rolling restart w
 
 Update the version in your infrastructure repository, record the date and the migration
 list in your change log, and delete the pre-upgrade dump only after the retention window.
+
+If something looks wrong — `503` on `/health`, logins that suddenly fail, webhook
+deliveries turning into dead letters — work through the
+[Operations runbook](26-runbook.md) before rolling back; the runbook names the log line
+and metric for each failure.

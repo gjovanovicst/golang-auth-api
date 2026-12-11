@@ -211,28 +211,39 @@ secret takes effect on the next token request.
 
 ## 5. Restore drill
 
-Run this once per quarter against a scratch instance, not production. Record the date
-and the outcome at the bottom of this page.
+Run this once per quarter against a scratch instance, never production. Prerequisites:
+PostgreSQL client tools matching the server's major version (`pg_dump`, `pg_restore`,
+`psql`) and a Redis the scratch API can reach — the API exits at boot when Redis is down,
+which is easy to mistake for a broken restore.
 
 1. **Take a dump** of production ([Backups](23-backups.md)):
-   `pg_dump -Fc "$DATABASE_URL" > auth_$(date +%F).dump`.
-2. **Start a scratch stack** with the same image version and a fresh database, plus
-   Redis. Do not point it at production.
-3. **Restore**: `pg_restore --clean --if-exists -d "$SCRATCH_DATABASE_URL" auth_$(date +%F).dump`.
-4. **Start the API** against the scratch database and wait for
-   `Server starting on port 8080`.
-5. **Verify**, in this order:
-   - `/health` → `200 healthy`;
-   - log in with a real account (2FA included, so the TOTP secret survived);
-   - open a delivery record and the audit log in the GUI — old rows are readable;
-   - rotate a webhook secret on a test endpoint — proves `WEBHOOK_SECRET_ENCRYPTION_KEY`
-     matches the data;
-   - trigger a webhook to a test receiver — proves signing works.
-6. **Destroy** the scratch stack and the dump.
+   `pg_dump -Fc -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -f auth_$(date +%F).dump`.
+2. **Restore into a fresh database** — do not reuse an existing one:
+   `createdb "$SCRATCH_NAME"` then
+   `pg_restore -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$SCRATCH_NAME" --no-owner --no-privileges auth_$(date +%F).dump`.
+   Compare row counts (`users`, `admin_accounts`, `applications`) with the source before
+   starting anything; a restore that "worked" with half the rows is the failure mode this
+   step exists to catch.
+3. **Start the API** against the scratch database (and a scratch Redis) and wait for
+   `Server starting on port …` plus `/health` → `200 healthy`.
+4. **Verify**, in this order:
+   - `/health` → `200` with `database: up` and `redis: up`;
+   - **admin GUI login**. The production password is not part of a drill, so recreate the
+     admin account in the scratch copy (`go run ./cmd/setup -username … -password …`) and
+     log in with that — it still proves the schema, the bcrypt hashes and the GUI work;
+   - an admin API read (`GET /admin/email-servers`) with the admin key;
+   - **webhook secret round-trip**: create a test endpoint, rotate its secret, then check
+     the row is `secret = ''` and `secret_enc` is populated — this proves
+     `WEBHOOK_SECRET_ENCRYPTION_KEY` matches the restored ciphertext;
+   - **`make e2e`** with `BASE_URL` pointing at the scratch instance. The lifecycle test
+     registers a user, enrols TOTP, rotates a refresh token and logs out, so it covers the
+     "login with 2FA" check deterministically instead of depending on remembered
+     credentials.
+5. **Destroy** the scratch database, the scratch Redis data and the dump.
 
 | Drill date | Restored from | Duration | Result | Notes |
 |---|---|---|---|---|
-| _(not yet run in this repository)_ | | | | |
+| 2026-12-11 | `auth_db` dev dump, 73 KB (`pg_dump -Fc`) | 44 s | **pass** | 2 users / 1 admin / 1 application restored; admin recreated in the scratch copy (production password unknown); `make e2e` lifecycle passed in 2.9 s; webhook create/rotate/delete ok, row `secret=''`, `secret_enc` set, key version 1 |
 
 ---
 

@@ -226,3 +226,40 @@ func (r *Repository) GetPendingRetries(now time.Time, limit int) ([]models.Webho
 func (r *Repository) ClearRetrySchedule(id uuid.UUID) error {
 	return r.db.Model(&models.WebhookDelivery{}).Where("id = ?", id).Update("next_retry_at", nil).Error
 }
+
+// DistinctSecretKeyVersions returns every key version present in stored ciphertext.
+func (r *Repository) DistinctSecretKeyVersions() ([]int16, error) {
+	var raw []int
+	if err := r.db.Model(&models.WebhookEndpoint{}).
+		Where("secret_enc IS NOT NULL AND length(secret_enc) > 0").
+		Distinct().
+		Pluck("secret_key_version", &raw).Error; err != nil {
+		return nil, err
+	}
+
+	versions := make([]int16, 0, len(raw))
+	for _, version := range raw {
+		versions = append(versions, int16(version))
+	}
+	return versions, nil
+}
+
+// ListEndpointsByKeyVersion returns the endpoints whose secret was written with a given
+// key version. Soft-deleted rows are included so their ciphertext can be migrated too.
+func (r *Repository) ListEndpointsByKeyVersion(version int16) ([]models.WebhookEndpoint, error) {
+	var endpoints []models.WebhookEndpoint
+	err := r.db.
+		Where("secret_enc IS NOT NULL AND length(secret_enc) > 0 AND secret_key_version = ?", version).
+		Find(&endpoints).Error
+	return endpoints, err
+}
+
+// UpdateEndpointSecretEncryption rewrites one row's ciphertext and key version.
+func (r *Repository) UpdateEndpointSecretEncryption(id uuid.UUID, encrypted []byte, keyVersion int16) error {
+	return r.db.Model(&models.WebhookEndpoint{}).
+		Where("id = ?", id).
+		Updates(map[string]interface{}{
+			"secret_enc":         encrypted,
+			"secret_key_version": keyVersion,
+		}).Error
+}

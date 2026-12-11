@@ -1,6 +1,6 @@
 # Auth API Makefile
 
-.PHONY: build run dev test check check-full e2e sdk-check ts-check coverage coverage-check fmt fmt-check vet clean air setup-admin docs-site site-serve
+.PHONY: build run dev test check check-full e2e sdk-check ts-check reencrypt-webhooks coverage coverage-check fmt fmt-check vet clean air setup-admin docs-site site-serve
 
 # Python interpreter used to build the documentation site.
 # Windows: `make docs-site PYTHON=python`
@@ -67,6 +67,10 @@ e2e:
 # Vet and test the Go SDK (it lives in its own module under sdk/go)
 sdk-check:
 	cd sdk/go && $(GO) vet ./... && $(GO) test ./... -count=1
+
+# Re-encrypt webhook secrets after a key rotation (see docs/user/deploy/26-runbook.md)
+reencrypt-webhooks:
+	$(GO) run ./cmd/reencrypt-webhooks
 
 # Typecheck, build and test the TypeScript SDK (install once: cd sdk/ts && npm ci)
 ts-check:
@@ -298,6 +302,7 @@ help:
 	@echo "  migrate-init         - Initialize migration tracking table"
 	@echo "  migrate-status-tracked - Show tracked migrations in database"
 	@echo "  migrate-mark-applied - Mark migration as applied (VERSION=... NAME=...)"
+
 
 
 

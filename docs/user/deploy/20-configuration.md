@@ -49,6 +49,14 @@ Per-application overrides: `access_token_ttl_minutes` and `refresh_token_ttl_hou
 | Variable | Default | Purpose |
 |---|---|---|
 | `WEBHOOK_SECRET_ENCRYPTION_KEY` | — | Base64-encoded 32-byte AES key that encrypts webhook signing secrets at rest (`secret_enc`). Required as soon as any webhook endpoint exists: without it the API refuses to start rather than deliver payloads it cannot sign. Plaintext rows from older versions are encrypted automatically at startup. |
+| `WEBHOOK_SECRET_ENCRYPTION_KEY_VERSION` | `1` | Key version stored on new ciphertext. Set explicitly when rotating. |
+| `WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS` | — | Rotation only: the previous key, used to decrypt rows that still carry the old version. |
+| `WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS_VERSION` | — | Version written by the previous key. Must differ from the current version. |
+
+Rotation keeps both keys loaded: new writes use the current key, old rows decrypt with the
+previous one, and `make reencrypt-webhooks` rewrites the stored secrets. The service
+refuses to start when a row names a version no configured key can read. Full procedure in
+the [operations runbook](26-runbook.md).
 
 See [Webhooks](../integrate/13-webhooks.md) for the endpoint behaviour and the rotation
 procedure.
@@ -131,3 +139,4 @@ environment  →  application (database)  →  built-in default
 
 An environment variable always wins over the GUI. If a setting "does not stick", check the
 environment before filing a bug — the GUI shows the effective value in *Settings → Info*.
+

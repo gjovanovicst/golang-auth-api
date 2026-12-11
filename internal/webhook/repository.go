@@ -229,17 +229,12 @@ func (r *Repository) ClearRetrySchedule(id uuid.UUID) error {
 
 // DistinctSecretKeyVersions returns every key version present in stored ciphertext.
 func (r *Repository) DistinctSecretKeyVersions() ([]int16, error) {
-	var raw []int
+	var versions []int16
 	if err := r.db.Model(&models.WebhookEndpoint{}).
 		Where("secret_enc IS NOT NULL AND length(secret_enc) > 0").
 		Distinct().
-		Pluck("secret_key_version", &raw).Error; err != nil {
+		Pluck("secret_key_version", &versions).Error; err != nil {
 		return nil, err
-	}
-
-	versions := make([]int16, 0, len(raw))
-	for _, version := range raw {
-		versions = append(versions, int16(version))
 	}
 	return versions, nil
 }

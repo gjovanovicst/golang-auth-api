@@ -67,18 +67,35 @@ distribution, documentation and repeatable operations.
 - 📋 Email deliverability: bounce handling, per-app sender verification guidance
 - 💡 SCIM 2.0 provisioning (users/groups) over the existing RBAC model
 
-## v1.2 — Enterprise operations
+## v1.2 — Production hardening
 
-- 📋 Per-application rate-limit policies (currently global defaults)
-- 📋 Audit log export (CSV/JSONL) and retention policy presets
-- 📋 OIDC client metadata import/export and key rotation runbook
-- 💡 Organisation/team model above tenants
-- 💡 Configurable password policy presets (NIST, PCI-DSS)
+Shipped in v1.1: the SDKs, the Postman collection, webhook secret encryption, retry
+policies, delivery filters, the email suppression list and sender verification. v1.2 is
+about the controls an operator needs once the product is in production. Everything here
+ships in the same MIT-licensed build — there is no paid tier and no feature gating; the
+theme names the audience, not the licence.
+
+- 📋 Per-application rate-limit policies ([#54](https://github.com/gjovanovicst/golang-auth-api/issues/54))
+- 📋 Webhook encryption-key rotation with a versioned keyring ([#55](https://github.com/gjovanovicst/golang-auth-api/issues/55))
+- 📋 Delivery and abuse metrics for webhooks, email and rate limiting ([#56](https://github.com/gjovanovicst/golang-auth-api/issues/56))
+- 📋 Audit retention presets and per-application retention ([#57](https://github.com/gjovanovicst/golang-auth-api/issues/57))
+- 📋 OIDC client metadata import/export and key rotation runbook ([#58](https://github.com/gjovanovicst/golang-auth-api/issues/58))
+- 📋 Password policy presets (NIST, PCI-DSS) ([#59](https://github.com/gjovanovicst/golang-auth-api/issues/59))
+- 📋 ID-token verification in the Go and TypeScript SDKs ([#60](https://github.com/gjovanovicst/golang-auth-api/issues/60))
+- 📋 Restore drill executed and recorded ([#61](https://github.com/gjovanovicst/golang-auth-api/issues/61))
+- 📋 Email bounce/complaint ingestion from providers and DSN ([#49](https://github.com/gjovanovicst/golang-auth-api/issues/49))
+
+The roadmap's earlier "audit log export" item was already delivered (admin and user
+export endpoints plus the GUI export), so v1.2 keeps only the retention half.
 
 ## v2.0 — Next major
 
 Reserved for changes that cannot be additive: token format migration, a versioned
 API surface (`/v2`), or a storage schema redesign. Not designed yet.
+
+- 💡 Organisation/team model above tenants — changes the tenancy schema and the
+  meaning of `app_id`, so it belongs in a major rather than a minor.
+- 💡 SCIM 2.0 provisioning, once the role model above settles.
 
 ## Patch releases
 
@@ -93,9 +110,8 @@ features and are always documented in `CHANGELOG.md`.
   `breaking`, `backport/x.y`, `skip-changelog`.
 - **Milestones are releases.** One milestone per version, named `vX.Y.Z — Theme`, with
   `due_on` set to the planned tag date. The open one is
-  [`v1.1.0 — Integrations`](https://github.com/gjovanovicst/golang-auth-api/milestone/1);
-  v1.2 and v2.0 items stay in the backlog until they are groomed into their own
-  milestone.
+  [`v1.2.0 — Production hardening`](https://github.com/gjovanovicst/golang-auth-api/milestone/3);
+  v2.0 items stay in the backlog until they are groomed into their own milestone.
 - Every PR closes its issue (`Closes #N`), so the milestone burn-down is the release
   status. A milestone closes only at 100% and after `docs/releases/vX.Y.Z.md` exists.
 - `CHANGELOG.md` entries cite the issue they close. The section is drafted from the
@@ -103,3 +119,5 @@ features and are always documented in `CHANGELOG.md`.
   then edited by hand.
 - A change lands only through a PR that passes `Test`, `Build`, `Security Scan`
   and the `changelog` check.
+
+

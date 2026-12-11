@@ -16,7 +16,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"strconv"
 
 	"github.com/gjovanovicst/auth_api/internal/database"
 	"github.com/gjovanovicst/auth_api/internal/webhook"
@@ -34,24 +33,39 @@ func main() {
 
 	database.ConnectDatabaseWithLogLevel(logger.Warn)
 
-	cipher, err := webhook.NewRotatingCipher(
-		os.Getenv("WEBHOOK_SECRET_ENCRYPTION_KEY"),
-		envVersion("WEBHOOK_SECRET_ENCRYPTION_KEY_VERSION", webhook.CurrentSecretKeyVersion),
-		os.Getenv("WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS"),
-		envVersion("WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS_VERSION", 0),
+	currentVersion, err := webhook.ParseKeyVersion(
+		os.Getenv("WEBHOOK_SECRET_ENCRYPTION_KEY_VERSION"),
+		webhook.CurrentSecretKeyVersion,
 	)
 	if err != nil {
-		log.Fatalf("invalid webhook key configuration: %v", err)
+		fail("invalid WEBHOOK_SECRET_ENCRYPTION_KEY_VERSION: %v", err)
+	}
+	previousVersion, err := webhook.ParseKeyVersion(
+		os.Getenv("WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS_VERSION"),
+		0,
+	)
+	if err != nil {
+		fail("invalid WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS_VERSION: %v", err)
+	}
+
+	cipher, err := webhook.NewRotatingCipher(
+		os.Getenv("WEBHOOK_SECRET_ENCRYPTION_KEY"),
+		currentVersion,
+		os.Getenv("WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS"),
+		previousVersion,
+	)
+	if err != nil {
+		fail("invalid webhook key configuration: %v", err)
 	}
 	if cipher == nil {
-		log.Fatal("WEBHOOK_SECRET_ENCRYPTION_KEY is not set")
+		fail("WEBHOOK_SECRET_ENCRYPTION_KEY is not set")
 	}
 
 	repo := webhook.NewRepository(database.DB)
 
 	result, err := webhook.ReencryptEndpointSecrets(repo, cipher, *dryRun)
 	if err != nil {
-		log.Fatalf("re-encryption failed: %v", err)
+		fail("re-encryption failed: %v", err)
 	}
 
 	mode := "applied"
@@ -71,16 +85,9 @@ func main() {
 	}
 }
 
-// envVersion parses a version variable, falling back when it is unset.
-func envVersion(key string, fallback int16) int16 {
-	raw := os.Getenv(key)
-	if raw == "" {
-		return fallback
-	}
-
-	value, err := strconv.Atoi(raw)
-	if err != nil || value < 0 || value > 32767 {
-		log.Fatalf("%s must be an integer between 0 and 32767, got %q", key, raw)
-	}
-	return int16(value)
+// fail prints one line to stderr and exits non-zero. Kept separate from the log package
+// so environment-derived text is never interpreted as a log directive.
+func fail(format string, args ...interface{}) {
+	fmt.Fprintf(os.Stderr, "reencrypt-webhooks: "+format+"\n", args...)
+	os.Exit(1)
 }

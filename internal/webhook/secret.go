@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -195,4 +196,24 @@ func (c *Cipher) Decrypt(ciphertext []byte, version int16) (string, error) {
 	}
 
 	return string(plaintext), nil
+}
+
+// ParseKeyVersion reads a configured key version. Empty input returns the fallback;
+// anything else must be an integer in [0, 32767]. Zero is only meaningful as the
+// fallback for "previous version not configured" — NewRotatingCipher rejects it when a
+// previous key is present.
+func ParseKeyVersion(raw string, fallback int16) (int16, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return fallback, nil
+	}
+
+	value, err := strconv.ParseInt(raw, 10, 16)
+	if err != nil || value < 0 {
+		return 0, fmt.Errorf("%w: key version must be an integer between 0 and 32767, got %q", ErrEncryptionKeyInvalid, raw)
+	}
+
+	// #nosec G115 -- ParseInt with bitSize 16 already guarantees the range; the explicit
+	// bounds check above keeps the conversion provably safe for readers.
+	return int16(value), nil
 }

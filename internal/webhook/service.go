@@ -243,6 +243,20 @@ func (s *Service) EnsureKeyMaterial() error {
 		if plaintext > 0 {
 			return fmt.Errorf("%w: %d endpoint(s) still store a plaintext secret", ErrEncryptionKeyMissing, plaintext)
 		}
+		return nil
+	}
+
+	// Every version present in the table must have a key, otherwise deliveries would fail
+	// at signing time with a dead letter instead of at startup with a clear message.
+	versions, err := s.repo.DistinctSecretKeyVersions()
+	if err != nil {
+		return fmt.Errorf("failed to read stored webhook key versions: %w", err)
+	}
+	for _, version := range versions {
+		if !s.cipher.CanDecryptVersion(version) {
+			return fmt.Errorf("%w: rows use key version %d, configured versions are %v",
+				ErrUnknownKeyVersion, version, s.cipher.Versions())
+		}
 	}
 
 	return nil

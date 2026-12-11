@@ -190,16 +190,32 @@ reads a single variable.
 
 ### Rotating `WEBHOOK_SECRET_ENCRYPTION_KEY`
 
-Not yet supported in place: ciphertext is sealed with the configured key and the
-service decrypts only with that key (`secret_key_version` is stored, but one key is
-loaded). Changing the variable makes every existing `secret_enc` undecryptable, and
-deliveries fail closed as dead letters.
+The service loads two keys at most: the **current** one, which encrypts, and the
+**previous** one, which decrypts rows whose `secret_key_version` is older. Rotation is a
+four-step deploy with no downtime:
 
-Until multi-key support lands, rotate endpoint secrets instead of the master key: for
-each endpoint call `POST /admin/webhooks/{id}/rotate`, hand the new `whsec_…` to the
-receiver, and keep both values accepted receiver-side until the next delivery. If the
-master key itself is compromised, plan a maintenance window: rotate every endpoint
-secret, then replace the key.
+1. Generate a key: `openssl rand -base64 32`.
+2. Set `WEBHOOK_SECRET_ENCRYPTION_KEY` to the new value and
+   `WEBHOOK_SECRET_ENCRYPTION_KEY_VERSION=2` (or the next number). Keep the old key in
+   `WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS` with `..._PREVIOUS_VERSION=1`, then restart.
+   New and rotated endpoint secrets are written as version 2; rows still on version 1
+   decrypt with the previous key.
+3. Re-encrypt the stored rows. Dry run first, then apply:
+
+   ```bash
+   go run ./cmd/reencrypt-webhooks -dry-run
+   make reencrypt-webhooks
+   ```
+
+   The tool decrypts and verifies every secret before writing it and is idempotent — a
+   second run reports `migrated: 0`. It only needs the database, not Redis.
+4. Remove `..._PREVIOUS` and `..._PREVIOUS_VERSION` and restart. From here only the new
+   key is known; if any row were left on the old version, startup now fails fast instead
+   of delivering payloads it cannot sign.
+
+Do not drop the previous key before step 3 finishes: rows on version 1 would become
+unreadable. There is no need to touch endpoint secrets themselves — receivers keep the
+same `whsec_…` value, only the encryption at rest changes.
 
 ### Rotating per-app SMTP and OIDC credentials
 

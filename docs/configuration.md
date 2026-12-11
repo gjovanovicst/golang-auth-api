@@ -270,6 +270,9 @@ secret must be recoverable to sign outgoing payloads, so it is stored as ciphert
 | Variable | Required | Description |
 |---|---|---|
 | `WEBHOOK_SECRET_ENCRYPTION_KEY` | once endpoints exist | Base64-encoded 32-byte key used to encrypt and decrypt signing secrets |
+| `WEBHOOK_SECRET_ENCRYPTION_KEY_VERSION` | no (default `1`) | Key version stored on new ciphertext |
+| `WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS` | rotation only | Previous key, used to decrypt rows still on the older version |
+| `WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS_VERSION` | rotation only | Version written by the previous key; must differ from the current version |
 
 ```dotenv
 # Generate once and keep it in your secret manager:

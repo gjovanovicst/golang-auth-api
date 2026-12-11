@@ -176,9 +176,28 @@ func main() {
 
 	// Initialize Webhook Service
 	webhookRepo := webhook.NewRepository(database.DB)
-	webhookCipher, err := webhook.NewCipher(viper.GetString("WEBHOOK_SECRET_ENCRYPTION_KEY"))
+	webhookKeyVersion, err := webhook.ParseKeyVersion(
+		viper.GetString("WEBHOOK_SECRET_ENCRYPTION_KEY_VERSION"),
+		webhook.CurrentSecretKeyVersion,
+	)
 	if err != nil {
-		log.Fatalf("Invalid WEBHOOK_SECRET_ENCRYPTION_KEY: %v", err)
+		log.Fatalf("Invalid WEBHOOK_SECRET_ENCRYPTION_KEY_VERSION: %v", err)
+	}
+	webhookPreviousKeyVersion, err := webhook.ParseKeyVersion(
+		viper.GetString("WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS_VERSION"),
+		0,
+	)
+	if err != nil {
+		log.Fatalf("Invalid WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS_VERSION: %v", err)
+	}
+	webhookCipher, err := webhook.NewRotatingCipher(
+		viper.GetString("WEBHOOK_SECRET_ENCRYPTION_KEY"),
+		webhookKeyVersion,
+		viper.GetString("WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS"),
+		webhookPreviousKeyVersion,
+	)
+	if err != nil {
+		log.Fatalf("Invalid webhook encryption key configuration: %v", err)
 	}
 	webhookService := webhook.NewService(webhookRepo, webhookCipher)
 	defer webhookService.Shutdown()

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Webhook encryption-key rotation** — the cipher now keeps a versioned keyring: `WEBHOOK_SECRET_ENCRYPTION_KEY` (with `..._VERSION`) encrypts, an optional `..._PREVIOUS` key decrypts rows written before the rotation, and `make reencrypt-webhooks` rewrites every stored secret with a round-trip check before writing. Startup fails when a stored version has no configured key, and no endpoint secret has to be handed out again ([#55](https://github.com/gjovanovicst/golang-auth-api/issues/55)).
+
 ## [1.1.0] - 2026-12-10
 
 ### Added
@@ -978,6 +981,7 @@ LOG_CLEANUP_INTERVAL=24h
 - Activity logging
 - Redis-based session management
 - Comprehensive API documentation with Swagger
+
 
 
 

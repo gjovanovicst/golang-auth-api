@@ -55,6 +55,11 @@ Rotate an endpoint's secret when it leaks or on a schedule. The receiver must ac
 the new value before the next delivery, so rotate during a deploy where both secrets
 are accepted, then drop the old one.
 
+The encryption key that protects those secrets at rest can be rotated separately, without
+handing out new `whsec_…` values: the service loads the current key plus an optional
+previous one, and `make reencrypt-webhooks` rewrites the stored ciphertext. The procedure
+is in the [operations runbook](../deploy/26-runbook.md).
+
 ## Delivery format
 
 Each delivery is a `POST` with a JSON body and three headers:

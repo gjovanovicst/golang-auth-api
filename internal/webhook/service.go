@@ -13,9 +13,11 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/gjovanovicst/auth_api/internal/metrics"
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -554,14 +556,48 @@ func (s *Service) deliver(ep models.WebhookEndpoint, d *models.WebhookDelivery, 
 	s.persistDelivery(d, ep)
 }
 
-// persistDelivery stores the attempt and logs the outcome.
+// persistDelivery stores the attempt, records the delivery metrics and logs the outcome.
 func (s *Service) persistDelivery(d *models.WebhookDelivery, ep models.WebhookEndpoint) {
+	outcome := deliveryOutcome(d)
+	metrics.WebhookDeliveryAttemptsTotal.WithLabelValues(outcome).Inc()
+	if d.LatencyMs > 0 {
+		metrics.WebhookDeliveryLatencySeconds.WithLabelValues(outcome).Observe(float64(d.LatencyMs) / 1000)
+	}
+	if d.DeadLetter {
+		metrics.WebhookDeadLettersTotal.WithLabelValues(deadLetterReason(d, ep)).Inc()
+	}
+
 	if err := s.repo.CreateDelivery(d); err != nil {
 		log.Printf("[webhook] failed to persist delivery record for endpoint %s (attempt %d, success=%v): %v", ep.ID, d.Attempt, d.Success, err)
 		return
 	}
 	log.Printf("[webhook] saved delivery %s for endpoint %s (attempt %d, status=%d, success=%v, dead_letter=%v)",
 		d.ID, ep.ID, d.Attempt, d.StatusCode, d.Success, d.DeadLetter)
+}
+
+// deliveryOutcome maps a delivery record onto the metrics outcome label.
+func deliveryOutcome(d *models.WebhookDelivery) string {
+	switch {
+	case d.Success:
+		return metrics.OutcomeSuccess
+	case strings.HasPrefix(d.ErrorMessage, "cannot sign payload"):
+		return metrics.OutcomeSignError
+	case d.StatusCode > 0:
+		return metrics.OutcomeHTTPError
+	default:
+		return metrics.OutcomeTransportError
+	}
+}
+
+// deadLetterReason explains why a delivery will not be retried again.
+func deadLetterReason(d *models.WebhookDelivery, ep models.WebhookEndpoint) string {
+	if strings.HasPrefix(d.ErrorMessage, "cannot sign payload") {
+		return metrics.DeadLetterSignError
+	}
+	if endpointPolicy(ep).Disabled {
+		return metrics.DeadLetterDisabled
+	}
+	return metrics.DeadLetterExhausted
 }
 
 // ============================================================================
@@ -583,7 +619,10 @@ func (s *Service) retryWorker() {
 }
 
 func (s *Service) processRetries() {
-	pending, err := s.repo.GetPendingRetries(time.Now().UTC(), 100)
+	now := time.Now().UTC()
+	s.samplePendingRetries(now)
+
+	pending, err := s.repo.GetPendingRetries(now, 100)
 	if err != nil {
 		log.Printf("[webhook] retry worker: failed to fetch pending retries: %v", err)
 		return
@@ -653,4 +692,16 @@ func isValidEventType(eventType string) bool {
 		}
 	}
 	return false
+}
+
+// samplePendingRetries refreshes the backlog gauge. The worker calls it at startup and
+// on every tick, so the number is fresh within one poll interval without any SQL from
+// the operator.
+func (s *Service) samplePendingRetries(now time.Time) {
+	count, err := s.repo.CountPendingRetries(now)
+	if err != nil {
+		log.Printf("[webhook] retry worker: failed to count pending retries: %v", err)
+		return
+	}
+	metrics.WebhookPendingRetries.Set(float64(count))
 }

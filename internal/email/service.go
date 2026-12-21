@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/url"
 
+	"github.com/gjovanovicst/auth_api/internal/metrics"
 	"github.com/gjovanovicst/auth_api/internal/util"
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
@@ -67,15 +68,18 @@ func (s *Service) SendEmailWithContext(appID uuid.UUID, emailTypeCode string, to
 	// 1. Resolve template
 	tmpl, err := s.resolveTemplate(appID, emailTypeCode)
 	if err != nil {
+		metrics.EmailSendFailuresTotal.WithLabelValues(metrics.StageTemplate).Inc()
 		return fmt.Errorf("failed to resolve template for %s: %w", emailTypeCode, err)
 	}
 	if tmpl == nil {
+		metrics.EmailSendFailuresTotal.WithLabelValues(metrics.StageTemplate).Inc()
 		return fmt.Errorf("no template found for email type: %s", emailTypeCode)
 	}
 
 	// 2. Render template
 	subject, htmlBody, textBody, err := s.renderer.RenderTemplate(tmpl, resolvedVars)
 	if err != nil {
+		metrics.EmailSendFailuresTotal.WithLabelValues(metrics.StageRender).Inc()
 		return fmt.Errorf("failed to render template for %s: %w", emailTypeCode, err)
 	}
 
@@ -83,7 +87,11 @@ func (s *Service) SendEmailWithContext(appID uuid.UUID, emailTypeCode string, to
 	smtpConfig := s.resolveSMTPConfigForTemplate(appID, tmpl)
 
 	// 4. Send email
-	return s.sender.Send(smtpConfig, toEmail, subject, htmlBody, textBody)
+	if sendErr := s.sender.Send(smtpConfig, toEmail, subject, htmlBody, textBody); sendErr != nil {
+		metrics.EmailSendFailuresTotal.WithLabelValues(metrics.StageSend).Inc()
+		return sendErr
+	}
+	return nil
 }
 
 // SendVerificationEmail sends an email verification email.

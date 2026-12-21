@@ -11,12 +11,13 @@ import (
 
 type fakeSuppressionStore struct {
 	suppressed bool
+	reason     string
 	err        error
 	upserted   *models.EmailSuppression
 }
 
-func (f *fakeSuppressionStore) IsSuppressed(uuid.UUID, string, time.Time) (bool, error) {
-	return f.suppressed, f.err
+func (f *fakeSuppressionStore) IsSuppressed(uuid.UUID, string, time.Time) (bool, string, error) {
+	return f.suppressed, f.reason, f.err
 }
 
 func (f *fakeSuppressionStore) UpsertSuppression(entry *models.EmailSuppression) error {

@@ -258,3 +258,14 @@ func (r *Repository) UpdateEndpointSecretEncryption(id uuid.UUID, encrypted []by
 			"secret_key_version": keyVersion,
 		}).Error
 }
+
+// CountPendingRetries returns the number of deliveries with a retry scheduled. It powers
+// the webhook_pending_retries gauge and is a straight COUNT, not the batch the worker
+// processes.
+func (r *Repository) CountPendingRetries(now time.Time) (int64, error) {
+	var total int64
+	err := r.db.Model(&models.WebhookDelivery{}).
+		Where("success = false AND next_retry_at IS NOT NULL AND next_retry_at <= ?", now).
+		Count(&total).Error
+	return total, err
+}

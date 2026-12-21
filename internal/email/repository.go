@@ -1,6 +1,7 @@
 package email
 
 import (
+	"errors"
 	"strings"
 	"time"
 
@@ -389,14 +390,20 @@ func (r *Repository) SaveSenderCheck(id uuid.UUID, status string, report []byte,
 // Email suppression list
 // ============================================================================
 
-// IsSuppressed reports whether an address is currently suppressed for an application.
-// Expired soft bounces are ignored.
-func (r *Repository) IsSuppressed(appID uuid.UUID, email string, now time.Time) (bool, error) {
-	var count int64
-	err := r.DB.Model(&models.EmailSuppression{}).
+// IsSuppressed reports whether an address is currently suppressed for an application,
+// and why. Expired soft bounces are ignored.
+func (r *Repository) IsSuppressed(appID uuid.UUID, email string, now time.Time) (bool, string, error) {
+	var suppression models.EmailSuppression
+	err := r.DB.Select("reason").
 		Where("app_id = ? AND email = ? AND (expires_at IS NULL OR expires_at > ?)", appID, strings.ToLower(strings.TrimSpace(email)), now).
-		Count(&count).Error
-	return count > 0, err
+		Take(&suppression).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return false, "", nil
+		}
+		return false, "", err
+	}
+	return true, suppression.Reason, nil
 }
 
 // UpsertSuppression inserts a suppression or refreshes the existing row for the same

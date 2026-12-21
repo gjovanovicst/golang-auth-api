@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gjovanovicst/auth_api/internal/metrics"
 	"github.com/gjovanovicst/auth_api/internal/redis"
 	"github.com/gjovanovicst/auth_api/web"
 )
@@ -286,6 +287,7 @@ func tryMemory(c *gin.Context, cfg RateLimitConfig, fullKey string) {
 // rejectRequest either aborts with JSON 429 or sets a context key, depending
 // on the config.
 func rejectRequest(c *gin.Context, cfg RateLimitConfig, msg string) {
+	metrics.RateLimitRejectionsTotal.WithLabelValues(cfg.KeyPrefix).Inc()
 	if cfg.UseContextKey {
 		// GUI mode: let the downstream handler render the error.
 		c.Set(web.RateLimitErrorKey, msg)

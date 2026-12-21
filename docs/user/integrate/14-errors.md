@@ -40,6 +40,25 @@ The limits are deliberately strict on authentication endpoints. A frontend shoul
 2. On `429`, show a countdown instead of retrying immediately.
 3. Never retry a failed login automatically — it counts against the same window.
 
+### Per-application limits
+
+An administrator can override the limit for one application in the GUI
+(*Applications → Edit → Rate Limits*). A value is requests per minute per client IP; an
+empty field keeps the compiled-in default. The override replaces the limit for every
+endpoint in its class and uses a 60-second window. Lockout thresholds on the login
+limiter are unchanged, and the GUI and OIDC limiters are not overridable per application.
+
+| Field | Class | Endpoints | Default |
+|---|---|---|---|
+| `rl_login_per_min` | login | `POST /login` | 15/min |
+| `rl_register_per_min` | register | `POST /register` | 3/min |
+| `rl_2fa_per_min` | 2fa | `/2fa/login-verify`, `/2fa/email/resend`, `/2fa/sms/resend`, `/2fa/sms/recovery/send`, `/2fa/backup-email/resend`, `/2fa/passkey/*` | 5/min |
+| `rl_api_per_min` | api | `POST /refresh-token`, `/forgot-password`, `/reset-password`, `/resend-verification`, `/passkey/login/*`, `/magic-link/*`, SSO `/token` | per endpoint (10/min refresh, 3/min forgot, 5/min reset, …) |
+
+The policy is cached per application and cleared when the application is saved, so a
+change applies from the next request. Clearing the field returns the application to the
+default without a restart.
+
 ## Brute-force protection
 
 Beyond rate limiting, the application can lock an account after repeated failures,

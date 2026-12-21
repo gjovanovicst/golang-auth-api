@@ -368,6 +368,7 @@ func (r *Repository) DeleteApp(id string) error {
 }
 
 // UpdateAppSMSTrustedDevice updates the SMS and trusted device settings for an application.
+// UpdateAppSMSTrustedDevice stores the SMS and trusted-device settings.
 func (r *Repository) UpdateAppSMSTrustedDevice(id string, sms2FAEnabled bool, trustedDeviceEnabled bool, trustedDeviceMaxDays int) error {
 	return r.DB.Model(&models.Application{}).
 		Where("id = ?", id).
@@ -375,6 +376,19 @@ func (r *Repository) UpdateAppSMSTrustedDevice(id string, sms2FAEnabled bool, tr
 			"sms2_fa_enabled":         sms2FAEnabled,
 			"trusted_device_enabled":  trustedDeviceEnabled,
 			"trusted_device_max_days": trustedDeviceMaxDays,
+		}).Error
+}
+
+// UpdateAppRateLimits stores the per-application rate-limit overrides. A nil value clears
+// that override (the column becomes NULL and the limiter uses its compiled-in default).
+func (r *Repository) UpdateAppRateLimits(id string, login, register, twofa, api *int) error {
+	return r.DB.Model(&models.Application{}).
+		Where("id = ?", id).
+		Updates(map[string]interface{}{
+			"rl_login_per_min":    login,
+			"rl_register_per_min": register,
+			"rl_2fa_per_min":      twofa,
+			"rl_api_per_min":      api,
 		}).Error
 }
 

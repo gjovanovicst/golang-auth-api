@@ -66,6 +66,10 @@ Recent advisories are listed on the repository's
   - `/forgot-password` — 3 requests/minute per IP
   - `/reset-password` — 5 requests/minute per IP
   - `/2fa/login-verify` — 5 requests/minute per IP, lockout after 10 attempts for 15 minutes
+- **Per-Application Overrides** — the login, registration, 2FA and remaining `api:*`
+  limiter classes can raise or lower their per-minute limit per application (GUI →
+  Applications → Rate Limits). The policy is cached per application in Redis and
+  invalidated when the application is saved; GUI and OIDC limiters are not overridable.
 - **In-Memory Fallback** — Rate limiting continues to function (per-instance) when Redis is unavailable
 - **API Key Authentication** — SHA-256 hashed API keys for admin and per-application access; raw keys shown once at creation
 - **Webhook Secret Encryption** — signing secrets are stored as AES-256-GCM ciphertext (`secret_enc`, key version per row); the plaintext is shown once at creation or rotation and the legacy `secret` column is emptied. The service refuses to start when the key is missing but rows depend on it. The master key itself can be rotated with a versioned keyring (`WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS`) plus `make reencrypt-webhooks` — no endpoint secret has to be handed out again

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gjovanovicst/auth_api/internal/metrics"
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
 )
@@ -19,7 +20,7 @@ var ErrInvalidSuppression = errors.New("invalid suppression")
 // *Repository implements it; tests supply a fake so the send path can be exercised
 // without a database.
 type SuppressionStore interface {
-	IsSuppressed(appID uuid.UUID, email string, now time.Time) (bool, error)
+	IsSuppressed(appID uuid.UUID, email string, now time.Time) (bool, string, error)
 	UpsertSuppression(suppression *models.EmailSuppression) error
 	ListSuppressions(appID *uuid.UUID, query string, page, pageSize int) ([]models.EmailSuppression, int64, error)
 	DeleteSuppression(id uuid.UUID) error
@@ -81,13 +82,14 @@ func (s *Service) IsSuppressed(appID uuid.UUID, toEmail string) bool {
 		return false
 	}
 
-	suppressed, err := store.IsSuppressed(appID, normalized, time.Now().UTC())
+	suppressed, reason, err := store.IsSuppressed(appID, normalized, time.Now().UTC())
 	if err != nil {
 		log.Printf("[email] suppression lookup failed for app=%s to=%s: %v (sending anyway)", appID, normalized, err)
 		return false
 	}
 	if suppressed {
-		log.Printf("[email] suppressed send to %s for app=%s", normalized, appID)
+		log.Printf("[email] suppressed send to %s for app=%s reason=%s", normalized, appID, reason)
+		metrics.EmailSuppressedSendsTotal.WithLabelValues(reason).Inc()
 	}
 	return suppressed
 }

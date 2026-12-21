@@ -43,7 +43,7 @@ Prometheus exposition lives at `/metrics` and requires the admin key, because th
 counters expose internal telemetry:
 
 ```bash
-curl -s -H "X-Admin-API-Key: $ADMIN_API_KEY" http://localhost:8080/metrics | grep -E '^(http|auth|db|active)'
+curl -s -H "X-Admin-API-Key: $ADMIN_API_KEY" http://localhost:8080/metrics | grep -E '^(http|auth|db|active|webhook|email|rate)'
 ```
 
 | Metric | Watch for |
@@ -54,6 +54,17 @@ curl -s -H "X-Admin-API-Key: $ADMIN_API_KEY" http://localhost:8080/metrics | gre
 | `auth_register_total`, `auth_logout_total` | drops to zero = clients cannot reach you |
 | `db_connections_open`, `db_connections_in_use`, `db_connections_idle` | `in_use` pinned at the pool limit |
 | `active_sessions_total` | sudden drop = Redis flushed or restarted |
+| `webhook_pending_retries` | sustained > 100 (10 min) = a receiver is down or too slow; sampled by the retry worker every 30 s |
+| `webhook_delivery_attempts_total{outcome}` | rising failure share; outcome is `success`, `http_error`, `transport_error` or `sign_error` |
+| `webhook_dead_letters_total{reason}` | any increase = an event will never be delivered again (`exhausted`, `disabled`, `sign_error`) — investigate, then redeliver |
+| `webhook_delivery_latency_seconds{outcome}` | p95 approaching the 10 s per-attempt timeout |
+| `email_suppressed_sends_total{reason}` | a spike after a bounce wave is expected; a steady rise means the list is too broad |
+| `email_send_failures_total{stage}` | `send` failures = SMTP problem; `template`/`render` = a broken template |
+| `rate_limit_rejections_total{limiter}` | sustained rejections on `api:login` = attack or a limit set too tight for real traffic |
+
+Every label is a fixed, small set (`outcome`, `reason`, `stage`, `limiter`); there are no
+per-application or per-address labels, so the series stay cheap and aggregate cleanly.
+Per-application detail lives in the database and the admin GUI.
 
 The same numbers are rendered for humans at **/gui/monitoring/metrics**.
 
@@ -132,6 +143,10 @@ the provider status. Resend verification for a user from the GUI or
 `POST /resend-verification`.
 
 ### Webhook backlog or dead letters
+
+Start with the gauges — no SQL needed: `webhook_pending_retries` is the live backlog and
+`webhook_dead_letters_total{reason}` counts what will never be retried again. Use the
+queries below for a per-endpoint breakdown when the gauges say something is wrong.
 
 ```sql
 -- pending retries (the worker will pick these up)

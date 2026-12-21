@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gjovanovicst/auth_api/internal/metrics"
 	"github.com/gjovanovicst/auth_api/pkg/dto"
 	goredis "github.com/go-redis/redis/v8"
 	"github.com/prometheus/client_golang/prometheus"
@@ -90,6 +91,7 @@ func init() {
 		authRegisterTotal,
 		authLogoutTotal,
 	)
+	metrics.Register(registry)
 }
 
 // ----------------------------------------------------------------------------

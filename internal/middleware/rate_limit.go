@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -11,7 +12,76 @@ import (
 	"github.com/gjovanovicst/auth_api/internal/metrics"
 	"github.com/gjovanovicst/auth_api/internal/redis"
 	"github.com/gjovanovicst/auth_api/web"
+	"github.com/google/uuid"
 )
+
+// RateLimitOverrideFunc returns the per-minute override for an application and limiter
+// class, or 0 when the compiled-in default applies. It is injected at startup (see
+// internal/ratelimit) so middleware does not depend on the database.
+type RateLimitOverrideFunc func(appID uuid.UUID, class string) int
+
+var rateLimitOverride RateLimitOverrideFunc
+
+// SetRateLimitOverrides installs the per-application resolver. Passing nil disables
+// overrides, which is the behaviour when no resolver is wired.
+func SetRateLimitOverrides(fn RateLimitOverrideFunc) {
+	rateLimitOverride = fn
+}
+
+// RateLimitClass maps a limiter key prefix onto the class an application may override:
+//
+//	login    -> api:login
+//	register -> api:register
+//	2fa      -> api:2fa-verify, api:passkey-2fa
+//	api      -> every other api:* limiter (refresh, forgot/reset password, resend, magic
+//	            link, SSO token, passkey login)
+//
+// GUI and OIDC limiters always keep their defaults: they are not tied to a single
+// application's traffic.
+func RateLimitClass(keyPrefix string) string {
+	switch keyPrefix {
+	case "api:login":
+		return "login"
+	case "api:register":
+		return "register"
+	case "api:2fa-verify", "api:passkey-2fa":
+		return "2fa"
+	}
+	if strings.HasPrefix(keyPrefix, "api:") {
+		return "api"
+	}
+	return ""
+}
+
+// effectiveRateLimitConfig applies a per-application override, if one is configured and
+// the request carries an app context. An override replaces the limit with "N requests
+// per 60 seconds" for that limiter; lockout thresholds stay as configured.
+func effectiveRateLimitConfig(c *gin.Context, cfg RateLimitConfig) RateLimitConfig {
+	if rateLimitOverride == nil {
+		return cfg
+	}
+	class := RateLimitClass(cfg.KeyPrefix)
+	if class == "" {
+		return cfg
+	}
+	raw, ok := c.Get(AppIDKey)
+	if !ok {
+		return cfg
+	}
+	appID, ok := raw.(uuid.UUID)
+	if !ok {
+		return cfg
+	}
+
+	perMinute := rateLimitOverride(appID, class)
+	if perMinute <= 0 {
+		return cfg
+	}
+
+	cfg.MaxAttempts = int64(perMinute)
+	cfg.Window = time.Minute
+	return cfg
+}
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -172,6 +242,8 @@ func MemClearAttempts(keyPrefix, identifier string) {
 // back to the process-local in-memory store.
 func RateLimitMiddleware(cfg RateLimitConfig) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		cfg := effectiveRateLimitConfig(c, cfg)
+
 		// Determine the rate-limit key.
 		var identifier string
 		if cfg.KeyFunc != nil {

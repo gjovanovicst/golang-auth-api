@@ -43,6 +43,12 @@ type Application struct {
 	BfCaptchaSecretKey *string `gorm:"type:varchar(500);default:null" json:"-"`                              // Override reCAPTCHA secret key (hidden from API responses)
 	BfCaptchaThreshold *int    `gorm:"default:null" json:"bf_captcha_threshold,omitempty"`                   // Override failures before CAPTCHA required
 
+	// Rate limits — per-app overrides, requests per minute per client IP (NULL = compiled-in default)
+	RLLoginPerMin    *int `gorm:"column:rl_login_per_min;default:null" json:"rl_login_per_min,omitempty"`       // Login limiter (api:login)
+	RLRegisterPerMin *int `gorm:"column:rl_register_per_min;default:null" json:"rl_register_per_min,omitempty"` // Registration limiter (api:register)
+	RL2FAPerMin      *int `gorm:"column:rl_2fa_per_min;default:null" json:"rl_2fa_per_min,omitempty"`           // 2FA verify/passkey limiters
+	RLAPIPerMin      *int `gorm:"column:rl_api_per_min;default:null" json:"rl_api_per_min,omitempty"`           // Remaining api:* limiters
+
 	// Frontend URL — per-app override for the frontend URL used in emails and WebAuthn origins.
 	// Falls back to the FRONTEND_URL environment variable when empty.
 	FrontendURL string `gorm:"type:varchar(500);default:''" json:"frontend_url"`

@@ -20,6 +20,7 @@ import (
 	logService "github.com/gjovanovicst/auth_api/internal/log"
 	"github.com/gjovanovicst/auth_api/internal/middleware"
 	"github.com/gjovanovicst/auth_api/internal/oidc"
+	"github.com/gjovanovicst/auth_api/internal/ratelimit"
 	"github.com/gjovanovicst/auth_api/internal/rbac"
 	"github.com/gjovanovicst/auth_api/internal/redis"
 	"github.com/gjovanovicst/auth_api/internal/session"
@@ -391,6 +392,10 @@ func main() {
 	r.HTMLRender = renderer
 
 	// Add security headers middleware (before CORS so headers are always set)
+	// Per-application rate limits: resolved from the applications row, cached in Redis and
+	// invalidated when the application is saved.
+	middleware.SetRateLimitOverrides(ratelimit.NewResolver(database.DB))
+
 	r.Use(middleware.SecurityHeadersMiddleware())
 
 	// Add CORS middleware

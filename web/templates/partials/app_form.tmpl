@@ -418,6 +418,38 @@
                         </div>
                     </div>
 
+                    <!-- Rate Limits -->
+                    <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
+                        <h6 class="fw-semibold mb-2"><i class="bi bi-speedometer2 me-2"></i>Rate Limits</h6>
+                        <p class="small text-muted mb-3">Requests per minute per client IP. Leave a field empty to keep the compiled-in default for that limiter class. An override replaces the limit for every endpoint in the class and uses a 60-second window; lockout thresholds are unchanged.</p>
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label for="appRlLogin" class="form-label small text-muted">Login</label>
+                                <input type="number" class="form-control" id="appRlLogin" name="rl_login_per_min"
+                                       value="{{.RLLoginPerMin}}" min="1" max="10000" placeholder="{{.DefaultRLLogin}}">
+                                <div class="form-text">Default: {{.DefaultRLLogin}}/min</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="appRlRegister" class="form-label small text-muted">Registration</label>
+                                <input type="number" class="form-control" id="appRlRegister" name="rl_register_per_min"
+                                       value="{{.RLRegisterPerMin}}" min="1" max="10000" placeholder="{{.DefaultRLRegister}}">
+                                <div class="form-text">Default: {{.DefaultRLRegister}}/min</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="appRl2FA" class="form-label small text-muted">2FA</label>
+                                <input type="number" class="form-control" id="appRl2FA" name="rl_2fa_per_min"
+                                       value="{{.RL2FAPerMin}}" min="1" max="10000" placeholder="{{.DefaultRL2FA}}">
+                                <div class="form-text">Default: {{.DefaultRL2FA}}/min</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="appRlAPI" class="form-label small text-muted">Other API endpoints</label>
+                                <input type="number" class="form-control" id="appRlAPI" name="rl_api_per_min"
+                                       value="{{.RLAPIPerMin}}" min="1" max="10000" placeholder="per endpoint">
+                                <div class="form-text">Refresh, password reset, magic link, SSO and passkey login; defaults are per endpoint</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Password Policy -->
                     <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
                         <h6 class="fw-semibold mb-3"><i class="bi bi-file-lock me-2"></i>Password Policy</h6>

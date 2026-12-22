@@ -290,9 +290,10 @@ which is easy to mistake for a broken restore.
 - **Webhook worker**: one goroutine per instance, 30 s tick, 100 deliveries per tick.
   Retry budgets are per endpoint (default 5 attempts, exponential backoff capped at one
   hour), so a long outage produces a burst of retries rather than an immediate flood.
-- **Rate limiting**: fixed windows per endpoint and per IP; see `SECURITY.md`. When
-  Redis is unavailable the counters fall back to per-instance memory, so effective
-  limits multiply by the instance count.
+- **Rate limiting**: fixed windows per endpoint and per IP, overridable per application
+  (GUI → Applications → Rate Limits); see `SECURITY.md`. When Redis is unavailable the
+  counters fall back to per-instance memory, so effective limits multiply by the instance
+  count.
 - **Email**: sending is synchronous per request path that triggers it (registration,
   reset, 2FA). A slow SMTP server slows those endpoints; keep the SMTP timeout short.
 

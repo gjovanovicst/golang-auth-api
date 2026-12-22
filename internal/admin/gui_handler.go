@@ -22,6 +22,7 @@ import (
 	healthpkg "github.com/gjovanovicst/auth_api/internal/health"
 	logService "github.com/gjovanovicst/auth_api/internal/log"
 	oidcpkg "github.com/gjovanovicst/auth_api/internal/oidc"
+	"github.com/gjovanovicst/auth_api/internal/ratelimit"
 	"github.com/gjovanovicst/auth_api/internal/rbac"
 	"github.com/gjovanovicst/auth_api/internal/redis"
 	"github.com/gjovanovicst/auth_api/internal/twofa"
@@ -579,6 +580,14 @@ func (h *GUIHandler) AppCreateForm(c *gin.Context) {
 		ResetPasswordPath string
 		MagicLinkPath     string
 		VerifyEmailPath   string
+		// Rate limits (empty = compiled-in default)
+		RLLoginPerMin     string
+		RLRegisterPerMin  string
+		RL2FAPerMin       string
+		RLAPIPerMin       string
+		DefaultRLLogin    int
+		DefaultRLRegister int
+		DefaultRL2FA      int
 	}
 	c.HTML(http.StatusOK, "app_form", formData{
 		TwoFAEnabled: true, // Default: 2FA enabled for new apps
@@ -600,6 +609,10 @@ func (h *GUIHandler) AppCreateForm(c *gin.Context) {
 		// Password Policy defaults
 		PwMinLength: 8,
 		PwMaxLength: 128,
+		// Rate-limit defaults (placeholders)
+		DefaultRLLogin:    15,
+		DefaultRLRegister: 3,
+		DefaultRL2FA:      5,
 	})
 }
 
@@ -739,6 +752,12 @@ func (h *GUIHandler) AppCreate(c *gin.Context) {
 		app.RefreshTokenTTLHours = v
 	}
 
+	// Per-application rate-limit overrides (empty field = compiled-in default)
+	app.RLLoginPerMin = parseRateLimitOverride(c.PostForm("rl_login_per_min"))
+	app.RLRegisterPerMin = parseRateLimitOverride(c.PostForm("rl_register_per_min"))
+	app.RL2FAPerMin = parseRateLimitOverride(c.PostForm("rl_2fa_per_min"))
+	app.RLAPIPerMin = parseRateLimitOverride(c.PostForm("rl_api_per_min"))
+
 	if err := h.Repo.CreateApp(app); err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to create application. Please try again.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
@@ -827,6 +846,14 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 		ResetPasswordPath string
 		MagicLinkPath     string
 		VerifyEmailPath   string
+		// Rate limits (empty = compiled-in default)
+		RLLoginPerMin     string
+		RLRegisterPerMin  string
+		RL2FAPerMin       string
+		RLAPIPerMin       string
+		DefaultRLLogin    int
+		DefaultRLRegister int
+		DefaultRL2FA      int
 	}
 
 	fd := formData{
@@ -868,6 +895,24 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 		ResetPasswordPath: app.ResetPasswordPath,
 		MagicLinkPath:     app.MagicLinkPath,
 		VerifyEmailPath:   app.VerifyEmailPath,
+		// Rate-limit defaults (shown as placeholders)
+		DefaultRLLogin:    15,
+		DefaultRLRegister: 3,
+		DefaultRL2FA:      5,
+	}
+
+	// Saved rate-limit overrides (empty field = use the default)
+	if app.RLLoginPerMin != nil {
+		fd.RLLoginPerMin = strconv.Itoa(*app.RLLoginPerMin)
+	}
+	if app.RLRegisterPerMin != nil {
+		fd.RLRegisterPerMin = strconv.Itoa(*app.RLRegisterPerMin)
+	}
+	if app.RL2FAPerMin != nil {
+		fd.RL2FAPerMin = strconv.Itoa(*app.RL2FAPerMin)
+	}
+	if app.RLAPIPerMin != nil {
+		fd.RLAPIPerMin = strconv.Itoa(*app.RLAPIPerMin)
 	}
 
 	// Pre-fill brute-force defaults so fields are never blank
@@ -1074,9 +1119,34 @@ func (h *GUIHandler) AppUpdate(c *gin.Context) {
 		return
 	}
 
+	// Update per-application rate-limit overrides and drop the cached policy
+	if err := h.Repo.UpdateAppRateLimits(id,
+		parseRateLimitOverride(c.PostForm("rl_login_per_min")),
+		parseRateLimitOverride(c.PostForm("rl_register_per_min")),
+		parseRateLimitOverride(c.PostForm("rl_2fa_per_min")),
+		parseRateLimitOverride(c.PostForm("rl_api_per_min")),
+	); err != nil {
+		c.String(http.StatusInternalServerError,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to update rate limits.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
+	if appID, err := uuid.Parse(id); err == nil {
+		ratelimit.Invalidate(appID)
+	}
+
 	c.Header("HX-Trigger", "appListRefresh")
 	c.String(http.StatusOK,
 		`<div class="alert alert-success alert-dismissible fade show" role="alert">Application updated successfully.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+}
+
+// parseRateLimitOverride reads an optional per-minute limit. Empty or out-of-range input
+// means "no override" (nil), which maps to NULL in the column.
+func parseRateLimitOverride(raw string) *int {
+	value, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || value < 1 || value > 10000 {
+		return nil
+	}
+	return &value
 }
 
 // AppDeleteConfirm returns the delete confirmation modal body for HTMX.

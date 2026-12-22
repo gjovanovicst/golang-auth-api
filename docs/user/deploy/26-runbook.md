@@ -296,6 +296,12 @@ which is easy to mistake for a broken restore.
   count.
 - **Email**: sending is synchronous per request path that triggers it (registration,
   reset, 2FA). A slow SMTP server slows those endpoints; keep the SMTP timeout short.
+- **Activity logs**: rows expire through `expires_at`; the cleanup worker (guarded by
+  `LOG_CLEANUP_ENABLED` / `LOG_CLEANUP_INTERVAL`) deletes what expired. Retention is
+  resolved per row: application override (`applications.audit_retention_days`), then the
+  global preset (`AUDIT_RETENTION_DAYS` in `system_settings`), then the severity defaults
+  (`LOG_RETENTION_*`). The global preset and per-application overrides are edited in the
+  GUI (Logs page and application form); saving one rewrites `expires_at` for its scope.
 
 ---
 

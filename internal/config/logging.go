@@ -92,11 +92,14 @@ func initializeLoggingConfig() *LoggingConfig {
 func initializeEventSeverities() map[string]EventSeverity {
 	return map[string]EventSeverity{
 		// Critical events - always important for security audits
-		"LOGIN":              SeverityCritical,
-		"LOGOUT":             SeverityCritical,
-		"REGISTER":           SeverityCritical,
-		"PASSWORD_CHANGE":    SeverityCritical,
-		"PASSWORD_RESET":     SeverityCritical,
+		"LOGIN":           SeverityCritical,
+		"LOGOUT":          SeverityCritical,
+		"REGISTER":        SeverityCritical,
+		"PASSWORD_CHANGE": SeverityCritical,
+		"PASSWORD_RESET":  SeverityCritical,
+		// Settings administration is auditable: never sampled, never filtered by the
+		// anomaly gate that applies to informational events only.
+		"RETENTION_UPDATED":  SeverityCritical,
 		"EMAIL_CHANGE":       SeverityCritical,
 		"2FA_ENABLE":         SeverityCritical,
 		"2FA_DISABLE":        SeverityCritical,

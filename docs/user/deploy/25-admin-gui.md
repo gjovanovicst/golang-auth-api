@@ -32,7 +32,7 @@ per IP.
 |---|---|
 | **Dashboard** | Counts (users, tenants, applications), recent activity |
 | **Tenants** | Create tenants; see how many applications each owns |
-| **Applications** | Create/edit applications: branding, password policy, 2FA policy, token TTLs, brute-force overrides, OAuth providers, frontend URLs |
+| **Applications** | Create/edit applications: branding, password policy, 2FA policy, token TTLs, brute-force overrides, rate limits, audit retention, OAuth providers, frontend URLs |
 | **Users** | Search, inspect, deactivate, unlock, revoke sessions, delete; import/export CSV |
 | **Roles / Permissions / User Roles** | RBAC per application |
 | **Email Servers** | SMTP configurations (global or per app), test sends, the sender-domain check (SPF/DKIM/DMARC) and the per-app [suppression list](21-email.md) |
@@ -43,7 +43,7 @@ per IP.
 | **Sessions** | All active sessions per app; revoke one or all for a user |
 | **API Keys** | Admin and per-app keys, scopes, expiry, usage |
 | **IP Rules** | Allow/deny rules evaluated before authentication |
-| **Logs** | Activity log with filters and CSV export |
+| **Logs** | Activity log with filters, CSV/JSON export and the audit-retention preset |
 | **Settings** | DB-backed settings (CORS, 2FA defaults, brute force, trusted-device cookie) with their source (env / DB / default) |
 | **Monitoring** | Health of PostgreSQL, Redis and SMTP, plus Prometheus metrics |
 | **My Account** | The admin's own password, email, 2FA, passkeys, magic link, backup email, trusted devices |
@@ -57,6 +57,21 @@ Two pages are reachable from the email area rather than the sidebar:
   when a provider reports a bounce you have not automated yet.
 - **Sender check** (the shield icon on an SMTP row) runs the SPF/DKIM/DMARC lookup for
   that configuration's From domain and shows the records it found.
+
+### Audit retention
+
+The Logs page carries a retention card: choose a global preset (90, 180 or 365 days, or a
+custom 1–3650) or leave it on **Severity defaults**. Saving the preset rewrites
+`expires_at` for existing logs of applications without an override — rows of applications
+that have their own override are left alone. An application can override the preset
+(1–3650 days) in its edit form; the override wins over the global preset, and clearing
+the field falls back to it. With no preset set, the per-severity defaults from
+configuration apply, as before.
+
+Every change is written to the activity log as `RETENTION_UPDATED` with the scope, the
+old and the new value, and the admin who made it. The event is classified as critical, so
+it is never sampled and never filtered by the anomaly gate that applies to informational
+events. Exports are independent of retention and stay capped at 10,000 rows.
 
 On the webhook side, *Webhooks → Deliveries* is the operation console: filter by status
 (`success`, `pending`, `failed`, `dead_letter`), search the response body, and replay one

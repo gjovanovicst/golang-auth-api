@@ -176,6 +176,13 @@ provider generates one on first use (`[OIDC] Generated RSA key`) and persists it
 restored database without the `oidc_*` key rows invalidates every issued ID token —
 relying parties must re-authenticate.
 
+After a rotation the JWKS lists two keys: the new one and the previous one under its old
+kid until `oidc_previous_key_retire_at` (at least one ID-token lifetime). A relying party
+that reports "unknown kid" is one that has not refetched the JWKS; it must allow the
+fetch, usually by refreshing on an unknown kid. If the previous key disappeared too early
+(ID tokens fail with an unknown key) a restore of the database does not bring the private
+key back — use the new key and expect re-authentication.
+
 ### Login storm / brute force
 
 Expect `423 Locked` for locked accounts and `429 Too Many Requests` per IP. Limits and
@@ -237,6 +244,30 @@ same `whsec_…` value, only the encryption at rest changes.
 Both are per application, so rotation is scoped: update the app's configuration, then
 send a test mail / authorize a test client. No restart needed for SMTP; a new OIDC
 secret takes effect on the next token request.
+
+### Rotating the OIDC signing key
+
+The provider signs ID tokens with one RSA key per application. A rotation publishes the
+new public key **next to** the old one, so tokens already issued keep verifying until they
+expire:
+
+1. Rotate on the application: **OIDC Clients → Rotate key** (pick the application) or
+   `POST /admin/oidc/apps/{id}/signing-key/rotate` with the admin key. The response gives
+   the new `kid` and `previous_key_retire_at`.
+2. Verify `/.well-known/jwks.json` for that application lists the new key (new `kid`)
+   together with the previous key. The previous key keeps the `kid` it was published
+   under (the application UUID before the first rotation).
+3. Wait until `previous_key_retire_at` has passed — it is one ID-token lifetime
+   (`oidc_id_token_ttl`, else `OIDC_ID_TOKEN_EXPIRATION_MINUTES`, else 1 hour) after the
+   rotation. Nothing must be done to retire the old key: it is omitted from the JWKS as
+   soon as the deadline is in the past, on the next read.
+4. Confirm the JWKS now contains only the new key. Relying parties that cache JWKS should
+   fetch it on an unknown `kid` — that is the normal path during the window.
+
+There is no downtime and no restart. Rotating again is safe: the current key becomes the
+previous one, and the retirement deadline is recalculated. Running it twice in a row
+within one token lifetime replaces the previous key — wait one token lifetime between
+rotations if you rely on the old key still being published.
 
 ---
 

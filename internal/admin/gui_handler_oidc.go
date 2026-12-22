@@ -1,12 +1,17 @@
 package admin
 
 import (
+	"encoding/json"
+	"fmt"
+	htmltemplate "html/template"
 	"math"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	oidcpkg "github.com/gjovanovicst/auth_api/internal/oidc"
 	"github.com/gjovanovicst/auth_api/web"
 	"github.com/google/uuid"
 )
@@ -496,4 +501,107 @@ func (h *GUIHandler) OIDCClientRotateSecret(c *gin.Context) {
 // GET /gui/oidc-clients/form-cancel
 func (h *GUIHandler) OIDCClientFormCancel(c *gin.Context) {
 	c.String(http.StatusOK, "")
+}
+
+// ============================================================
+// Client metadata export/import and signing-key rotation (GUI)
+// ============================================================
+
+// OIDCExportClients handles GET /gui/oidc-clients/export?app_id=...
+func (h *GUIHandler) OIDCExportClients(c *gin.Context) {
+	if h.OIDCService == nil {
+		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		return
+	}
+	appID, err := uuid.Parse(c.Query("app_id"))
+	if err != nil {
+		c.String(http.StatusBadRequest, `<div class="alert alert-danger">Select an application to export.</div>`)
+		return
+	}
+	bundle, err := h.OIDCService.ExportClients(appID)
+	if err != nil {
+		c.String(http.StatusInternalServerError, `<div class="alert alert-danger">Failed to export OIDC clients.</div>`)
+		return
+	}
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"oidc-clients-%s.json\"", appID))
+	c.JSON(http.StatusOK, bundle)
+}
+
+// OIDCImportClients handles POST /gui/oidc-clients/import.
+func (h *GUIHandler) OIDCImportClients(c *gin.Context) {
+	if h.OIDCService == nil {
+		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		return
+	}
+	appID, err := uuid.Parse(c.PostForm("app_id"))
+	if err != nil {
+		c.String(http.StatusBadRequest, `<div class="alert alert-danger">Select an application to import into.</div>`)
+		return
+	}
+
+	var bundle oidcpkg.ClientBundle
+	if err := json.Unmarshal([]byte(c.PostForm("bundle")), &bundle); err != nil {
+		c.String(http.StatusBadRequest, `<div class="alert alert-danger">The bundle is not valid JSON.</div>`)
+		return
+	}
+
+	result, err := h.OIDCService.ImportClients(appID, &bundle, c.PostForm("dry_run") == "on")
+	if err != nil {
+		c.String(http.StatusBadRequest, `<div class="alert alert-danger">`+htmltemplate.HTMLEscapeString(err.Error())+`</div>`)
+		return
+	}
+
+	var b strings.Builder
+	if result.DryRun {
+		b.WriteString(`<div class="alert alert-info">Dry run: nothing was written.</div>`)
+	} else {
+		b.WriteString(`<div class="alert alert-success">Import finished.</div>`)
+	}
+	if len(result.Created) > 0 {
+		b.WriteString(`<table class="table table-sm"><thead><tr><th>Client ID</th><th>Name</th><th>Secret</th></tr></thead><tbody>`)
+		for _, client := range result.Created {
+			b.WriteString(`<tr><td><code>` + htmltemplate.HTMLEscapeString(client.ClientID) + `</code></td><td>` +
+				htmltemplate.HTMLEscapeString(client.Name) + `</td><td>`)
+			if client.ClientSecret != "" {
+				b.WriteString(`<code>` + htmltemplate.HTMLEscapeString(client.ClientSecret) + `</code> <span class="small text-danger">shown once</span>`)
+			} else {
+				b.WriteString(`<span class="small text-muted">public client, no secret</span>`)
+			}
+			b.WriteString(`</td></tr>`)
+		}
+		b.WriteString(`</tbody></table>`)
+	}
+	if len(result.Conflicts) > 0 {
+		b.WriteString(`<div class="alert alert-warning mb-2">Existing clients were not overwritten:</div><table class="table table-sm"><thead><tr><th>Client ID</th><th>Name</th><th>Reason</th></tr></thead><tbody>`)
+		for _, conflict := range result.Conflicts {
+			b.WriteString(`<tr><td><code>` + htmltemplate.HTMLEscapeString(conflict.ClientID) + `</code></td><td>` +
+				htmltemplate.HTMLEscapeString(conflict.Name) + `</td><td>` + htmltemplate.HTMLEscapeString(conflict.Reason) + `</td></tr>`)
+		}
+		b.WriteString(`</tbody></table>`)
+	}
+
+	c.String(http.StatusOK, b.String())
+}
+
+// OIDCRotateSigningKey handles POST /gui/oidc-clients/rotate-key.
+func (h *GUIHandler) OIDCRotateSigningKey(c *gin.Context) {
+	if h.OIDCService == nil {
+		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		return
+	}
+	appID, err := uuid.Parse(c.PostForm("app_id"))
+	if err != nil {
+		c.String(http.StatusBadRequest, `<div class="alert alert-danger">Select an application to rotate.</div>`)
+		return
+	}
+
+	kid, retireAt, err := h.OIDCService.RotateSigningKey(appID)
+	if err != nil {
+		c.String(http.StatusInternalServerError, `<div class="alert alert-danger">Failed to rotate the signing key.</div>`)
+		return
+	}
+
+	c.String(http.StatusOK, fmt.Sprintf(
+		`<div class="alert alert-success">New signing key <code>%s</code> is live. The previous key stays in the JWKS until <strong>%s</strong>, so tokens issued before the rotation keep verifying until they expire.</div>`,
+		htmltemplate.HTMLEscapeString(kid), retireAt.Format(time.RFC3339)))
 }

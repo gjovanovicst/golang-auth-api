@@ -64,10 +64,18 @@ type Application struct {
 	VerifyEmailPath   string `gorm:"type:varchar(500);default:''" json:"verify_email_path"`   // Default: /verify-email
 
 	// OIDC Provider settings — allows this application to act as an OIDC issuer
-	OIDCEnabled       bool   `gorm:"column:oidc_enabled;default:false" json:"oidc_enabled"`                      // Master switch: expose OIDC endpoints for this app
-	OIDCRSAPrivateKey string `gorm:"column:oidc_rsa_private_key;type:text;default:''" json:"-"`                  // PEM-encoded RSA private key (generated on first use, never exposed)
-	OIDCIDTokenTTL    int    `gorm:"column:oidc_id_token_ttl;default:3600" json:"oidc_id_token_ttl"`             // ID token lifetime in seconds (default 1h)
-	OIDCIssuerURL     string `gorm:"column:oidc_issuer_url;type:varchar(500);default:''" json:"oidc_issuer_url"` // Optional custom issuer URL override (empty = auto-generated)
+	OIDCEnabled       bool   `gorm:"column:oidc_enabled;default:false" json:"oidc_enabled"`          // Master switch: expose OIDC endpoints for this app
+	OIDCRSAPrivateKey string `gorm:"column:oidc_rsa_private_key;type:text;default:''" json:"-"`      // PEM-encoded RSA private key (generated on first use, never exposed)
+	OIDCIDTokenTTL    int    `gorm:"column:oidc_id_token_ttl;default:3600" json:"oidc_id_token_ttl"` // ID token lifetime in seconds (default 1h)
+	// Signing-key rotation state. Before the first rotation OIDCCurrentKeyID is empty and
+	// the key id is the application UUID (legacy behaviour); after one it holds the
+	// fingerprint of the current public key. The previous public key stays in the JWKS
+	// until OIDCPreviousKeyRetireAt, which is at least one ID-token lifetime after rotation.
+	OIDCCurrentKeyID        string     `gorm:"column:oidc_current_key_id;type:varchar(100);default:''" json:"-"`
+	OIDCPreviousPublicKey   string     `gorm:"column:oidc_previous_public_key;type:text;default:''" json:"-"`
+	OIDCPreviousKeyID       string     `gorm:"column:oidc_previous_key_id;type:varchar(100);default:''" json:"-"`
+	OIDCPreviousKeyRetireAt *time.Time `gorm:"column:oidc_previous_key_retire_at" json:"-"`
+	OIDCIssuerURL           string     `gorm:"column:oidc_issuer_url;type:varchar(500);default:''" json:"oidc_issuer_url"` // Optional custom issuer URL override (empty = auto-generated)
 
 	// Login Page Branding — customize the look of login UIs for this application
 	LoginLogoURL        string `gorm:"type:varchar(500);default:''" json:"login_logo_url"`       // URL to the app logo shown on login pages

@@ -392,7 +392,7 @@ func (s *Service) MintTokensForUser(app *models.Application, client *models.OIDC
 		Nonce:       nonce,
 		AccessToken: accessToken, // Fix #1: supply access token so at_hash is computed
 		TTL:         time.Duration(ttlSec) * time.Second,
-		Kid:         app.ID.String(),
+		Kid:         CurrentKeyID(app),
 		Key:         rsaKey,
 	})
 	if err != nil {
@@ -601,4 +601,74 @@ func (s *Service) GetGrantedScopes(bearerToken string, fallback []string) ([]str
 
 	// Fallback: return all standard scopes (legacy tokens without stored scopes).
 	return fallback, nil
+}
+
+// ─── Signing-key rotation ──────────────────────────────────────────────────────
+
+// RotateSigningKey generates a new RSA key for the application, keeps the previous public
+// key in the JWKS and returns the new kid together with the moment the old key is retired.
+// The retirement deadline is one ID-token lifetime away (the application TTL, else
+// OIDC_ID_TOKEN_EXPIRATION_MINUTES, else one hour), so tokens already issued keep
+// verifying until they expire.
+func (s *Service) RotateSigningKey(appID uuid.UUID) (newKeyID string, retireAt time.Time, err error) {
+	// Ensure there is a current key before taking the lock: GetOrCreateRSAKey takes it on
+	// its slow path, and the first rotation may run on a freshly created app. Calling it
+	// while holding keyMu would deadlock.
+	if _, err := s.GetOrCreateRSAKey(appID); err != nil {
+		return "", time.Time{}, fmt.Errorf("ensure current rsa key: %w", err)
+	}
+
+	s.keyMu.Lock()
+	defer s.keyMu.Unlock()
+
+	app, err := s.repo.GetApplication(appID)
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("get application: %w", err)
+	}
+
+	oldKey, err := PEMToPrivateKey(app.OIDCRSAPrivateKey)
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("parse current rsa key: %w", err)
+	}
+	previousPublicPEM, err := PublicKeyToPEM(&oldKey.PublicKey)
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("encode current public key: %w", err)
+	}
+	previousKeyID := app.OIDCCurrentKeyID
+	if previousKeyID == "" {
+		previousKeyID = app.ID.String()
+	}
+
+	newKey, err := GenerateRSAKey()
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("generate new rsa key: %w", err)
+	}
+	newPrivatePEM, err := PrivateKeyToPEM(newKey)
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("encode new rsa key: %w", err)
+	}
+
+	newKeyID = KeyID(&newKey.PublicKey, app.ID.String())
+
+	ttl := signingKeyRetireAfter(app)
+	retireAt = time.Now().UTC().Add(ttl)
+
+	if err := s.repo.SaveRotatedSigningKey(appID, newPrivatePEM, newKeyID, previousPublicPEM, previousKeyID, retireAt); err != nil {
+		return "", time.Time{}, fmt.Errorf("save rotated key: %w", err)
+	}
+
+	log.Printf("[OIDC] Rotated signing key for application %s (new kid %s, previous key retired at %s)", appID, newKeyID, retireAt.Format(time.RFC3339))
+	return newKeyID, retireAt, nil
+}
+
+// signingKeyRetireAfter is the time a previous key must stay in the JWKS: at least one
+// ID-token lifetime so tokens signed with it expire before it disappears.
+func signingKeyRetireAfter(app *models.Application) time.Duration {
+	if app.OIDCIDTokenTTL > 0 {
+		return time.Duration(app.OIDCIDTokenTTL) * time.Second
+	}
+	if minutes := viper.GetInt("OIDC_ID_TOKEN_EXPIRATION_MINUTES"); minutes > 0 {
+		return time.Duration(minutes) * time.Minute
+	}
+	return time.Hour
 }

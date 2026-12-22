@@ -34,6 +34,34 @@ func (r *Repository) SaveRSAPrivateKey(appID uuid.UUID, pemKey string) error {
 		Update("oidc_rsa_private_key", pemKey).Error
 }
 
+// SaveRotatedSigningKey stores the new private key together with the rotation state: the
+// new kid, the previous public key under its old kid, and when to retire it.
+func (r *Repository) SaveRotatedSigningKey(appID uuid.UUID, privatePEM, currentKeyID, previousPublicPEM, previousKeyID string, retireAt time.Time) error {
+	return r.DB.Model(&models.Application{}).
+		Where("id = ?", appID).
+		Updates(map[string]interface{}{
+			"oidc_rsa_private_key":        privatePEM,
+			"oidc_current_key_id":         currentKeyID,
+			"oidc_previous_public_key":    previousPublicPEM,
+			"oidc_previous_key_id":        previousKeyID,
+			"oidc_previous_key_retire_at": retireAt,
+		}).Error
+}
+
+// AllClientIDs returns every client_id currently in use, across all applications. The
+// importer uses it to report conflicts instead of overwriting a client silently.
+func (r *Repository) AllClientIDs() (map[string]bool, error) {
+	var ids []string
+	if err := r.DB.Model(&models.OIDCClient{}).Pluck("client_id", &ids).Error; err != nil {
+		return nil, err
+	}
+	used := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		used[id] = true
+	}
+	return used, nil
+}
+
 // ─── OIDCClient CRUD ────────────────────────────────────────────────────────────
 
 // CreateClient inserts a new OIDCClient.

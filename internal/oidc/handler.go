@@ -99,8 +99,7 @@ func (h *Handler) JWKS(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "key unavailable"})
 		return
 	}
-	jwk := PublicKeyToJWK(&key.PublicKey, app.ID.String())
-	c.JSON(http.StatusOK, JWKS{Keys: []JWK{jwk}})
+	c.JSON(http.StatusOK, JWKS{Keys: JWKSFor(app, key, time.Now().UTC())})
 }
 
 // ─── Authorize endpoint ────────────────────────────────────────────────────────
@@ -1263,4 +1262,96 @@ func clientToResponse(c *models.OIDCClient) dto.OIDCClientResponse {
 		CreatedAt:         c.CreatedAt.Format(time.RFC3339),
 		UpdatedAt:         c.UpdatedAt.Format(time.RFC3339),
 	}
+}
+
+// ─── Client metadata transfer and key rotation (admin API) ─────────────────────
+
+// AdminExportClients handles GET /admin/oidc/apps/:id/clients/export.
+// @Summary Export OIDC client metadata
+// @Description Returns the client metadata bundle for an application. Secrets are never included.
+// @Tags Admin OIDC
+// @Param id path string true "Application UUID"
+// @Success 200 {object} ClientBundle
+// @Security AdminApiKey
+// @Router /admin/oidc/apps/{id}/clients/export [get]
+func (h *Handler) AdminExportClients(c *gin.Context) {
+	appID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid app id"})
+		return
+	}
+
+	bundle, err := h.Service.ExportClients(appID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "failed to export clients"})
+		return
+	}
+
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"oidc-clients-%s.json\"", appID))
+	c.JSON(http.StatusOK, bundle)
+}
+
+// AdminImportClients handles POST /admin/oidc/apps/:id/clients/import.
+// @Summary Import OIDC client metadata
+// @Description Creates the clients of a bundle. Pass ?dry_run=true to validate and report without writing. Conflicts are reported per client and are never overwritten.
+// @Tags Admin OIDC
+// @Accept json
+// @Produce json
+// @Param id path string true "Application UUID"
+// @Param dry_run query bool false "Report only, write nothing"
+// @Param request body ClientBundle true "Client metadata bundle"
+// @Success 200 {object} ImportResult
+// @Failure 400 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/oidc/apps/{id}/clients/import [post]
+func (h *Handler) AdminImportClients(c *gin.Context) {
+	appID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid app id"})
+		return
+	}
+
+	var bundle ClientBundle
+	if err := c.ShouldBindJSON(&bundle); err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid bundle: " + err.Error()})
+		return
+	}
+
+	dryRun := c.Query("dry_run") == "true" || c.Query("dry_run") == "1"
+
+	result, err := h.Service.ImportClients(appID, &bundle, dryRun)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, result)
+}
+
+// AdminRotateSigningKey handles POST /admin/oidc/apps/:id/signing-key/rotate.
+// @Summary Rotate the OIDC signing key
+// @Description Generates a new RSA signing key. The previous public key stays in the JWKS until previous_key_retire_at (one ID-token lifetime).
+// @Tags Admin OIDC
+// @Param id path string true "Application UUID"
+// @Success 200 {object} map[string]string
+// @Failure 500 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/oidc/apps/{id}/signing-key/rotate [post]
+func (h *Handler) AdminRotateSigningKey(c *gin.Context) {
+	appID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid app id"})
+		return
+	}
+
+	newKeyID, retireAt, err := h.Service.RotateSigningKey(appID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "failed to rotate signing key"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"kid":                    newKeyID,
+		"previous_key_retire_at": retireAt.Format(time.RFC3339),
+	})
 }

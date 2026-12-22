@@ -235,16 +235,25 @@ type jsonWebKeySet struct {
 
 // JWKS returns the provider's keys, cached for five minutes per key-set URI.
 func (c *Client) JWKS(ctx context.Context, config *OIDCConfiguration) ([]JWK, error) {
+	return c.fetchJWKS(ctx, config, false)
+}
+
+// fetchJWKS returns the key set. With force it bypasses the cache, which is how
+// VerifyIDToken handles a kid that is not in the cached set after a key rotation.
+func (c *Client) fetchJWKS(ctx context.Context, config *OIDCConfiguration, force bool) ([]JWK, error) {
 	if config == nil || config.JWKSURI == "" {
 		return nil, errors.New("authapi: discovery document has no jwks_uri")
 	}
 
-	c.oidcMu.Lock()
-	if entry, ok := c.jwksByID[config.JWKSURI]; ok && time.Since(entry.fetchedAt) < jwksTTL {
+	if !force {
+		c.oidcMu.Lock()
+		if entry, ok := c.jwksByID[config.JWKSURI]; ok && time.Since(entry.fetchedAt) < jwksTTL {
+			keys := entry.keys
+			c.oidcMu.Unlock()
+			return keys, nil
+		}
 		c.oidcMu.Unlock()
-		return entry.keys, nil
 	}
-	c.oidcMu.Unlock()
 
 	var document jsonWebKeySet
 	_, err := c.send(ctx, request{

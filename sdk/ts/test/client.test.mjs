@@ -1,7 +1,8 @@
 import { strict as assert } from "node:assert";
+import { createSign, generateKeyPairSync } from "node:crypto";
 import test from "node:test";
 
-import { ApiError, AuthClient, generatePkce, MemoryTokenStorage } from "../dist/esm/index.js";
+import { ApiError, AuthClient, generatePkce, IdTokenError, MemoryTokenStorage } from "../dist/esm/index.js";
 
 const APP_ID = "00000000-0000-0000-0000-000000000001";
 
@@ -277,4 +278,158 @@ test("JWKS is cached per key set URI", async () => {
 	assert.equal(first.length, 1);
 	assert.equal(second.length, 1);
 	assert.equal(fetches, 1, "the second call must be served from the cache");
+});
+
+// ---------------------------------------------------------------------------
+// ID token verification
+// ---------------------------------------------------------------------------
+
+const ID_TOKEN_ISSUER = "https://auth.test";
+const ID_TOKEN_JWKS_URI = "http://auth.test/oidc/jwks";
+
+function rsaTestKey() {
+	const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+	const jwk = publicKey.export({ format: "jwk" });
+	return { privateKey, jwk };
+}
+
+function jwksEntry(kid, jwk) {
+	return { kty: "RSA", kid, alg: "RS256", use: "sig", n: jwk.n, e: jwk.e };
+}
+
+function signIdToken(privateKey, kid, claims) {
+	const header = Buffer.from(JSON.stringify({ alg: "RS256", kid, typ: "JWT" })).toString("base64url");
+	const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+	const signer = createSign("RSA-SHA256");
+	signer.update(`${header}.${payload}`);
+	signer.end();
+	return `${header}.${payload}.${signer.sign(privateKey).toString("base64url")}`;
+}
+
+function idTokenClaims(overrides = {}) {
+	const now = Math.floor(Date.now() / 1000);
+	return {
+		iss: ID_TOKEN_ISSUER,
+		sub: "user-1",
+		aud: "client-1",
+		exp: now + 300,
+		iat: now - 60,
+		nonce: "nonce-1",
+		email: "user@example.com",
+		email_verified: true,
+		name: "User One",
+		auth_time: now - 120,
+		...overrides,
+	};
+}
+
+function idTokenConfig() {
+	return { issuer: ID_TOKEN_ISSUER, jwks_uri: ID_TOKEN_JWKS_URI };
+}
+
+test("verifyIdToken accepts a valid RS256 token", async () => {
+	const key = rsaTestKey();
+	const client = newClient(async () => jsonResponse({ keys: [jwksEntry("k1", key.jwk)] }));
+	const token = signIdToken(key.privateKey, "k1", idTokenClaims());
+
+	const claims = await client.verifyIdToken(idTokenConfig(), token, { clientId: "client-1", nonce: "nonce-1" });
+
+	assert.equal(claims.sub, "user-1");
+	assert.equal(claims.email, "user@example.com");
+	assert.equal(claims.email_verified, true);
+	assert.deepEqual(claims.aud, ["client-1"]);
+});
+
+test("verifyIdToken accepts an audience array", async () => {
+	const key = rsaTestKey();
+	const client = newClient(async () => jsonResponse({ keys: [jwksEntry("k1", key.jwk)] }));
+	const token = signIdToken(key.privateKey, "k1", idTokenClaims({ aud: ["other-client", "client-1"], nonce: undefined }));
+
+	const claims = await client.verifyIdToken(idTokenConfig(), token, { clientId: "client-1" });
+	assert.deepEqual(claims.aud, ["other-client", "client-1"]);
+});
+
+test("verifyIdToken rejects tokens with the wrong signature, issuer, audience, nonce or expiry", async () => {
+	const key = rsaTestKey();
+	const otherKey = rsaTestKey();
+	const client = newClient(async () => jsonResponse({ keys: [jwksEntry("k1", key.jwk)] }));
+	const now = Math.floor(Date.now() / 1000);
+
+	const cases = [
+		{ name: "signature", code: "signature", token: signIdToken(otherKey.privateKey, "k1", idTokenClaims()), options: { clientId: "client-1" } },
+		{ name: "issuer", code: "issuer", token: signIdToken(key.privateKey, "k1", idTokenClaims({ iss: "https://evil.test" })), options: { clientId: "client-1" } },
+		{ name: "audience", code: "audience", token: signIdToken(key.privateKey, "k1", idTokenClaims({ aud: ["someone-else"] })), options: { clientId: "client-1" } },
+		{ name: "nonce", code: "nonce", token: signIdToken(key.privateKey, "k1", idTokenClaims()), options: { clientId: "client-1", nonce: "other" } },
+		{ name: "expired", code: "expired", token: signIdToken(key.privateKey, "k1", idTokenClaims({ exp: now - 120 })), options: { clientId: "client-1" } },
+		{ name: "future iat", code: "not_yet_valid", token: signIdToken(key.privateKey, "k1", idTokenClaims({ iat: now + 600 })), options: { clientId: "client-1" } },
+	];
+
+	for (const testCase of cases) {
+		await assert.rejects(
+			() => client.verifyIdToken(idTokenConfig(), testCase.token, testCase.options),
+			(error) => error instanceof IdTokenError && error.code === testCase.code,
+			`expected ${testCase.code}`,
+		);
+	}
+});
+
+test("verifyIdToken applies the default leeway and a custom leeway", async () => {
+	const key = rsaTestKey();
+	const client = newClient(async () => jsonResponse({ keys: [jwksEntry("k1", key.jwk)] }));
+	const now = Math.floor(Date.now() / 1000);
+	const token = signIdToken(key.privateKey, "k1", idTokenClaims({ exp: now - 10 }));
+
+	// Default 30 s leeway accepts a 10 s old expiry.
+	const claims = await client.verifyIdToken(idTokenConfig(), token, { clientId: "client-1" });
+	assert.equal(claims.sub, "user-1");
+
+	await assert.rejects(
+		() => client.verifyIdToken(idTokenConfig(), token, { clientId: "client-1", leewaySeconds: 1 }),
+		(error) => error instanceof IdTokenError && error.code === "expired",
+	);
+});
+
+test("verifyIdToken refetches the JWKS once for an unknown kid", async () => {
+	const first = rsaTestKey();
+	const rotated = rsaTestKey();
+	let fetches = 0;
+
+	const client = newClient(async () => {
+		fetches += 1;
+		const keys = [jwksEntry("k1", first.jwk)];
+		if (fetches >= 2) {
+			keys.push(jwksEntry("k2", rotated.jwk));
+		}
+		return jsonResponse({ keys });
+	});
+
+	const token = signIdToken(rotated.privateKey, "k2", idTokenClaims());
+	const claims = await client.verifyIdToken(idTokenConfig(), token, { clientId: "client-1" });
+	assert.equal(claims.sub, "user-1");
+	assert.equal(fetches, 2, "initial fetch + one refetch for the rotated kid");
+
+	// The refreshed set is cached.
+	await client.verifyIdToken(idTokenConfig(), token, { clientId: "client-1" });
+	assert.equal(fetches, 2, "a cached verification must not fetch again");
+
+	const missing = signIdToken(rotated.privateKey, "unknown-kid", idTokenClaims());
+	await assert.rejects(
+		() => client.verifyIdToken(idTokenConfig(), missing, { clientId: "client-1" }),
+		(error) => error instanceof IdTokenError && error.code === "key_not_found",
+	);
+	assert.equal(fetches, 3, "an absent kid triggers exactly one refetch");
+});
+
+test("verifyIdToken rejects unsupported algorithms and malformed tokens", async () => {
+	const key = rsaTestKey();
+	const client = newClient(async () => jsonResponse({ keys: [jwksEntry("k1", key.jwk)] }));
+
+	await assert.rejects(() => client.verifyIdToken(idTokenConfig(), "not-a-jwt", { clientId: "client-1" }), (error) => error instanceof IdTokenError && error.code === "malformed");
+
+	const header = Buffer.from(JSON.stringify({ alg: "none", kid: "k1" })).toString("base64url");
+	const payload = Buffer.from(JSON.stringify(idTokenClaims())).toString("base64url");
+	await assert.rejects(
+		() => client.verifyIdToken(idTokenConfig(), `${header}.${payload}.sig`, { clientId: "client-1" }),
+		(error) => error instanceof IdTokenError && error.code === "malformed",
+	);
 });

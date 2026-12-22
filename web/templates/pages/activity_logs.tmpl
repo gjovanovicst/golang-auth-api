@@ -28,6 +28,58 @@
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close" style="padding-top: 0.5rem;"></button>
 </div>
 
+<!-- Audit retention -->
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+            <h6 class="mb-0 fw-semibold"><i class="bi bi-archive me-2"></i>Audit Retention</h6>
+            <span class="small text-muted">Retention only affects stored rows; exports above are unaffected.</span>
+        </div>
+        <form method="post" action="/gui/logs/retention" class="row g-2 align-items-end">
+            <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+            <div class="col-md-3">
+                <label for="retentionPreset" class="form-label mb-1 small text-muted">Global preset</label>
+                <select class="form-select form-select-sm" id="retentionPreset" name="preset">
+                    <option value="" {{if eq .RetentionDays 0}}selected{{end}}>Severity defaults (no preset)</option>
+                    <option value="90" {{if eq .RetentionDays 90}}selected{{end}}>90 days</option>
+                    <option value="180" {{if eq .RetentionDays 180}}selected{{end}}>180 days</option>
+                    <option value="365" {{if eq .RetentionDays 365}}selected{{end}}>365 days</option>
+                    <option value="custom" {{if .RetentionIsCustom}}selected{{end}}>Custom…</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="retentionCustomDays" class="form-label mb-1 small text-muted">Custom days</label>
+                <input type="number" class="form-control form-control-sm" id="retentionCustomDays" name="custom_days"
+                       min="1" max="3650" value="{{if .RetentionIsCustom}}{{.RetentionDays}}{{end}}" placeholder="1–3650">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Save</button>
+            </div>
+            <div class="col-md-5 small text-muted">
+                Saving updates <code>expires_at</code> for existing logs of applications without an override.
+                Per-application overrides are set on the application form and win over the preset.
+            </div>
+        </form>
+        {{if .RetentionApps}}
+        <div class="mt-3">
+            <div class="small text-muted mb-1">Per-application overrides</div>
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Application</th><th>Days</th><th></th></tr></thead>
+                <tbody>
+                {{range .RetentionApps}}
+                    <tr>
+                        <td>{{.Name}}</td>
+                        <td>{{.Days}}</td>
+                        <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/gui/applications/{{.ID}}/edit">Edit</a></td>
+                    </tr>
+                {{end}}
+                </tbody>
+            </table>
+        </div>
+        {{end}}
+    </div>
+</div>
+
 <!-- Filters row -->
 <div class="card border-0 shadow-sm mb-3">
     <div class="card-body py-2">

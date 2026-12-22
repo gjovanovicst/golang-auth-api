@@ -777,6 +777,7 @@ func main() {
 			guiAuth.GET("/logs/list", guiHandler.LogList)
 			guiAuth.GET("/logs/export", guiHandler.LogExport)
 			guiAuth.GET("/logs/:id", guiHandler.LogDetail)
+			guiAuth.POST("/logs/retention", guiHandler.LogRetentionUpdate)
 
 			// API key management
 			guiAuth.GET("/api-keys", guiHandler.ApiKeysPage)

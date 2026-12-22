@@ -49,6 +49,9 @@ type Application struct {
 	RL2FAPerMin      *int `gorm:"column:rl_2fa_per_min;default:null" json:"rl_2fa_per_min,omitempty"`           // 2FA verify/passkey limiters
 	RLAPIPerMin      *int `gorm:"column:rl_api_per_min;default:null" json:"rl_api_per_min,omitempty"`           // Remaining api:* limiters
 
+	// Audit log retention — per-app override in days (NULL = global preset / severity defaults)
+	AuditRetentionDays *int `gorm:"column:audit_retention_days;default:null" json:"audit_retention_days,omitempty"` // Days activity logs of this app are kept
+
 	// Frontend URL — per-app override for the frontend URL used in emails and WebAuthn origins.
 	// Falls back to the FRONTEND_URL environment variable when empty.
 	FrontendURL string `gorm:"type:varchar(500);default:''" json:"frontend_url"`

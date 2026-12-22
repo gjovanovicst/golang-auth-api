@@ -588,6 +588,8 @@ func (h *GUIHandler) AppCreateForm(c *gin.Context) {
 		DefaultRLLogin    int
 		DefaultRLRegister int
 		DefaultRL2FA      int
+		// Audit retention override (empty = global preset / severity defaults)
+		AuditRetentionDays string
 	}
 	c.HTML(http.StatusOK, "app_form", formData{
 		TwoFAEnabled: true, // Default: 2FA enabled for new apps
@@ -757,6 +759,7 @@ func (h *GUIHandler) AppCreate(c *gin.Context) {
 	app.RLRegisterPerMin = parseRateLimitOverride(c.PostForm("rl_register_per_min"))
 	app.RL2FAPerMin = parseRateLimitOverride(c.PostForm("rl_2fa_per_min"))
 	app.RLAPIPerMin = parseRateLimitOverride(c.PostForm("rl_api_per_min"))
+	app.AuditRetentionDays = parseAppAuditRetention(c.PostForm("audit_retention_days"))
 
 	if err := h.Repo.CreateApp(app); err != nil {
 		c.String(http.StatusInternalServerError,
@@ -854,6 +857,8 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 		DefaultRLLogin    int
 		DefaultRLRegister int
 		DefaultRL2FA      int
+		// Audit retention override (empty = global preset / severity defaults)
+		AuditRetentionDays string
 	}
 
 	fd := formData{
@@ -913,6 +918,9 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 	}
 	if app.RLAPIPerMin != nil {
 		fd.RLAPIPerMin = strconv.Itoa(*app.RLAPIPerMin)
+	}
+	if app.AuditRetentionDays != nil {
+		fd.AuditRetentionDays = strconv.Itoa(*app.AuditRetentionDays)
 	}
 
 	// Pre-fill brute-force defaults so fields are never blank
@@ -1132,6 +1140,15 @@ func (h *GUIHandler) AppUpdate(c *gin.Context) {
 	}
 	if appID, err := uuid.Parse(id); err == nil {
 		ratelimit.Invalidate(appID)
+
+		oldDays, newDays, retentionErr := logService.SaveAppAuditRetention(h.Repo.DB, appID, parseAppAuditRetention(c.PostForm("audit_retention_days")))
+		if retentionErr != nil {
+			c.String(http.StatusInternalServerError,
+				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to update audit retention.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+			return
+		}
+		logService.LogRetentionUpdated(appID, "application", oldDays, newDays,
+			getAdminUsername(c), c.ClientIP(), c.Request.UserAgent())
 	}
 
 	c.Header("HX-Trigger", "appListRefresh")
@@ -1147,6 +1164,21 @@ func parseRateLimitOverride(raw string) *int {
 		return nil
 	}
 	return &value
+}
+
+// parseAppAuditRetention reads an optional per-application retention override. Empty or
+// out-of-range input means "no override" (nil): the global preset or severity defaults
+// apply.
+func parseAppAuditRetention(raw string) *int {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	days, err := logService.ParseAuditRetentionDays(raw)
+	if err != nil {
+		return nil
+	}
+	return &days
 }
 
 // AppDeleteConfirm returns the delete confirmation modal body for HTMX.
@@ -1814,14 +1846,94 @@ func (h *GUIHandler) LogsPage(c *gin.Context) {
 		severities = []string{} // Non-critical, proceed with empty list
 	}
 
+	// Audit retention: global preset plus the per-application overrides for the summary table.
+	retentionDays := 0
+	if configured := logService.GlobalAuditRetentionDays(h.Repo.DB); configured != nil {
+		retentionDays = *configured
+	}
+	retentionIsCustom := retentionDays > 0 && retentionDays != 90 && retentionDays != 180 && retentionDays != 365
+
+	type retentionAppRow struct {
+		ID   string
+		Name string
+		Days int
+	}
+	var retentionApps []retentionAppRow
+	var retentionRows []struct {
+		ID                 uuid.UUID
+		Name               string
+		AuditRetentionDays *int
+	}
+	if err := h.Repo.DB.Model(&models.Application{}).
+		Select("id", "name", "audit_retention_days").
+		Where("audit_retention_days IS NOT NULL").
+		Order("name").
+		Scan(&retentionRows).Error; err == nil {
+		for _, row := range retentionRows {
+			if row.AuditRetentionDays == nil {
+				continue
+			}
+			retentionApps = append(retentionApps, retentionAppRow{
+				ID:   row.ID.String(),
+				Name: row.Name,
+				Days: *row.AuditRetentionDays,
+			})
+		}
+	}
+
 	c.HTML(http.StatusOK, "activity_logs", gin.H{
-		"ActivePage": "logs",
-		"AdminUser":  getAdminUsername(c),
-		"CSRFToken":  getCSRFToken(c),
-		"Apps":       apps,
-		"EventTypes": eventTypes,
-		"Severities": severities,
+		"ActivePage":        "logs",
+		"AdminUser":         getAdminUsername(c),
+		"CSRFToken":         getCSRFToken(c),
+		"Apps":              apps,
+		"EventTypes":        eventTypes,
+		"Severities":        severities,
+		"RetentionDays":     retentionDays,
+		"RetentionIsCustom": retentionIsCustom,
+		"RetentionApps":     retentionApps,
 	})
+}
+
+// LogRetentionUpdate saves the global audit-retention preset from the logs page and
+// recomputes expires_at for every row of applications without an override. POST /gui/logs/retention
+func (h *GUIHandler) LogRetentionUpdate(c *gin.Context) {
+	preset := strings.TrimSpace(c.PostForm("preset"))
+	days := 0
+
+	switch preset {
+	case "":
+		// Explicitly "severity defaults": delete the global setting.
+		days = 0
+	case "custom":
+		parsed, err := logService.ParseAuditRetentionDays(c.PostForm("custom_days"))
+		if err != nil {
+			c.String(http.StatusBadRequest,
+				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Custom retention must be between 1 and 3650 days.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+			return
+		}
+		days = parsed
+	default:
+		parsed, err := logService.ParseAuditRetentionDays(preset)
+		if err != nil {
+			c.String(http.StatusBadRequest,
+				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Unknown retention preset.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+			return
+		}
+		days = parsed
+	}
+
+	oldDays, newDays, err := logService.SaveGlobalAuditRetention(h.Repo.DB, days)
+	if err != nil {
+		c.String(http.StatusInternalServerError,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to save the audit retention preset.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
+
+	auditAppID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
+	logService.LogRetentionUpdated(auditAppID, "global", oldDays, newDays,
+		getAdminUsername(c), c.ClientIP(), c.Request.UserAgent())
+
+	c.Redirect(http.StatusSeeOther, "/gui/logs")
 }
 
 // LogList returns the paginated activity log list partial (HTMX fragment).

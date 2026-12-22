@@ -288,7 +288,7 @@ func (s *Service) processLogEntry(entry LogEntry) {
 	// Get logging configuration for severity and retention
 	cfg := config.GetLoggingConfig()
 	cfgSeverity := cfg.GetEventSeverity(entry.EventType)
-	retentionDays := cfg.GetRetentionDays(cfgSeverity)
+	retentionDays := EffectiveRetentionDays(s.db, entry.AppID, cfg.GetRetentionDays(cfgSeverity))
 
 	// Calculate expiration time
 	expiresAt := entry.Timestamp.AddDate(0, 0, retentionDays)

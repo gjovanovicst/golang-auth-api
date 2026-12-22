@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	htmltemplate "html/template"
 	"io"
 	"math"
 	"net/http"
@@ -22,6 +23,7 @@ import (
 	healthpkg "github.com/gjovanovicst/auth_api/internal/health"
 	logService "github.com/gjovanovicst/auth_api/internal/log"
 	oidcpkg "github.com/gjovanovicst/auth_api/internal/oidc"
+	"github.com/gjovanovicst/auth_api/internal/passwordpolicy"
 	"github.com/gjovanovicst/auth_api/internal/ratelimit"
 	"github.com/gjovanovicst/auth_api/internal/rbac"
 	"github.com/gjovanovicst/auth_api/internal/redis"
@@ -590,6 +592,8 @@ func (h *GUIHandler) AppCreateForm(c *gin.Context) {
 		DefaultRL2FA      int
 		// Audit retention override (empty = global preset / severity defaults)
 		AuditRetentionDays string
+		// Preset definitions embedded for the Password Policy selector
+		PwPresets htmltemplate.JS
 	}
 	c.HTML(http.StatusOK, "app_form", formData{
 		TwoFAEnabled: true, // Default: 2FA enabled for new apps
@@ -615,6 +619,7 @@ func (h *GUIHandler) AppCreateForm(c *gin.Context) {
 		DefaultRLLogin:    15,
 		DefaultRLRegister: 3,
 		DefaultRL2FA:      5,
+		PwPresets:         passwordPresetsJS(),
 	})
 }
 
@@ -772,7 +777,7 @@ func (h *GUIHandler) AppCreate(c *gin.Context) {
 
 	c.Header("HX-Trigger", "appListRefresh")
 	c.String(http.StatusOK,
-		`<div class="alert alert-success alert-dismissible fade show" role="alert">Application created successfully.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		`<div class="alert alert-success alert-dismissible fade show" role="alert">Application created successfully.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`+presetWarningHTML(c))
 }
 
 // AppEditForm returns the pre-filled edit form HTML fragment for HTMX.
@@ -859,6 +864,8 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 		DefaultRL2FA      int
 		// Audit retention override (empty = global preset / severity defaults)
 		AuditRetentionDays string
+		// Preset definitions embedded for the Password Policy selector
+		PwPresets htmltemplate.JS
 	}
 
 	fd := formData{
@@ -904,6 +911,7 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 		DefaultRLLogin:    15,
 		DefaultRLRegister: 3,
 		DefaultRL2FA:      5,
+		PwPresets:         passwordPresetsJS(),
 	}
 
 	// Saved rate-limit overrides (empty field = use the default)
@@ -1153,7 +1161,70 @@ func (h *GUIHandler) AppUpdate(c *gin.Context) {
 
 	c.Header("HX-Trigger", "appListRefresh")
 	c.String(http.StatusOK,
-		`<div class="alert alert-success alert-dismissible fade show" role="alert">Application updated successfully.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		`<div class="alert alert-success alert-dismissible fade show" role="alert">Application updated successfully.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`+presetWarningHTML(c))
+}
+
+// passwordPresetsJS returns the preset definitions for the application form's selector.
+// The JSON is generated from the Go constants in internal/passwordpolicy.
+func passwordPresetsJS() htmltemplate.JS {
+	raw, err := passwordpolicy.JSON()
+	if err != nil {
+		return htmltemplate.JS("{}")
+	}
+	return htmltemplate.JS(raw)
+}
+
+// passwordPolicyFromForm reads the eight pw_* fields with the same defaults the handlers use.
+func passwordPolicyFromForm(c *gin.Context) passwordpolicy.Policy {
+	minLength := 8
+	if v, err := strconv.Atoi(c.PostForm("pw_min_length")); err == nil && v > 0 {
+		minLength = v
+	}
+	maxLength := 128
+	if v, err := strconv.Atoi(c.PostForm("pw_max_length")); err == nil && v > 0 {
+		maxLength = v
+	}
+	history := 0
+	if v, err := strconv.Atoi(c.PostForm("pw_history_count")); err == nil && v >= 0 {
+		history = v
+	}
+	maxAge := 0
+	if v, err := strconv.Atoi(c.PostForm("pw_max_age_days")); err == nil && v >= 0 {
+		maxAge = v
+	}
+
+	return passwordpolicy.Policy{
+		MinLength:     minLength,
+		MaxLength:     maxLength,
+		RequireUpper:  c.PostForm("pw_require_upper") == "on",
+		RequireLower:  c.PostForm("pw_require_lower") == "on",
+		RequireDigit:  c.PostForm("pw_require_digit") == "on",
+		RequireSymbol: c.PostForm("pw_require_symbol") == "on",
+		HistoryCount:  history,
+		MaxAgeDays:    maxAge,
+	}
+}
+
+// presetWarningHTML explains why a saved policy differs from the preset the operator had
+// selected. It returns an empty string for "custom" or when the policy matches.
+func presetWarningHTML(c *gin.Context) string {
+	preset := passwordpolicy.Lookup(strings.TrimSpace(c.PostForm("pw_preset")))
+	if preset == nil {
+		return ""
+	}
+	warnings := passwordpolicy.Warnings(preset, passwordPolicyFromForm(c))
+	if len(warnings) == 0 {
+		return ""
+	}
+
+	var b strings.Builder
+	b.WriteString(`<div class="alert alert-warning alert-dismissible fade show" role="alert"><strong>Saved, but this policy differs from ` +
+		htmltemplate.HTMLEscapeString(preset.Name) + `:</strong><ul class="mb-1">`)
+	for _, warning := range warnings {
+		b.WriteString(`<li>` + htmltemplate.HTMLEscapeString(warning) + `</li>`)
+	}
+	b.WriteString(`</ul><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+	return b.String()
 }
 
 // parseRateLimitOverride reads an optional per-minute limit. Empty or out-of-range input

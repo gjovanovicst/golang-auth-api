@@ -73,6 +73,32 @@ old and the new value, and the admin who made it. The event is classified as cri
 it is never sampled and never filtered by the anomaly gate that applies to informational
 events. Exports are independent of retention and stay capped at 10,000 rows.
 
+### Password policy presets
+
+The application form's **Password Policy** block has a preset selector. Picking
+**NIST 800-63B** or **PCI-DSS** fills the eight `pw_*` fields; picking **Custom** stops
+touching them, so an existing policy is never overwritten unless someone saves the form.
+The fields are persisted as ordinary per-application overrides (no new state), and the
+form shows the preset's rationale and a warning when a field no longer matches the
+selected standard.
+
+| Field | NIST 800-63B | PCI-DSS |
+|---|---|---|
+| `pw_min_length` | 8 | 12 |
+| `pw_max_length` | 64 | 128 |
+| `pw_require_upper` | off | on |
+| `pw_require_lower` | off | on |
+| `pw_require_digit` | off | on |
+| `pw_require_symbol` | off | on |
+| `pw_history_count` | 0 | 4 |
+| `pw_max_age_days` | 0 | 90 |
+
+NIST 800-63B deliberately has **no composition rules and no periodic expiry** and asks for
+a maximum of at least 64 characters; PCI-DSS 4.0 asks for 12 characters with mixed
+character types, so its preset turns the four complexity switches on, remembers the last
+four passwords and keeps the conservative 90-day expiry. Both presets are code constants
+(`internal/passwordpolicy`); a repository test reads this table and fails when it drifts.
+
 ### OIDC client metadata and signing-key rotation
 
 The **OIDC Clients** page carries a card with three operations scoped to one application:

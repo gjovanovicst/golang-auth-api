@@ -465,7 +465,15 @@
 
                     <!-- Password Policy -->
                     <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
-                        <h6 class="fw-semibold mb-3"><i class="bi bi-file-lock me-2"></i>Password Policy</h6>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <h6 class="fw-semibold mb-0"><i class="bi bi-file-lock me-2"></i>Password Policy</h6>
+                            <select class="form-select form-select-sm" id="pwPresetSelect" name="pw_preset" style="width:auto;" title="Policy preset">
+                                <option value="custom">Custom</option>
+                                <option value="nist">NIST 800-63B</option>
+                                <option value="pci">PCI-DSS</option>
+                            </select>
+                        </div>
+                        <p class="small text-muted mb-2" id="pwPresetNote">Custom keeps the current values.</p>
                         <div class="row g-3">
                             <div class="col-md-3">
                                 <label for="appPwMinLength" class="form-label small text-muted">Min Length</label>
@@ -611,6 +619,96 @@
         btn.addEventListener('shown.bs.tab', function(e) {
             sessionStorage.setItem(tabStorageKey, e.target.getAttribute('data-bs-target'));
         });
+    });
+})();
+</script>
+<script>
+(function () {
+    var presets = {{.PwPresets}};
+    var select = document.getElementById('pwPresetSelect');
+    var note = document.getElementById('pwPresetNote');
+    if (!select || !note || !presets) { return; }
+
+    function el(id) { return document.getElementById(id); }
+    function num(id, fallback) {
+        var e = el(id);
+        var v = e ? parseInt(e.value, 10) : NaN;
+        return isNaN(v) ? fallback : v;
+    }
+    function current() {
+        return {
+            minLength: num('appPwMinLength', 8),
+            maxLength: num('appPwMaxLength', 128),
+            historyCount: num('appPwHistoryCount', 0),
+            maxAgeDays: num('appPwMaxAgeDays', 0),
+            requireUpper: !!(el('appPwRequireUpper') && el('appPwRequireUpper').checked),
+            requireLower: !!(el('appPwRequireLower') && el('appPwRequireLower').checked),
+            requireDigit: !!(el('appPwRequireDigit') && el('appPwRequireDigit').checked),
+            requireSymbol: !!(el('appPwRequireSymbol') && el('appPwRequireSymbol').checked)
+        };
+    }
+
+    var flags = {
+        appPwRequireUpper: 'requireUpper',
+        appPwRequireLower: 'requireLower',
+        appPwRequireDigit: 'requireDigit',
+        appPwRequireSymbol: 'requireSymbol'
+    };
+    var inputs = ['appPwMinLength', 'appPwMaxLength', 'appPwHistoryCount', 'appPwMaxAgeDays',
+        'appPwRequireUpper', 'appPwRequireLower', 'appPwRequireDigit', 'appPwRequireSymbol'];
+
+    function apply(id) {
+        var p = presets[id];
+        if (!p) { return; }
+        if (el('appPwMinLength')) { el('appPwMinLength').value = p.minLength; }
+        if (el('appPwMaxLength')) { el('appPwMaxLength').value = p.maxLength; }
+        if (el('appPwHistoryCount')) { el('appPwHistoryCount').value = p.historyCount; }
+        if (el('appPwMaxAgeDays')) { el('appPwMaxAgeDays').value = p.maxAgeDays; }
+        Object.keys(flags).forEach(function (id) {
+            var box = el(id);
+            if (box) { box.checked = !!p[flags[id]]; }
+        });
+    }
+
+    function refresh() {
+        var id = select.value;
+        if (id === 'custom' || !presets[id]) {
+            note.textContent = 'Custom keeps the current values.';
+            note.className = 'small text-muted mb-2';
+            return;
+        }
+        var p = presets[id];
+        var c = current();
+        var diffs = [];
+        if (c.minLength !== p.minLength) { diffs.push('minimum length ' + c.minLength + ' instead of ' + p.minLength); }
+        if (c.maxLength < p.maxLength) { diffs.push('maximum length ' + c.maxLength + ' is below ' + p.maxLength); }
+        else if (c.maxLength > p.maxLength) { diffs.push('maximum length ' + c.maxLength + ' instead of ' + p.maxLength); }
+        if (c.requireUpper !== p.requireUpper || c.requireLower !== p.requireLower ||
+            c.requireDigit !== p.requireDigit || c.requireSymbol !== p.requireSymbol) {
+            diffs.push('complexity switches differ from the preset');
+        }
+        if (c.historyCount !== p.historyCount) { diffs.push('history ' + c.historyCount + ' instead of ' + p.historyCount); }
+        if (c.maxAgeDays !== p.maxAgeDays) { diffs.push('max age ' + c.maxAgeDays + ' instead of ' + p.maxAgeDays); }
+
+        if (diffs.length === 0) {
+            note.textContent = p.rationale;
+            note.className = 'small text-muted mb-2';
+        } else {
+            note.textContent = 'Differs from ' + p.name + ': ' + diffs.join('; ') + '. ' + p.rationale;
+            note.className = 'small text-warning mb-2';
+        }
+    }
+
+    select.addEventListener('change', function () {
+        if (select.value !== 'custom') { apply(select.value); }
+        refresh();
+    });
+    inputs.forEach(function (id) {
+        var e = el(id);
+        if (e) {
+            e.addEventListener('input', refresh);
+            e.addEventListener('change', refresh);
+        }
     });
 })();
 </script>

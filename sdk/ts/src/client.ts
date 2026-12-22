@@ -1,4 +1,12 @@
 import { ApiError } from "./errors.js";
+import {
+	IdTokenError,
+	parseIdToken,
+	validateIdTokenClaims,
+	verifyIdTokenSignature,
+	type IDTokenClaims,
+	type VerifyIdTokenOptions,
+} from "./idtoken.js";
 import { MemoryTokenStorage, type TokenStorage } from "./storage.js";
 import type {
 	AuthorizationRequest,
@@ -18,6 +26,10 @@ import type {
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_RETRIES = 2;
 const JWKS_TTL_MS = 5 * 60 * 1000;
+
+function findRsaKey(keys: JWK[], kid: string | undefined): JWK | undefined {
+	return keys.find((key) => key.kty === "RSA" && (!kid || key.kid === kid));
+}
 
 export interface AuthClientOptions {
 	/** API origin, for example http://localhost:8080 */
@@ -313,9 +325,15 @@ export class AuthClient {
 
 	/** Fetches the provider key set, cached for five minutes per jwks_uri. */
 	async jwks(config: OIDCConfiguration, options: RequestOptions = {}): Promise<JWK[]> {
-		const cached = this.jwksCache.get(config.jwks_uri);
-		if (cached && Date.now() - cached.fetchedAt < JWKS_TTL_MS) {
-			return cached.keys;
+		return this.fetchJwks(config, options, false);
+	}
+
+	private async fetchJwks(config: OIDCConfiguration, options: RequestOptions, force: boolean): Promise<JWK[]> {
+		if (!force) {
+			const cached = this.jwksCache.get(config.jwks_uri);
+			if (cached && Date.now() - cached.fetchedAt < JWKS_TTL_MS) {
+				return cached.keys;
+			}
 		}
 
 		const { data } = await this.request<{ keys: JWK[] }>(
@@ -326,6 +344,44 @@ export class AuthClient {
 		const keys = data.keys ?? [];
 		this.jwksCache.set(config.jwks_uri, { keys, fetchedAt: Date.now() });
 		return keys;
+	}
+
+	/**
+	 * Verifies an RS256 ID token against the provider's JWKS and returns its claims.
+	 *
+	 * The checks follow OpenID Connect Core §3.1.3.7: signature, issuer, audience
+	 * (options.clientId), nonce when expected, exp and iat/nbf with leeway. An unknown
+	 * kid refetches the JWKS once, which is what a signing-key rotation looks like to a
+	 * relying party. Failures throw IdTokenError with a `code`.
+	 */
+	async verifyIdToken(
+		config: OIDCConfiguration,
+		rawToken: string,
+		options: VerifyIdTokenOptions,
+		requestOptions: RequestOptions = {},
+	): Promise<IDTokenClaims> {
+		const parsed = parseIdToken(rawToken);
+		if (parsed.header.alg !== "RS256") {
+			throw new IdTokenError("malformed", `unsupported algorithm ${parsed.header.alg ?? "(missing)"}`);
+		}
+
+		const kid = parsed.header.kid;
+		const keys = await this.jwks(config, requestOptions);
+		let jwk = findRsaKey(keys, kid);
+		if (!jwk) {
+			const refreshed = await this.fetchJwks(config, requestOptions, true);
+			jwk = findRsaKey(refreshed, kid);
+		}
+		if (!jwk) {
+			throw new IdTokenError("key_not_found", `no signing key for kid ${kid ?? "(missing)"}`);
+		}
+
+		const valid = await verifyIdTokenSignature(parsed, jwk);
+		if (!valid) {
+			throw new IdTokenError("signature", "ID token signature is invalid");
+		}
+
+		return validateIdTokenClaims(parsed.payload, config, options);
 	}
 
 	// ---------------------------------------------------------------------

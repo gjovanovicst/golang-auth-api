@@ -87,6 +87,40 @@ key, err := client.SigningKey(ctx, config, kid) // cached JWKS, *rsa.PublicKey
 Discovery, token, userinfo and JWKS calls skip `X-App-ID` (the application is in the
 path). The key set is cached for five minutes per `jwks_uri`.
 
+### Verifying the ID token
+
+`VerifyIDToken` fetches the JWKS, verifies the RS256 signature with the key named by the
+token's `kid` — refetching the key set once when the `kid` is unknown, which is what a
+signing-key rotation looks like to a relying party — and then checks `iss`, `aud`,
+`nonce` and `exp`/`iat` (30-second leeway by default):
+
+```go
+idClaims, err := client.VerifyIDToken(ctx, config, tokens.IDToken, authapi.VerifyOptions{
+	ClientID: "my-client", // required; the id_token aud must include it
+	Nonce:    nonce,       // optional; compared when non-empty
+})
+switch {
+case errors.Is(err, authapi.ErrIDTokenSignature),
+	errors.Is(err, authapi.ErrIDTokenIssuer),
+	errors.Is(err, authapi.ErrIDTokenAudience),
+	errors.Is(err, authapi.ErrIDTokenNonce),
+	errors.Is(err, authapi.ErrIDTokenExpired),
+	errors.Is(err, authapi.ErrIDTokenNotYetValid),
+	errors.Is(err, authapi.ErrIDTokenMalformed),
+	errors.Is(err, authapi.ErrIDTokenKeyNotFound):
+	// reject the login — the sentinel says why
+case err != nil:
+	// the JWKS could not be fetched
+}
+
+log.Printf("signed in as %s (%s)", idClaims.Email, idClaims.Subject)
+```
+
+The returned `IDTokenClaims` carry `sub`, `email`, `email_verified`, `name`, `nonce`,
+`auth_time`, and the standard `iss`/`aud`/`exp`/`iat`. Only `RS256` is accepted; any other
+`alg` is rejected as malformed. `VerifyOptions.Leeway` overrides the 30-second clock-skew
+allowance.
+
 ## Errors and retries
 
 Every non-2xx response is an `*authapi.APIError` with `StatusCode`, `Message`, `RequestID`

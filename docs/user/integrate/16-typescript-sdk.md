@@ -87,6 +87,35 @@ const keys = await client.jwks(config); // cached for five minutes
 `authorizationUrl` is pure — no request is made. OIDC calls skip `X-App-ID`; the
 application is part of the issuer path.
 
+### Verifying the ID token
+
+`verifyIdToken` uses Web Crypto (`RSASSA-PKCS1-v1_5`, SHA-256) and the cached JWKS. An
+unknown `kid` triggers one key-set refetch, so a signing-key rotation does not break
+tokens issued under the new key:
+
+```ts
+import { IdTokenError } from "@gjovanovicst/auth-api-client";
+
+try {
+	const claims = await client.verifyIdToken(config, tokens.id_token!, {
+		clientId: "my-spa", // required; aud must include it
+		nonce: savedNonce, // optional; compared when set
+	});
+	console.log(claims.sub, claims.email, claims.email_verified);
+} catch (error) {
+	if (error instanceof IdTokenError) {
+		// error.code: "signature" | "issuer" | "audience" | "nonce" |
+		//             "expired" | "not_yet_valid" | "malformed" | "key_not_found"
+	}
+	throw error;
+}
+```
+
+Checks follow OIDC Core §3.1.3.7: signature, `iss`, `aud`, `nonce` when expected, and
+`exp`/`iat`/`nbf` with a 30-second leeway (`leewaySeconds` overrides it). Only RS256 is
+accepted. `claims` is typed (`IDTokenClaims`): `sub`, `email`, `email_verified`, `name`,
+`nonce`, `auth_time` plus indexed access to any other claim.
+
 ## Errors, retries, timeouts
 
 Non-2xx responses throw `ApiError` with `status`, `message`, `requestId` and `body`;

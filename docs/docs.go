@@ -8589,6 +8589,63 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/webhooks/email/{provider}/{app_id}": {
+            "post": {
+                "description": "Receives bounce and complaint reports from an email provider (ses, sendgrid, postmark), verifies the provider's signature/credentials and applies the suppression rules configured for the application.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Webhooks"
+                ],
+                "summary": "Ingest an email provider webhook",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider: ses, sendgrid or postmark",
+                        "name": "provider",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Application UUID",
+                        "name": "app_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/ingest.Summary"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -11307,6 +11364,35 @@ const docTemplate = `{
                     "description": "source attempt",
                     "type": "string",
                     "example": "550e8400-e29b-41d4-a716-446655440001"
+                }
+            }
+        },
+        "ingest.Summary": {
+            "type": "object",
+            "properties": {
+                "already_suppressed": {
+                    "type": "integer"
+                },
+                "below_threshold": {
+                    "type": "integer"
+                },
+                "dropped": {
+                    "type": "integer"
+                },
+                "duplicates": {
+                    "type": "integer"
+                },
+                "invalid": {
+                    "type": "integer"
+                },
+                "received": {
+                    "type": "integer"
+                },
+                "recorded": {
+                    "type": "integer"
+                },
+                "suppressed": {
+                    "type": "integer"
                 }
             }
         },

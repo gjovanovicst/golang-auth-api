@@ -50,6 +50,10 @@
       "value": ""
     },
     {
+      "key": "provider",
+      "value": ""
+    },
+    {
       "key": "rule_id",
       "value": ""
     }
@@ -2273,6 +2277,31 @@
               }
             }
           }
+        },
+        {
+          "name": "Ingest an email provider webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webhooks/email/{{provider}}/{{app_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webhooks",
+                "email",
+                "{{provider}}",
+                "{{app_id}}"
+              ]
+            }
+          },
+          "description": "Receives bounce and complaint reports from an email provider (ses, sendgrid, postmark), verifies the provider's signature/credentials and applies the suppression rules configured for the application.\n\n`POST /webhooks/email/{provider}/{app_id}`"
         }
       ]
     },

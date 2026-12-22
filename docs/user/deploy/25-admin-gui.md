@@ -32,7 +32,7 @@ per IP.
 |---|---|
 | **Dashboard** | Counts (users, tenants, applications), recent activity |
 | **Tenants** | Create tenants; see how many applications each owns |
-| **Applications** | Create/edit applications: branding, password policy, 2FA policy, token TTLs, brute-force overrides, rate limits, audit retention, OAuth providers, frontend URLs |
+| **Applications** | Create/edit applications: branding, password policy, 2FA policy, token TTLs, brute-force overrides, rate limits, audit retention, email bounce ingestion, OAuth providers, frontend URLs |
 | **Users** | Search, inspect, deactivate, unlock, revoke sessions, delete; import/export CSV |
 | **Roles / Permissions / User Roles** | RBAC per application |
 | **Email Servers** | SMTP configurations (global or per app), test sends, the sender-domain check (SPF/DKIM/DMARC) and the per-app [suppression list](21-email.md) |

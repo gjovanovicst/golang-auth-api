@@ -1884,6 +1884,25 @@ definitions:
         example: 550e8400-e29b-41d4-a716-446655440001
         type: string
     type: object
+  ingest.Summary:
+    properties:
+      already_suppressed:
+        type: integer
+      below_threshold:
+        type: integer
+      dropped:
+        type: integer
+      duplicates:
+        type: integer
+      invalid:
+        type: integer
+      received:
+        type: integer
+      recorded:
+        type: integer
+      suppressed:
+        type: integer
+    type: object
   oidc.ClientBundle:
     properties:
       application_id:
@@ -7636,6 +7655,46 @@ paths:
       summary: Verify email
       tags:
       - Auth
+  /webhooks/email/{provider}/{app_id}:
+    post:
+      consumes:
+      - application/json
+      description: Receives bounce and complaint reports from an email provider (ses,
+        sendgrid, postmark), verifies the provider's signature/credentials and applies
+        the suppression rules configured for the application.
+      parameters:
+      - description: 'Provider: ses, sendgrid or postmark'
+        in: path
+        name: provider
+        required: true
+        type: string
+      - description: Application UUID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ingest.Summary'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Ingest an email provider webhook
+      tags:
+      - Webhooks
 securityDefinitions:
   AdminApiKey:
     description: Admin API Key for protected admin routes

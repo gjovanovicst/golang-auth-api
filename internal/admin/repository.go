@@ -379,6 +379,23 @@ func (r *Repository) UpdateAppSMSTrustedDevice(id string, sms2FAEnabled bool, tr
 		}).Error
 }
 
+// UpdateAppEmailIngest stores the bounce/complaint ingestion settings. The Postmark token
+// is only written when a new value was supplied (postmarkHash non-nil); leaving the field
+// empty keeps the existing hash.
+func (r *Repository) UpdateAppEmailIngest(id, sesTopicARN, sendgridKey string, postmarkHash *string, threshold, windowHours, expiryDays int) error {
+	updates := map[string]interface{}{
+		"email_ingest_ses_topic_arn":     sesTopicARN,
+		"email_ingest_sendgrid_key":      sendgridKey,
+		"email_soft_bounce_threshold":    threshold,
+		"email_soft_bounce_window_hours": windowHours,
+		"email_soft_bounce_expiry_days":  expiryDays,
+	}
+	if postmarkHash != nil {
+		updates["email_ingest_postmark_token_hash"] = *postmarkHash
+	}
+	return r.DB.Model(&models.Application{}).Where("id = ?", id).Updates(updates).Error
+}
+
 // UpdateAppRateLimits stores the per-application rate-limit overrides. A nil value clears
 // that override (the column becomes NULL and the limiter uses its compiled-in default).
 func (r *Repository) UpdateAppRateLimits(id string, login, register, twofa, api *int) error {

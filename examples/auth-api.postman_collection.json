@@ -4384,6 +4384,73 @@
           }
         },
         {
+          "name": "Export OIDC client metadata",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/oidc/apps/{{id}}/clients/export",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "oidc",
+                "apps",
+                "{{id}}",
+                "clients",
+                "export"
+              ]
+            }
+          },
+          "description": "Returns the client metadata bundle for an application. Secrets are never included.\n\n`GET /admin/oidc/apps/{id}/clients/export`"
+        },
+        {
+          "name": "Import OIDC client metadata",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/oidc/apps/{{id}}/clients/import",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "oidc",
+                "apps",
+                "{{id}}",
+                "clients",
+                "import"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"application_id\": \"00000000-0000-0000-0000-000000000001\",\n  \"clients\": [],\n  \"exported_at\": \"\",\n  \"format\": \"\",\n  \"version\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Creates the clients of a bundle. Pass ?dry_run=true to validate and report without writing. Conflicts are reported per client and are never overwritten.\n\n`POST /admin/oidc/apps/{id}/clients/import`"
+        },
+        {
           "name": "Get a single OIDC client",
           "request": {
             "method": "GET",
@@ -4500,6 +4567,33 @@
               ]
             }
           }
+        },
+        {
+          "name": "Rotate the OIDC signing key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/oidc/apps/{{id}}/signing-key/rotate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "oidc",
+                "apps",
+                "{{id}}",
+                "signing-key",
+                "rotate"
+              ]
+            }
+          },
+          "description": "Generates a new RSA signing key. The previous public key stays in the JWKS until previous_key_retire_at (one ID-token lifetime).\n\n`POST /admin/oidc/apps/{id}/signing-key/rotate`"
         }
       ]
     },

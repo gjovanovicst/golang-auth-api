@@ -3,11 +3,15 @@ package oidc
 import (
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/pem"
 	"fmt"
 	"math/big"
+	"time"
+
+	"github.com/gjovanovicst/auth_api/pkg/models"
 )
 
 const rsaKeyBits = 2048
@@ -78,4 +82,85 @@ func PublicKeyToJWK(pub *rsa.PublicKey, kid string) JWK {
 		N:   base64.RawURLEncoding.EncodeToString(nBytes),
 		E:   base64.RawURLEncoding.EncodeToString(eBytes),
 	}
+}
+
+// PublicKeyToPEM serialises an RSA public key to a PKIX PEM block. The previous signing
+// key is stored in this form so the JWKS can keep publishing it after a rotation.
+func PublicKeyToPEM(pub *rsa.PublicKey) (string, error) {
+	der, err := x509.MarshalPKIXPublicKey(pub)
+	if err != nil {
+		return "", fmt.Errorf("marshal rsa public key: %w", err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})), nil
+}
+
+// PEMToPublicKey parses a PKIX PEM-encoded RSA public key.
+func PEMToPublicKey(pemStr string) (*rsa.PublicKey, error) {
+	block, _ := pem.Decode([]byte(pemStr))
+	if block == nil {
+		return nil, fmt.Errorf("failed to decode PEM block")
+	}
+	parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("parse pkix public key: %w", err)
+	}
+	rsaKey, ok := parsed.(*rsa.PublicKey)
+	if !ok {
+		return nil, fmt.Errorf("PEM does not contain an RSA public key")
+	}
+	return rsaKey, nil
+}
+
+// KeyID returns a stable kid derived from the public key (base64url of the first 16
+// bytes of its SHA-256 over the PKIX encoding). It falls back to the supplied identifier
+// when the key cannot be encoded.
+func KeyID(pub *rsa.PublicKey, fallback string) string {
+	if pub == nil {
+		return fallback
+	}
+	der, err := x509.MarshalPKIXPublicKey(pub)
+	if err != nil {
+		return fallback
+	}
+	sum := sha256.Sum256(der)
+	return base64.RawURLEncoding.EncodeToString(sum[:16])
+}
+
+// CurrentKeyID is the kid of the key that signs new ID tokens. Before the first rotation
+// it is the application UUID, which is what existing tokens carry.
+func CurrentKeyID(app *models.Application) string {
+	if app == nil {
+		return ""
+	}
+	if app.OIDCCurrentKeyID != "" {
+		return app.OIDCCurrentKeyID
+	}
+	return app.ID.String()
+}
+
+// JWKSFor builds the key set for an application at a point in time: the current public
+// key, plus the previous public key while its retirement deadline is in the future. The
+// previous key keeps the kid it was published under, so tokens signed before a rotation
+// still verify until they expire.
+func JWKSFor(app *models.Application, currentKey *rsa.PrivateKey, now time.Time) []JWK {
+	if app == nil || currentKey == nil {
+		return nil
+	}
+
+	keys := []JWK{PublicKeyToJWK(&currentKey.PublicKey, CurrentKeyID(app))}
+
+	if app.OIDCPreviousPublicKey == "" || app.OIDCPreviousKeyRetireAt == nil || !now.Before(*app.OIDCPreviousKeyRetireAt) {
+		return keys
+	}
+	previous, err := PEMToPublicKey(app.OIDCPreviousPublicKey)
+	if err != nil {
+		return keys
+	}
+	previousKID := app.OIDCPreviousKeyID
+	if previousKID == "" {
+		previousKID = app.ID.String()
+	}
+	keys = append(keys, PublicKeyToJWK(previous, previousKID))
+
+	return keys
 }

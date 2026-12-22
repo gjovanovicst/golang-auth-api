@@ -883,6 +883,48 @@ export interface WebhookRedeliverResponse {
 	"redelivered_from"?: string;
 }
 
+export interface ClientBundle {
+	"application_id"?: string;
+	"clients"?: ClientExport[];
+	"exported_at"?: string;
+	"format"?: string;
+	"version"?: number;
+}
+
+export interface ClientExport {
+	"allowed_grant_types"?: string[];
+	"allowed_scopes"?: string[];
+	"client_id"?: string;
+	"description"?: string;
+	"is_active"?: boolean;
+	"is_confidential"?: boolean;
+	"login_primary_color"?: string;
+	"login_theme"?: string;
+	"logo_url"?: string;
+	"name"?: string;
+	"pkce_required"?: boolean;
+	"redirect_uris"?: string[];
+	"require_consent"?: boolean;
+}
+
+export interface ImportConflict {
+	"client_id"?: string;
+	"name"?: string;
+	"reason"?: string;
+}
+
+export interface ImportResult {
+	"conflicts"?: ImportConflict[];
+	"created"?: ImportedClient[];
+	"dry_run"?: boolean;
+}
+
+export interface ImportedClient {
+	"client_id"?: string;
+	"client_secret"?: string;
+	"name"?: string;
+}
+
 export interface JWK {
 	"alg"?: string;
 	"e"?: string;

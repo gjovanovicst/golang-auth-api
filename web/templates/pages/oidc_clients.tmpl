@@ -29,6 +29,65 @@
     </div>
 </div>
 
+<!-- Client metadata transfer and signing-key rotation -->
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <h6 class="fw-semibold mb-2"><i class="bi bi-arrow-left-right me-2"></i>Client metadata and signing key</h6>
+        <p class="small text-muted mb-3">Export/import carries client metadata (redirect URIs, scopes, grants, PKCE); secrets are never exported — an import issues a new secret once. Import reports conflicts and never overwrites an existing client_id. Dry run validates without writing.</p>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <form class="row g-2 align-items-end" method="get" action="/gui/oidc-clients/export">
+                    <div class="col-8">
+                        <label class="form-label small text-muted" for="exportAppId">Application (export)</label>
+                        <select class="form-select form-select-sm" id="exportAppId" name="app_id" required>
+                            <option value="">Select application…</option>
+                            {{range .Data}}<option value="{{.ID}}">{{.Name}} ({{.TenantName}})</option>{{end}}
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <button class="btn btn-sm btn-outline-primary w-100"><i class="bi bi-download me-1"></i>Export JSON</button>
+                    </div>
+                </form>
+                <form class="row g-2 align-items-end mt-3" method="post" action="/gui/oidc-clients/rotate-key"
+                      hx-post="/gui/oidc-clients/rotate-key" hx-target="#oidc-retention-result" hx-swap="innerHTML">
+                    <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+                    <div class="col-8">
+                        <label class="form-label small text-muted" for="rotateAppId">Application (signing key)</label>
+                        <select class="form-select form-select-sm" id="rotateAppId" name="app_id" required>
+                            <option value="">Select application…</option>
+                            {{range .Data}}<option value="{{.ID}}">{{.Name}} ({{.TenantName}})</option>{{end}}
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <button class="btn btn-sm btn-outline-warning w-100"><i class="bi bi-key me-1"></i>Rotate key</button>
+                    </div>
+                </form>
+            </div>
+            <div class="col-md-6">
+                <form method="post" action="/gui/oidc-clients/import"
+                      hx-post="/gui/oidc-clients/import" hx-target="#oidc-retention-result" hx-swap="innerHTML">
+                    <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+                    <label class="form-label small text-muted" for="importAppId">Application (import)</label>
+                    <select class="form-select form-select-sm mb-2" id="importAppId" name="app_id" required>
+                        <option value="">Select application…</option>
+                        {{range .Data}}<option value="{{.ID}}">{{.Name}} ({{.TenantName}})</option>{{end}}
+                    </select>
+                    <label class="form-label small text-muted" for="importBundle">Bundle JSON</label>
+                    <textarea class="form-control form-control-sm mb-2" id="importBundle" name="bundle" rows="5" placeholder='{"format":"auth-api.oidc-clients","version":1,"clients":[…]}'></textarea>
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="importDryRun" name="dry_run">
+                            <label class="form-check-label small" for="importDryRun">Dry run</label>
+                        </div>
+                        <button class="btn btn-sm btn-primary"><i class="bi bi-upload me-1"></i>Import</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div id="oidc-retention-result" class="mt-3"></div>
+    </div>
+</div>
+
 <!-- Form container (populated by HTMX when creating/editing) -->
 <div id="oidc-client-form-container" class="mb-3"></div>
 

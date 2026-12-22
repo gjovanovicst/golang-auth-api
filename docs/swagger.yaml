@@ -1884,6 +1884,87 @@ definitions:
         example: 550e8400-e29b-41d4-a716-446655440001
         type: string
     type: object
+  oidc.ClientBundle:
+    properties:
+      application_id:
+        type: string
+      clients:
+        items:
+          $ref: '#/definitions/oidc.ClientExport'
+        type: array
+      exported_at:
+        type: string
+      format:
+        type: string
+      version:
+        type: integer
+    type: object
+  oidc.ClientExport:
+    properties:
+      allowed_grant_types:
+        items:
+          type: string
+        type: array
+      allowed_scopes:
+        items:
+          type: string
+        type: array
+      client_id:
+        type: string
+      description:
+        type: string
+      is_active:
+        type: boolean
+      is_confidential:
+        type: boolean
+      login_primary_color:
+        type: string
+      login_theme:
+        type: string
+      logo_url:
+        type: string
+      name:
+        type: string
+      pkce_required:
+        type: boolean
+      redirect_uris:
+        items:
+          type: string
+        type: array
+      require_consent:
+        type: boolean
+    type: object
+  oidc.ImportConflict:
+    properties:
+      client_id:
+        type: string
+      name:
+        type: string
+      reason:
+        type: string
+    type: object
+  oidc.ImportResult:
+    properties:
+      conflicts:
+        items:
+          $ref: '#/definitions/oidc.ImportConflict'
+        type: array
+      created:
+        items:
+          $ref: '#/definitions/oidc.ImportedClient'
+        type: array
+      dry_run:
+        type: boolean
+    type: object
+  oidc.ImportedClient:
+    properties:
+      client_id:
+        type: string
+      client_secret:
+        type: string
+      name:
+        type: string
+    type: object
   oidc.JWK:
     properties:
       alg:
@@ -4480,6 +4561,91 @@ paths:
       security:
       - AdminApiKey: []
       summary: Rotate client secret
+      tags:
+      - Admin OIDC
+  /admin/oidc/apps/{id}/clients/export:
+    get:
+      description: Returns the client metadata bundle for an application. Secrets
+        are never included.
+      parameters:
+      - description: Application UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/oidc.ClientBundle'
+      security:
+      - AdminApiKey: []
+      summary: Export OIDC client metadata
+      tags:
+      - Admin OIDC
+  /admin/oidc/apps/{id}/clients/import:
+    post:
+      consumes:
+      - application/json
+      description: Creates the clients of a bundle. Pass ?dry_run=true to validate
+        and report without writing. Conflicts are reported per client and are never
+        overwritten.
+      parameters:
+      - description: Application UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Report only, write nothing
+        in: query
+        name: dry_run
+        type: boolean
+      - description: Client metadata bundle
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/oidc.ClientBundle'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/oidc.ImportResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Import OIDC client metadata
+      tags:
+      - Admin OIDC
+  /admin/oidc/apps/{id}/signing-key/rotate:
+    post:
+      description: Generates a new RSA signing key. The previous public key stays
+        in the JWKS until previous_key_retire_at (one ID-token lifetime).
+      parameters:
+      - description: Application UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Rotate the OIDC signing key
       tags:
       - Admin OIDC
   /admin/rbac/permissions:

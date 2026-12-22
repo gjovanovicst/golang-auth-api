@@ -953,6 +953,9 @@ func main() {
 			guiAuth.GET("/oidc-clients/list", guiHandler.OIDCClientList)
 			guiAuth.GET("/oidc-clients/new", guiHandler.OIDCClientCreateForm)
 			guiAuth.POST("/oidc-clients", guiHandler.OIDCClientCreate)
+			guiAuth.GET("/oidc-clients/export", guiHandler.OIDCExportClients)
+			guiAuth.POST("/oidc-clients/import", guiHandler.OIDCImportClients)
+			guiAuth.POST("/oidc-clients/rotate-key", guiHandler.OIDCRotateSigningKey)
 			guiAuth.GET("/oidc-clients/form-cancel", guiHandler.OIDCClientFormCancel)
 			guiAuth.GET("/oidc-clients/:id/edit", guiHandler.OIDCClientEditForm)
 			guiAuth.PUT("/oidc-clients/:id", guiHandler.OIDCClientUpdate)
@@ -1006,10 +1009,19 @@ func main() {
 		{
 			adminOIDC.POST("", oidcHandler.AdminCreateClient)
 			adminOIDC.GET("", oidcHandler.AdminListClients)
+			adminOIDC.GET("/export", oidcHandler.AdminExportClients)
+			adminOIDC.POST("/import", oidcHandler.AdminImportClients)
 			adminOIDC.GET("/:cid", oidcHandler.AdminGetClient)
 			adminOIDC.PUT("/:cid", oidcHandler.AdminUpdateClient)
 			adminOIDC.DELETE("/:cid", oidcHandler.AdminDeleteClient)
 			adminOIDC.POST("/:cid/rotate-secret", oidcHandler.AdminRotateClientSecret)
+		}
+
+		// Admin OIDC signing-key rotation (JSON API, protected by Admin API key)
+		adminOIDCKey := r.Group("/admin/oidc/apps/:id/signing-key")
+		adminOIDCKey.Use(middleware.AdminAuthMiddleware(adminRepo))
+		{
+			adminOIDCKey.POST("/rotate", oidcHandler.AdminRotateSigningKey)
 		}
 	}
 

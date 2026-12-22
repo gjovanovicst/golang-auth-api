@@ -38,7 +38,7 @@ per IP.
 | **Email Servers** | SMTP configurations (global or per app), test sends, the sender-domain check (SPF/DKIM/DMARC) and the per-app [suppression list](21-email.md) |
 | **Email Types / Templates** | The template registry, the editor with variable hints and live preview |
 | **Webhooks** | Endpoints, events, and a filterable delivery log (status, event, body search, date range) with manual redelivery and dead-letter marking |
-| **OIDC Clients** | Clients for the built-in OIDC provider, secret rotation |
+| **OIDC Clients** | Clients for the built-in OIDC provider; secret rotation; metadata export/import; signing-key rotation |
 | **Session Groups** | Cross-app SSO groups and their member applications |
 | **Sessions** | All active sessions per app; revoke one or all for a user |
 | **API Keys** | Admin and per-app keys, scopes, expiry, usage |
@@ -72,6 +72,29 @@ Every change is written to the activity log as `RETENTION_UPDATED` with the scop
 old and the new value, and the admin who made it. The event is classified as critical, so
 it is never sampled and never filtered by the anomaly gate that applies to informational
 events. Exports are independent of retention and stay capped at 10,000 rows.
+
+### OIDC client metadata and signing-key rotation
+
+The **OIDC Clients** page carries a card with three operations scoped to one application:
+
+- **Export JSON** downloads the client metadata bundle (`format`
+  `auth-api.oidc-clients`, version 1): client id, name, description, redirect URIs,
+  allowed grants and scopes, consent/PKCE/active flags and presentation fields. Secrets are
+  never part of an export — the database stores only a bcrypt hash, and the plaintext is
+  shown once at creation.
+- **Import** creates the clients of a pasted bundle. The whole bundle is validated first
+  (format, version, redirect URI schemes, grants and scopes); a malformed bundle is
+  rejected with nothing written. A client whose `client_id` is already in use — in this or
+  another application, or twice in the bundle — is reported as a conflict and **not
+  overwritten**. Each created confidential client gets a fresh secret, shown once in the
+  result; public clients get none. **Dry run** validates and reports without writing.
+  The same operations are on the admin API: `GET /admin/oidc/apps/{id}/clients/export`
+  and `POST /admin/oidc/apps/{id}/clients/import?dry_run=true`.
+- **Rotate key** generates a new RSA signing key for the provider of that application. The
+  new key signs immediately; the previous key stays in the JWKS under its old `kid` until
+  `previous_key_retire_at` (one ID-token lifetime), then disappears. No restart is
+  needed. The same action is `POST /admin/oidc/apps/{id}/signing-key/rotate`; the full
+  procedure is in the [runbook](26-runbook.md).
 
 On the webhook side, *Webhooks → Deliveries* is the operation console: filter by status
 (`success`, `pending`, `failed`, `dead_letter`), search the response body, and replay one

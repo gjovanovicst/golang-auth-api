@@ -15,6 +15,7 @@ import (
 	"github.com/gjovanovicst/auth_api/internal/bruteforce"
 	"github.com/gjovanovicst/auth_api/internal/database"
 	"github.com/gjovanovicst/auth_api/internal/email"
+	"github.com/gjovanovicst/auth_api/internal/email/ingest"
 	"github.com/gjovanovicst/auth_api/internal/geoip"
 	"github.com/gjovanovicst/auth_api/internal/health"
 	logService "github.com/gjovanovicst/auth_api/internal/log"
@@ -154,6 +155,7 @@ func main() {
 	logRepo := logService.NewRepository(database.DB)
 	emailRepo := email.NewRepository(database.DB)
 	emailService := email.NewService(emailRepo, database.DB)
+	emailIngestHandler := ingest.NewHandler(database.DB, emailService)
 	rbacRepo := rbac.NewRepository(database.DB)
 	rbacService := rbac.NewService(rbacRepo)
 	rbacHandler := rbac.NewHandler(rbacService)
@@ -404,6 +406,11 @@ func main() {
 
 	// Instrument all requests with Prometheus metrics
 	r.Use(health.PrometheusMiddleware())
+
+	// Email provider webhooks (bounce/complaint ingestion). These are authenticated by
+	// the provider's own signature or credentials; the application id is in the path, so
+	// AppIDMiddleware skips /webhooks.
+	r.POST("/webhooks/email/:provider/:app_id", emailIngestHandler.Handle)
 
 	// Public routes (with rate limiting)
 	public := r.Group("/")

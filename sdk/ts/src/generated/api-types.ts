@@ -883,6 +883,17 @@ export interface WebhookRedeliverResponse {
 	"redelivered_from"?: string;
 }
 
+export interface Summary {
+	"already_suppressed"?: number;
+	"below_threshold"?: number;
+	"dropped"?: number;
+	"duplicates"?: number;
+	"invalid"?: number;
+	"received"?: number;
+	"recorded"?: number;
+	"suppressed"?: number;
+}
+
 export interface ClientBundle {
 	"application_id"?: string;
 	"clients"?: ClientExport[];

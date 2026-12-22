@@ -19,11 +19,14 @@ func AppIDMiddleware() gin.HandlerFunc {
 		path := c.Request.URL.Path
 
 		// Skip validation for Swagger documentation, Admin API routes, GUI routes,
-		// and OIDC routes (OIDC routes carry app_id in URL path, not X-App-ID header)
+		// OIDC routes (OIDC routes carry app_id in URL path, not X-App-ID header), and
+		// provider webhook receivers (they authenticate with the provider's signature and
+		// carry the application in the URL path).
 		if (len(path) >= 8 && path[:8] == "/swagger") ||
 			(len(path) >= 6 && path[:6] == "/admin") ||
 			(len(path) >= 4 && path[:4] == "/gui") ||
-			(len(path) >= 5 && path[:5] == "/oidc") {
+			(len(path) >= 5 && path[:5] == "/oidc") ||
+			(len(path) >= 9 && path[:9] == "/webhooks") {
 			c.Next()
 			return
 		}

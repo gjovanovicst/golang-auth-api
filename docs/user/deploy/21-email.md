@@ -100,13 +100,70 @@ curl -sX DELETE -H "X-Admin-API-Key: $ADMIN_KEY" \
 | `manual` | permanent | operator decision |
 | `soft_bounce` | optional `expires_at` | mailbox full / temporary failure |
 
-**Decision record (ingestion).** This release ships the store, the enforcement and the
-admin surface; bounces enter the list through the API or the GUI. Automatic ingestion is
-deliberately split out: provider adapters (SES/SNS, SendGrid Event Webhook, Postmark) and
-an SMTP DSN reader each need their own authentication model and payload verification, and
-the classification rules (how many soft bounces before suppressing) deserve their own
-review. Until they land, wire your provider's bounce webhook to a small function that
-POSTs to the admin API above.
+**Decision record (ingestion).** The store, the enforcement and the manual admin surface
+ship in v1.1. v1.2 adds automatic ingestion for the three hosted providers (SES via SNS,
+SendGrid Event Webhook, Postmark), each with its own authentication model and payload
+verification, behind one adapter interface. The classification rules (soft-bounce
+threshold, window, expiry) are per-application settings. An SMTP DSN/IMAP mailbox reader
+for self-hosted SMTP is still not shipped: it needs an inbound mailbox poller rather than
+a webhook and is tracked separately.
+
+### Automatic ingestion
+
+Configure the provider credentials per application in **Applications → Edit → Email
+Bounce Ingestion** and point the provider's webhook at:
+
+```
+POST https://<api>/webhooks/email/{ses|sendgrid|postmark}/{app_id}
+```
+
+The endpoint carries the application in the path and needs no `X-App-ID`; the provider's
+signature or credentials are the authentication. A request that fails verification answers
+`401`, a malformed payload `400`, an unknown provider `404`. A successful request returns a
+summary (`received`, `recorded`, `suppressed`, `below_threshold`, `dropped`, `duplicates`,
+`already_suppressed`, `invalid`).
+
+| Provider event | Classified as | Action |
+|---|---|---|
+| SES `Bounce` with `Permanent`; Postmark `HardBounce`; SendGrid `bounce` | `hard_bounce` | permanent suppression |
+| SES `Complaint`; Postmark `SpamComplaint`; SendGrid `spamreport` | `complaint` | permanent suppression |
+| SES `Transient`; Postmark `SoftBounce`/`Transient`; SendGrid `deferred` | `soft_bounce` | recorded; suppression after N events in the window, with expiry |
+| Postmark `Blocked`/`DMARC`; SendGrid `dropped` | `dropped` | recorded for manual review, **never** suppressed automatically |
+
+Rules that apply on every request:
+
+- a hard bounce or complaint upgrades an active soft-bounce suppression to permanent;
+- an address that already has a permanent suppression is left alone;
+- webhook retries are idempotent: events are deduplicated per provider event id, so a
+  retried report is counted as `duplicates` and not counted twice toward the threshold;
+- every automatic suppression writes an `EMAIL_SUPPRESSED` activity-log entry naming the
+  provider, the event, the address, the reason and the message id (classified as important
+  so the anomaly gate cannot drop it).
+
+The soft-bounce policy is per application: **threshold** (default 3 events), **window**
+(default 24 hours) and **expiry after suppression** (default 30 days). Values outside the
+ranges (1–100, 1–720 hours, 1–3650 days) fall back to the defaults when saved.
+
+**SES (SNS).** Create an SNS topic and add it as the SES destination for **Bounce** and
+**Complaint** notifications, then subscribe an HTTPS endpoint pointing at the URL above.
+SNS sends a `SubscriptionConfirmation` first; the API verifies the SNS signature, checks
+that `TopicArn` equals the configured ARN and confirms the subscription itself (the
+confirmation URL must be an AWS SNS host). `SigningCertURL` is likewise required to be an
+AWS SNS host. The configured topic ARN is also enforced for every notification, so a
+notification from another topic is rejected.
+
+**SendGrid.** Enable *Signed Event Webhook Requests* in the Event Webhook settings, choose
+Bounce, Dropped, Spam Report and Deferred, and paste the endpoint URL. Copy the
+verification key SendGrid shows (base64 SubjectPublicKeyInfo, ECDSA P-256) into the
+application. The API verifies `X-Twilio-Email-Event-Webhook-Signature` over the timestamp
+plus the raw body and rejects a timestamp more than ten minutes old.
+
+**Postmark.** Add the webhook URL with basic-auth username `postmark` and a token of your
+choice, subscribe Bounce and Spam Complaint, and paste the token into the application.
+The token is stored only as a bcrypt hash and can be replaced later by entering a new value
+(leaving the field empty keeps the current hash).
+
+
 
 ## Sender verification
 

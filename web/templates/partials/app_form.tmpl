@@ -463,6 +463,51 @@
                         </div>
                     </div>
 
+                    <!-- Email Bounce Ingestion -->
+                    <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
+                        <h6 class="fw-semibold mb-2"><i class="bi bi-envelope-exclamation me-2"></i>Email Bounce Ingestion</h6>
+                        <p class="small text-muted mb-3">Provider webhooks at <code>/webhooks/email/{ses|sendgrid|postmark}/{app_id}</code> add reports to the suppression list. Hard bounces and complaints are permanent; soft bounces are suppressed after the threshold within the window (the suppression then expires after the last value); dropped events are recorded for manual review. Leave a credential empty to keep it unconfigured (the Postmark token is stored hashed and never shown again).</p>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="emailIngestSESTopicARN" class="form-label small text-muted">SES SNS topic ARN</label>
+                                <input type="text" class="form-control" id="emailIngestSESTopicARN" name="email_ingest_ses_topic_arn"
+                                       value="{{.EmailIngestSESTopicARN}}" placeholder="arn:aws:sns:region:account:topic">
+                                <div class="form-text">Notifications from any other topic are rejected.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="emailIngestSendGridKey" class="form-label small text-muted">SendGrid verification key</label>
+                                <input type="text" class="form-control" id="emailIngestSendGridKey" name="email_ingest_sendgrid_key"
+                                       value="{{.EmailIngestSendGridKey}}" placeholder="base64 public key from the Event Webhook settings">
+                                <div class="form-text">The ECDSA (P-256) public key SendGrid displays for signed event webhooks.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="emailIngestPostmarkToken" class="form-label small text-muted">Postmark webhook token</label>
+                                <input type="password" class="form-control" id="emailIngestPostmarkToken" name="email_ingest_postmark_token"
+                                       value="" autocomplete="new-password"
+                                       placeholder="{{if .EmailIngestPostmarkConfigured}}configured — leave empty to keep{{else}}not configured — set the basic-auth password{{end}}">
+                                <div class="form-text">Basic-auth password expected with username <code>postmark</code>.</div>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="emailSoftBounceThreshold" class="form-label small text-muted">Soft bounce threshold</label>
+                                <input type="number" class="form-control" id="emailSoftBounceThreshold" name="email_soft_bounce_threshold"
+                                       value="{{if .EmailSoftBounceThreshold}}{{.EmailSoftBounceThreshold}}{{else}}3{{end}}" min="1" max="100">
+                                <div class="form-text">Events within the window.</div>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="emailSoftBounceWindowHours" class="form-label small text-muted">Window (hours)</label>
+                                <input type="number" class="form-control" id="emailSoftBounceWindowHours" name="email_soft_bounce_window_hours"
+                                       value="{{if .EmailSoftBounceWindowHours}}{{.EmailSoftBounceWindowHours}}{{else}}24{{end}}" min="1" max="720">
+                                <div class="form-text">Counting window.</div>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="emailSoftBounceExpiryDays" class="form-label small text-muted">Soft suppression (days)</label>
+                                <input type="number" class="form-control" id="emailSoftBounceExpiryDays" name="email_soft_bounce_expiry_days"
+                                       value="{{if .EmailSoftBounceExpiryDays}}{{.EmailSoftBounceExpiryDays}}{{else}}30{{end}}" min="1" max="3650">
+                                <div class="form-text">Expiry after suppression.</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Password Policy -->
                     <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">

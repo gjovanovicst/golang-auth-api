@@ -52,6 +52,15 @@ type Application struct {
 	// Audit log retention — per-app override in days (NULL = global preset / severity defaults)
 	AuditRetentionDays *int `gorm:"column:audit_retention_days;default:null" json:"audit_retention_days,omitempty"` // Days activity logs of this app are kept
 
+	// Email bounce/complaint ingestion — provider credentials and soft-bounce policy.
+	// Secrets are never serialised: the Postmark token is stored only as a bcrypt hash.
+	EmailIngestSESTopicARN       string `gorm:"column:email_ingest_ses_topic_arn;type:varchar(512);default:''" json:"-"`
+	EmailIngestSendGridKey       string `gorm:"column:email_ingest_sendgrid_key;type:text;default:''" json:"-"`
+	EmailIngestPostmarkTokenHash string `gorm:"column:email_ingest_postmark_token_hash;type:varchar(255);default:''" json:"-"`
+	EmailSoftBounceThreshold     int    `gorm:"column:email_soft_bounce_threshold;default:3" json:"-"`
+	EmailSoftBounceWindowHours   int    `gorm:"column:email_soft_bounce_window_hours;default:24" json:"-"`
+	EmailSoftBounceExpiryDays    int    `gorm:"column:email_soft_bounce_expiry_days;default:30" json:"-"`
+
 	// Frontend URL — per-app override for the frontend URL used in emails and WebAuthn origins.
 	// Falls back to the FRONTEND_URL environment variable when empty.
 	FrontendURL string `gorm:"type:varchar(500);default:''" json:"frontend_url"`

@@ -36,6 +36,7 @@ import (
 	"github.com/gjovanovicst/auth_api/web"
 	"github.com/google/uuid"
 	"github.com/spf13/viper"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // Brute-force form defaults — match the hardcoded defaults in bruteforce.ResolveConfig().
@@ -594,6 +595,13 @@ func (h *GUIHandler) AppCreateForm(c *gin.Context) {
 		AuditRetentionDays string
 		// Preset definitions embedded for the Password Policy selector
 		PwPresets htmltemplate.JS
+		// Email bounce ingestion
+		EmailIngestSESTopicARN        string
+		EmailIngestSendGridKey        string
+		EmailIngestPostmarkConfigured bool
+		EmailSoftBounceThreshold      int
+		EmailSoftBounceWindowHours    int
+		EmailSoftBounceExpiryDays     int
 	}
 	c.HTML(http.StatusOK, "app_form", formData{
 		TwoFAEnabled: true, // Default: 2FA enabled for new apps
@@ -616,10 +624,13 @@ func (h *GUIHandler) AppCreateForm(c *gin.Context) {
 		PwMinLength: 8,
 		PwMaxLength: 128,
 		// Rate-limit defaults (placeholders)
-		DefaultRLLogin:    15,
-		DefaultRLRegister: 3,
-		DefaultRL2FA:      5,
-		PwPresets:         passwordPresetsJS(),
+		DefaultRLLogin:             15,
+		DefaultRLRegister:          3,
+		DefaultRL2FA:               5,
+		PwPresets:                  passwordPresetsJS(),
+		EmailSoftBounceThreshold:   3,
+		EmailSoftBounceWindowHours: 24,
+		EmailSoftBounceExpiryDays:  30,
 	})
 }
 
@@ -772,6 +783,10 @@ func (h *GUIHandler) AppCreate(c *gin.Context) {
 		return
 	}
 
+	if !h.saveEmailIngest(c, app.ID.String()) {
+		return
+	}
+
 	// Seed default RBAC roles for the new application (non-fatal on error)
 	_ = h.Repo.SeedDefaultRolesForApp(app.ID)
 
@@ -866,6 +881,13 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 		AuditRetentionDays string
 		// Preset definitions embedded for the Password Policy selector
 		PwPresets htmltemplate.JS
+		// Email bounce ingestion
+		EmailIngestSESTopicARN        string
+		EmailIngestSendGridKey        string
+		EmailIngestPostmarkConfigured bool
+		EmailSoftBounceThreshold      int
+		EmailSoftBounceWindowHours    int
+		EmailSoftBounceExpiryDays     int
 	}
 
 	fd := formData{
@@ -908,10 +930,27 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 		MagicLinkPath:     app.MagicLinkPath,
 		VerifyEmailPath:   app.VerifyEmailPath,
 		// Rate-limit defaults (shown as placeholders)
-		DefaultRLLogin:    15,
-		DefaultRLRegister: 3,
-		DefaultRL2FA:      5,
-		PwPresets:         passwordPresetsJS(),
+		DefaultRLLogin:             15,
+		DefaultRLRegister:          3,
+		DefaultRL2FA:               5,
+		PwPresets:                  passwordPresetsJS(),
+		EmailSoftBounceThreshold:   3,
+		EmailSoftBounceWindowHours: 24,
+		EmailSoftBounceExpiryDays:  30,
+	}
+
+	// Email bounce ingestion configuration (secrets are write-only in the form)
+	fd.EmailIngestSESTopicARN = app.EmailIngestSESTopicARN
+	fd.EmailIngestSendGridKey = app.EmailIngestSendGridKey
+	fd.EmailIngestPostmarkConfigured = app.EmailIngestPostmarkTokenHash != ""
+	if app.EmailSoftBounceThreshold > 0 {
+		fd.EmailSoftBounceThreshold = app.EmailSoftBounceThreshold
+	}
+	if app.EmailSoftBounceWindowHours > 0 {
+		fd.EmailSoftBounceWindowHours = app.EmailSoftBounceWindowHours
+	}
+	if app.EmailSoftBounceExpiryDays > 0 {
+		fd.EmailSoftBounceExpiryDays = app.EmailSoftBounceExpiryDays
 	}
 
 	// Saved rate-limit overrides (empty field = use the default)
@@ -1159,6 +1198,10 @@ func (h *GUIHandler) AppUpdate(c *gin.Context) {
 			getAdminUsername(c), c.ClientIP(), c.Request.UserAgent())
 	}
 
+	if !h.saveEmailIngest(c, id) {
+		return
+	}
+
 	c.Header("HX-Trigger", "appListRefresh")
 	c.String(http.StatusOK,
 		`<div class="alert alert-success alert-dismissible fade show" role="alert">Application updated successfully.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`+presetWarningHTML(c))
@@ -1227,6 +1270,63 @@ func presetWarningHTML(c *gin.Context) string {
 	}
 	b.WriteString(`</ul><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 	return b.String()
+}
+
+// emailIngestFormData is the parsed Email Bounce Ingestion block of the application form.
+type emailIngestFormData struct {
+	SESTopicARN   string
+	SendGridKey   string
+	PostmarkToken string
+	Threshold     int
+	WindowHours   int
+	ExpiryDays    int
+}
+
+// parseEmailIngestForm reads the ingestion block. Soft-bounce policy values outside the
+// documented ranges fall back to their defaults; an empty Postmark token means "keep".
+func parseEmailIngestForm(c *gin.Context) emailIngestFormData {
+	bounded := func(raw string, fallback, min, max int) int {
+		value, err := strconv.Atoi(strings.TrimSpace(raw))
+		if err != nil || value < min || value > max {
+			return fallback
+		}
+		return value
+	}
+
+	return emailIngestFormData{
+		SESTopicARN:   strings.TrimSpace(c.PostForm("email_ingest_ses_topic_arn")),
+		SendGridKey:   strings.TrimSpace(c.PostForm("email_ingest_sendgrid_key")),
+		PostmarkToken: strings.TrimSpace(c.PostForm("email_ingest_postmark_token")),
+		Threshold:     bounded(c.PostForm("email_soft_bounce_threshold"), 3, 1, 100),
+		WindowHours:   bounded(c.PostForm("email_soft_bounce_window_hours"), 24, 1, 720),
+		ExpiryDays:    bounded(c.PostForm("email_soft_bounce_expiry_days"), 30, 1, 3650),
+	}
+}
+
+// saveEmailIngest hashes a newly entered Postmark token and stores the ingestion block.
+// It writes the error response itself and reports whether the save succeeded.
+func (h *GUIHandler) saveEmailIngest(c *gin.Context, appID string) bool {
+	form := parseEmailIngestForm(c)
+
+	var postmarkHash *string
+	if form.PostmarkToken != "" {
+		hash, err := bcrypt.GenerateFromPassword([]byte(form.PostmarkToken), bcrypt.DefaultCost)
+		if err != nil {
+			c.String(http.StatusInternalServerError,
+				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to hash the Postmark webhook token.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+			return false
+		}
+		value := string(hash)
+		postmarkHash = &value
+	}
+
+	if err := h.Repo.UpdateAppEmailIngest(appID, form.SESTopicARN, form.SendGridKey, postmarkHash,
+		form.Threshold, form.WindowHours, form.ExpiryDays); err != nil {
+		c.String(http.StatusInternalServerError,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to update email ingestion settings.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return false
+	}
+	return true
 }
 
 // parseRateLimitOverride reads an optional per-minute limit. Empty or out-of-range input

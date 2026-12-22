@@ -99,7 +99,10 @@ func initializeEventSeverities() map[string]EventSeverity {
 		"PASSWORD_RESET":  SeverityCritical,
 		// Settings administration is auditable: never sampled, never filtered by the
 		// anomaly gate that applies to informational events only.
-		"RETENTION_UPDATED":  SeverityCritical,
+		"RETENTION_UPDATED": SeverityCritical,
+		// Automatic email suppression must always be recorded; informational events
+		// pass through the anomaly gate and would be dropped.
+		"EMAIL_SUPPRESSED":   SeverityImportant,
 		"EMAIL_CHANGE":       SeverityCritical,
 		"2FA_ENABLE":         SeverityCritical,
 		"2FA_DISABLE":        SeverityCritical,

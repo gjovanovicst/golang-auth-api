@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
 ### Added
 - **Email bounce/complaint ingestion** — a public endpoint per provider (`POST /webhooks/email/{ses|sendgrid|postmark}/{app_id}`) verifies SNS signatures (with `TopicArn` filtering and automatic subscription confirmation), SendGrid's ECDSA event-webhook signature, or Postmark basic auth; adapters share one interface and classification. Hard bounces and complaints suppress permanently, soft bounces after a per-application threshold (default 3) within a window (default 24 h) with an expiry (default 30 days), dropped/blocked events are recorded for manual review. Events are deduplicated per provider event id, application settings are edited in the application form (credentials, threshold/window/expiry), and every automatic suppression writes an `EMAIL_SUPPRESSED` activity-log entry naming the provider and event. The SMTP DSN/IMAP mailbox reader is not part of this change ([#49](https://github.com/gjovanovicst/golang-auth-api/issues/49)).
 - **ID-token verification in both SDKs** — Go: `VerifyIDToken(ctx, config, rawToken, VerifyOptions{ClientID, Nonce, Leeway})` returning typed `IDTokenClaims` and sentinel errors (`ErrIDTokenSignature`, `ErrIDTokenIssuer`, `ErrIDTokenAudience`, `ErrIDTokenNonce`, `ErrIDTokenExpired`, `ErrIDTokenNotYetValid`, `ErrIDTokenMalformed`, `ErrIDTokenKeyNotFound`); TypeScript: `verifyIdToken(config, rawToken, { clientId, nonce, leewaySeconds })` using Web Crypto and `IdTokenError.code`. Both check RS256 only, verify against the cached JWKS and refetch it once when the token's `kid` is unknown ([#60](https://github.com/gjovanovicst/golang-auth-api/issues/60)).

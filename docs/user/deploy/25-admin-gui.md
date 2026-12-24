@@ -32,7 +32,7 @@ per IP.
 |---|---|
 | **Dashboard** | Counts (users, tenants, applications), recent activity |
 | **Tenants** | Create tenants; see how many applications each owns |
-| **Applications** | Create/edit applications: branding, password policy, 2FA policy, token TTLs, brute-force overrides, rate limits, audit retention, email bounce ingestion, OAuth providers, frontend URLs |
+| **Applications** | Create/edit applications in six tabs: General, Authentication (2FA, passkeys, magic link, SMS, password policy), Security (lockout, delay, CAPTCHA, rate limits), Email (action-link paths, provider bounce webhooks, DSN/ARF mailbox), Branding and Advanced (OIDC provider, audit retention, token TTLs); OAuth providers, frontend URLs |
 | **Users** | Search, inspect, deactivate, unlock, revoke sessions, delete; import/export CSV |
 | **Roles / Permissions / User Roles** | RBAC per application |
 | **Email Servers** | SMTP configurations (global or per app), test sends, the sender-domain check (SPF/DKIM/DMARC) and the per-app [suppression list](21-email.md) |
@@ -157,6 +157,14 @@ On the webhook side, *Webhooks → Deliveries* is the operation console: filter 
 attempt or every permanently failed event of an endpoint.
 
 ## Application settings worth knowing
+
+The application form is split into six tabs: **General** (identity and frontend URL),
+**Authentication** (2FA, passkeys, magic link, SMS, password policy), **Security** (lockout,
+progressive delay, CAPTCHA, rate limits), **Email** (action-link paths, provider bounce
+webhooks, DSN/ARF mailbox), **Branding**, and **Advanced** (OIDC provider, audit retention,
+token TTLs). Rarely used blocks collapse by default and show a configured/not-configured
+badge; the active tab is remembered per application, and field names/save behaviour are
+unchanged.
 
 - **Branding** — logo URL, display name, primary/secondary colour and theme. Exposed
   publicly via `GET /app-config/:app_id` and applied to the hosted OIDC pages.

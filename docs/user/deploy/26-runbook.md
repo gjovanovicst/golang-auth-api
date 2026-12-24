@@ -183,6 +183,17 @@ fetch, usually by refreshing on an unknown kid. If the previous key disappeared 
 (ID tokens fail with an unknown key) a restore of the database does not bring the private
 key back — use the new key and expect re-authentication.
 
+### Who changed this configuration?
+
+Every successful admin mutation (GUI or admin API) is an `ADMIN_ACTION` entry in the
+activity log: the entry carries the admin username (or `admin-api`), the action as
+`METHOD <route template>` (for example `PUT /gui/applications/:id`), the concrete target
+path, the application id, `via` and the response status. Filter the Logs page by event type
+`ADMIN_ACTION`; the detail modal shows the fields. Reads, failed requests, previews and
+test sends are not recorded, and request bodies (with secrets) never are. If a change is
+not in the log, it did not go through an authenticated admin route — check the API logs for
+`[webhook]`/OIDC lines or the database directly.
+
 ### Login storm / brute force
 
 Expect `423 Locked` for locked accounts and `429 Too Many Requests` per IP. Limits and

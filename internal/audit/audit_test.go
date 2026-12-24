@@ -1,0 +1,181 @@
+package audit
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+	"github.com/gjovanovicst/auth_api/web"
+	"github.com/google/uuid"
+)
+
+type recordedEntry struct {
+	appID     uuid.UUID
+	eventType string
+	ipAddress string
+	userAgent string
+	details   map[string]interface{}
+}
+
+func captureEntries(t *testing.T) *[]recordedEntry {
+	t.Helper()
+
+	entries := &[]recordedEntry{}
+	original := logActivity
+	logActivity = func(appID uuid.UUID, eventType, ipAddress, userAgent string, details map[string]interface{}) {
+		copied := make(map[string]interface{}, len(details))
+		for key, value := range details {
+			copied[key] = value
+		}
+		*entries = append(*entries, recordedEntry{
+			appID:     appID,
+			eventType: eventType,
+			ipAddress: ipAddress,
+			userAgent: userAgent,
+			details:   copied,
+		})
+	}
+	t.Cleanup(func() { logActivity = original })
+	return entries
+}
+
+func TestAdminActionRecordsDetails(t *testing.T) {
+	entries := captureEntries(t)
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPut, "/gui/applications/app-1", nil)
+	c.Set(web.GUIAdminUsernameKey, "alice")
+
+	appID := uuid.New()
+	AdminAction(c, "application.update", appID, "/gui/applications/"+appID.String(), map[string]interface{}{"status": 200})
+
+	if len(*entries) != 1 {
+		t.Fatalf("expected one entry, got %d", len(*entries))
+	}
+	entry := (*entries)[0]
+	if entry.eventType != EventAdminAction {
+		t.Fatalf("event type: got %q", entry.eventType)
+	}
+	if entry.appID != appID {
+		t.Fatalf("app id: got %s, want %s", entry.appID, appID)
+	}
+	if entry.details["admin"] != "alice" || entry.details["action"] != "application.update" || entry.details["via"] != "gui" {
+		t.Fatalf("unexpected details: %v", entry.details)
+	}
+	if entry.details["target"] != "/gui/applications/"+appID.String() {
+		t.Fatalf("target: %v", entry.details["target"])
+	}
+	if entry.details["app_id"] != appID.String() {
+		t.Fatalf("app_id detail: %v", entry.details["app_id"])
+	}
+}
+
+func TestAdminActionDefaultsForAPIAndGlobalOperations(t *testing.T) {
+	entries := captureEntries(t)
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/admin/tenants", nil)
+
+	AdminAction(c, "tenant.create", uuid.Nil, "/admin/tenants", nil)
+
+	if len(*entries) != 1 {
+		t.Fatalf("expected one entry, got %d", len(*entries))
+	}
+	entry := (*entries)[0]
+	if entry.appID.String() != DefaultAppID {
+		t.Fatalf("global operation must use the default application, got %s", entry.appID)
+	}
+	if entry.details["admin"] != "admin-api" || entry.details["via"] != "api" {
+		t.Fatalf("API actor/via: %v", entry.details)
+	}
+}
+
+func TestAdminMutationMiddlewareAuditsEachArea(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	appID := uuid.New()
+
+	cases := []struct {
+		name      string
+		method    string
+		path      string
+		route     string
+		wantAudit bool
+		wantAppID string
+		wantActor string
+		wantVia   string
+		status    int
+	}{
+		{"application update", http.MethodPut, "/gui/applications/" + appID.String(), "/gui/applications/:id", true, appID.String(), "alice", "gui", 200},
+		{"user toggle", http.MethodPut, "/gui/users/u-1/toggle", "/gui/users/:id/toggle", true, DefaultAppID, "alice", "gui", 200},
+		{"user import", http.MethodPost, "/gui/users/import", "/gui/users/import", true, DefaultAppID, "alice", "gui", 200},
+		{"ip rule create", http.MethodPost, "/gui/ip-rules", "/gui/ip-rules", true, DefaultAppID, "alice", "gui", 200},
+		{"ip rule delete", http.MethodDelete, "/gui/ip-rules/rule-1", "/gui/ip-rules/:id", true, DefaultAppID, "alice", "gui", 200},
+		{"api key create", http.MethodPost, "/gui/api-keys", "/gui/api-keys", true, DefaultAppID, "alice", "gui", 200},
+		{"setting update", http.MethodPut, "/gui/settings/JWT_SECRET", "/gui/settings/:key", true, DefaultAppID, "alice", "gui", 200},
+		{"email server create", http.MethodPost, "/gui/email-servers", "/gui/email-servers", true, DefaultAppID, "alice", "gui", 200},
+		{"email suppression delete", http.MethodDelete, "/gui/email-suppressions/s-1", "/gui/email-suppressions/:id", true, DefaultAppID, "alice", "gui", 200},
+		{"oidc client create", http.MethodPost, "/gui/oidc-clients/import", "/gui/oidc-clients/import", true, DefaultAppID, "alice", "gui", 200},
+		{"oidc rotate secret", http.MethodPost, "/gui/oidc-clients/c-1/rotate-secret", "/gui/oidc-clients/:id/rotate-secret", true, DefaultAppID, "alice", "gui", 200},
+		{"admin api ip rule", http.MethodPost, "/admin/apps/" + appID.String() + "/ip-rules", "/admin/apps/:id/ip-rules", true, appID.String(), "admin-api", "api", 200},
+		{"admin api oidc import", http.MethodPost, "/admin/oidc/apps/" + appID.String() + "/clients/import", "/admin/oidc/apps/:id/clients/import", true, appID.String(), "admin-api", "api", 200},
+		{"admin api email suppression", http.MethodPost, "/admin/email-suppressions", "/admin/email-suppressions", true, DefaultAppID, "admin-api", "api", 200},
+		{"read is ignored", http.MethodGet, "/gui/applications/" + appID.String(), "/gui/applications/:id", false, "", "", "", 200},
+		{"failed mutation is ignored", http.MethodPut, "/gui/applications/" + appID.String(), "/gui/applications/:id", false, "", "", "", 400},
+		{"template preview skipped", http.MethodPost, "/gui/email-templates/preview", "/gui/email-templates/preview", false, "", "", "", 200},
+		{"ip check skipped", http.MethodPost, "/gui/ip-rules/check", "/gui/ip-rules/check", false, "", "", "", 200},
+		{"email test skipped", http.MethodPost, "/admin/email-servers/s-1/test", "/admin/email-servers/:id/test", false, "", "", "", 200},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			entries := captureEntries(t)
+			router := gin.New()
+
+			methods := map[string]bool{http.MethodGet: true, http.MethodPost: true, http.MethodPut: true, http.MethodDelete: true}
+			if !methods[testCase.method] {
+				t.Fatalf("test uses an unsupported method %s", testCase.method)
+			}
+
+			// The GUI admin username is set by an earlier middleware; the API has none.
+			setAdmin := func(c *gin.Context) {
+				if testCase.wantVia == "gui" {
+					c.Set(web.GUIAdminUsernameKey, "alice")
+				}
+				c.Next()
+			}
+			router.Use(setAdmin, AdminMutationMiddleware())
+			router.Handle(testCase.method, testCase.route, func(c *gin.Context) {
+				c.Status(testCase.status)
+			})
+
+			router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(testCase.method, testCase.path, nil))
+
+			if !testCase.wantAudit {
+				if len(*entries) != 0 {
+					t.Fatalf("expected no audit entry, got %+v", *entries)
+				}
+				return
+			}
+			if len(*entries) != 1 {
+				t.Fatalf("expected exactly one audit entry, got %d", len(*entries))
+			}
+			entry := (*entries)[0]
+			if entry.eventType != EventAdminAction {
+				t.Fatalf("event type: %q", entry.eventType)
+			}
+			if entry.appID.String() != testCase.wantAppID || entry.details["app_id"] != testCase.wantAppID {
+				t.Fatalf("app id: entry=%s detail=%v, want %s", entry.appID, entry.details["app_id"], testCase.wantAppID)
+			}
+			if entry.details["admin"] != testCase.wantActor || entry.details["via"] != testCase.wantVia {
+				t.Fatalf("actor/via: %v", entry.details)
+			}
+			if entry.details["action"] == "" || entry.details["target"] != testCase.path {
+				t.Fatalf("action/target: %v", entry.details)
+			}
+			if entry.details["status"] != 200 {
+				t.Fatalf("status detail: %v", entry.details["status"])
+			}
+		})
+	}
+}

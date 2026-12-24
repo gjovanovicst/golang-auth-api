@@ -554,6 +554,72 @@ export interface PhoneStatusResponse {
 	"verified"?: boolean;
 }
 
+export interface ProfileExportPasskey {
+	"created_at"?: string;
+	"last_used_at"?: string;
+	"name"?: string;
+	"transports"?: string;
+}
+
+export interface ProfileExportProfile {
+	"app_id"?: string;
+	"backup_email"?: string;
+	"backup_email_verified"?: boolean;
+	"created_at"?: string;
+	"email"?: string;
+	"email_verified"?: boolean;
+	"first_name"?: string;
+	"id"?: string;
+	"is_active"?: boolean;
+	"last_name"?: string;
+	"locale"?: string;
+	"name"?: string;
+	"password_changed_at"?: string;
+	"phone_number"?: string;
+	"phone_verified"?: boolean;
+	"profile_picture"?: string;
+	"updated_at"?: string;
+}
+
+export interface ProfileExportResponse {
+	"exported_at"?: string;
+	"passkeys"?: ProfileExportPasskey[];
+	"profile"?: ProfileExportProfile;
+	"roles"?: ProfileExportRole[];
+	"sessions"?: ProfileExportSession[];
+	"social_accounts"?: ProfileExportSocialAccount[];
+	"two_fa"?: ProfileExportTwoFA;
+}
+
+export interface ProfileExportRole {
+	"app_id"?: string;
+	"app_name"?: string;
+	"assigned_at"?: string;
+	"role"?: string;
+}
+
+export interface ProfileExportSession {
+	"created_at"?: string;
+	"ip_address"?: string;
+	"last_active"?: string;
+	"user_agent"?: string;
+}
+
+export interface ProfileExportSocialAccount {
+	"email"?: string;
+	"linked_at"?: string;
+	"name"?: string;
+	"provider"?: string;
+}
+
+export interface ProfileExportTwoFA {
+	"backup_email_set"?: boolean;
+	"backup_email_verified"?: boolean;
+	"enabled"?: boolean;
+	"method"?: string;
+	"trusted_device_count"?: number;
+}
+
 export interface RefreshTokenRequest {
 	"refresh_token": string;
 }

@@ -505,6 +505,7 @@ func main() {
 	{
 		// User profile routes (require user:read / user:write / user:delete)
 		protected.GET("/profile", middleware.AuthorizePermission(rbacService, "user", "read"), userHandler.GetProfile)
+		protected.GET("/profile/export", middleware.AuthorizePermission(rbacService, "user", "read"), userHandler.ExportProfile)
 		protected.PUT("/profile", middleware.AuthorizePermission(rbacService, "user", "write"), userHandler.UpdateProfile)
 		protected.DELETE("/profile", middleware.AuthorizePermission(rbacService, "user", "delete"), userHandler.DeleteAccount)
 		protected.PUT("/profile/email", middleware.AuthorizePermission(rbacService, "user", "write"), userHandler.UpdateEmail)

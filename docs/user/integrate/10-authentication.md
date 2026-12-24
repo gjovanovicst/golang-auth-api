@@ -100,6 +100,7 @@ removed. With session groups enabled the user may also be logged out of peer app
 | Endpoint | Permission | Purpose |
 |---|---|---|
 | `GET /profile` | `user:read` | Current user |
+| `GET /profile/export` | `user:read` | Download the caller's data as JSON (see below) |
 | `PUT /profile` | `user:write` | Name, locale, picture |
 | `PUT /profile/email` | `user:write` | Change email (re-verification required) |
 | `PUT /profile/password` | `user:write` | Change password (current password required) |
@@ -108,6 +109,19 @@ removed. With session groups enabled the user may also be logged out of peer app
 | `GET /auth/validate` | — | Validate the current access token |
 
 Password changes invalidate other sessions and blacklist outstanding access tokens.
+
+### Data export
+
+`GET /profile/export` (permission `user:read`) returns the caller's own data as a JSON
+attachment (`Content-Disposition: attachment`): profile fields, 2FA status (methods and
+whether a backup email is set, never secrets or recovery codes), linked social accounts,
+passkey metadata (name, transports, timestamps — no credential ids or public keys), role
+assignments per application, and active-session metadata (IP, user agent, created and
+last-active time — no session ids or tokens). Password hashes, TOTP secrets, recovery
+codes, social tokens and API keys are never part of the export, and only rows belonging to
+the authenticated user are read. Each export writes a `DATA_EXPORT` activity-log entry
+(classified as important, so it is retained and not filtered by the anomaly gate) with the
+authenticated user as the subject.
 
 ## Forgot and reset
 

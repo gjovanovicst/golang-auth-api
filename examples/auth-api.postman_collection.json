@@ -5242,6 +5242,34 @@
           "description": "Validates a JWT token and returns basic user info for external services\n\n`GET /auth/validate`"
         }
       ]
+    },
+    {
+      "name": "authentication",
+      "item": [
+        {
+          "name": "Export the authenticated user's data",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile/export",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile",
+                "export"
+              ]
+            }
+          },
+          "description": "Returns the caller's own data as a JSON attachment: profile, 2FA status, linked social accounts, passkey metadata, role assignments and active-session metadata. Secrets (password hashes, TOTP secrets, recovery codes, tokens, passkey credential material) are never included.\n\n`GET /profile/export`"
+        }
+      ]
     }
   ]
 }

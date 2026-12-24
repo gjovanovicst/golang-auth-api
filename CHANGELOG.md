@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-24
+
 ### Added
 - **SMTP DSN/ARF mailbox reader** — an opt-in per-application reader polls an IMAP mailbox (TLS) or a local Maildir for Delivery Status Notifications (RFC 3464) and abuse reports (RFC 5965): 5.x.x / permanent failures and ARF `abuse` reports suppress, 4.x.x / delayed reports count towards the soft-bounce policy, delivered/relayed/fraud/non-report mail is ignored. It reuses the provider-webhook classification, dedupe and `EMAIL_SUPPRESSED` audit; messages are marked seen (IMAP `\Seen`, Maildir `cur/` + `S`) only after the events are stored, never deleted, and malformed/failed messages are logged and retried. IMAP settings (host, port, username, password encrypted with the webhook keyring, or a Maildir path) live in the application form; the poll interval and mailbox are `EMAIL_DSN_POLL_INTERVAL_MINUTES` / `EMAIL_DSN_MAILBOX` ([#72](https://github.com/gjovanovicst/golang-auth-api/issues/72)).
 - **Self-service user data export** — `GET /profile/export` (permission `user:read`) returns the caller's own data as a JSON attachment: profile fields, 2FA status (no secrets or recovery codes), linked social accounts, passkey metadata (no credential ids or public keys), role assignments per application and active-session metadata (no session ids or tokens). Only the caller's rows are read; each export writes a `DATA_EXPORT` activity-log entry, classified as important ([#77](https://github.com/gjovanovicst/golang-auth-api/issues/77)).

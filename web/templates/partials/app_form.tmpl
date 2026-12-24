@@ -40,10 +40,17 @@
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="tab-custom-btn" data-bs-toggle="tab"
-                            data-bs-target="#tab-custom" type="button" role="tab"
-                            aria-controls="tab-custom" aria-selected="false">
-                        <i class="bi bi-palette me-1"></i>Customization
+                    <button class="nav-link" id="tab-email-btn" data-bs-toggle="tab"
+                            data-bs-target="#tab-email" type="button" role="tab"
+                            aria-controls="tab-email" aria-selected="false">
+                        <i class="bi bi-envelope me-1"></i>Email
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-branding-btn" data-bs-toggle="tab"
+                            data-bs-target="#tab-branding" type="button" role="tab"
+                            aria-controls="tab-branding" aria-selected="false">
+                        <i class="bi bi-palette me-1"></i>Branding
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
@@ -91,33 +98,9 @@
                                    value="{{.FrontendURL}}" placeholder="https://app.example.com">
                             <div class="form-text">Base URL of the frontend app. Used for email verification, password reset, and magic link URLs. Falls back to the global <code>FRONTEND_URL</code> env var if empty.</div>
                         </div>
-                        <div class="col-12">
-                            <p class="form-label small text-muted mb-2"><i class="bi bi-link-45deg me-1"></i>Email Action Link Paths <span class="text-secondary fw-normal">(optional — leave empty to use system defaults)</span></p>
-                            <div class="row g-2">
-                                <div class="col-md-4">
-                                    <label for="appResetPasswordPath" class="form-label small text-muted">Password Reset Path</label>
-                                    <input type="text" class="form-control" id="appResetPasswordPath" name="reset_password_path"
-                                           value="{{.ResetPasswordPath}}" placeholder="/reset-password">
-                                    <div class="form-text">Default: <code>/reset-password</code></div>
-                                </div>
-                                <div class="col-md-4">
-                                    <label for="appMagicLinkPath" class="form-label small text-muted">Magic Link Path</label>
-                                    <input type="text" class="form-control" id="appMagicLinkPath" name="magic_link_path"
-                                           value="{{.MagicLinkPath}}" placeholder="/magic-link">
-                                    <div class="form-text">Default: <code>/magic-link</code></div>
-                                </div>
-                                <div class="col-md-4">
-                                    <label for="appVerifyEmailPath" class="form-label small text-muted">Email Verification Path</label>
-                                    <input type="text" class="form-control" id="appVerifyEmailPath" name="verify_email_path"
-                                           value="{{.VerifyEmailPath}}" placeholder="/verify-email">
-                                    <div class="form-text">Default: <code>/verify-email</code></div>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </div>
 
-                <!-- ── Authentication ──────────────────────────────────── -->
                 <div class="tab-pane fade" id="tab-auth" role="tabpanel" aria-labelledby="tab-auth-btn">
 
                     <!-- Two-Factor Authentication -->
@@ -197,22 +180,6 @@
                         </div>
                     </div>
 
-                    <!-- OIDC -->
-                    <div class="border rounded p-3 mb-3 bg-body-secondary bg-opacity-50">
-                        <h6 class="fw-semibold mb-3"><i class="bi bi-diagram-3 me-2"></i>OpenID Connect (OIDC) Provider</h6>
-                        <div class="row g-3">
-                            <div class="col-md-6 d-flex align-items-center">
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox" role="switch" id="appOIDCEnabled"
-                                           name="oidc_enabled" {{if .OIDCEnabled}}checked{{end}}>
-                                    <label class="form-check-label" for="appOIDCEnabled">
-                                        <span class="small text-muted">Enable OIDC Provider</span>
-                                    </label>
-                                    <div class="form-text">Expose OIDC endpoints so this application can act as an identity provider.</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
 
                     <!-- SMS 2FA & Trusted Devices -->
                     <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
@@ -248,9 +215,81 @@
                         </div>
                     </div>
 
+                    <!-- Password Policy -->
+                    <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <h6 class="fw-semibold mb-0"><i class="bi bi-file-lock me-2"></i>Password Policy</h6>
+                            <select class="form-select form-select-sm" id="pwPresetSelect" name="pw_preset" style="width:auto;" title="Policy preset">
+                                <option value="custom">Custom</option>
+                                <option value="nist">NIST 800-63B</option>
+                                <option value="pci">PCI-DSS</option>
+                            </select>
+                        </div>
+                        <p class="small text-muted mb-2" id="pwPresetNote">Custom keeps the current values.</p>
+                        <div class="d-flex flex-wrap align-items-end gap-4 mb-2">
+                            <div class="form-check mb-0">
+                                <input class="form-check-input" type="checkbox" id="appPwBreachCheck" name="pw_breach_check_enabled" {{if .PwBreachCheckEnabled}}checked{{end}}>
+                                <label class="form-check-label small" for="appPwBreachCheck">Reject breached passwords (Have I Been Pwned)</label>
+                            </div>
+                            <div>
+                                <label for="appPwBreachMinCount" class="form-label mb-1 small text-muted">Minimum breach count</label>
+                                <input type="number" class="form-control form-control-sm" id="appPwBreachMinCount" name="pw_breach_min_count"
+                                       value="{{if .PwBreachMinCount}}{{.PwBreachMinCount}}{{else}}1{{end}}" min="1" max="1000" style="width:8rem;">
+                            </div>
+                        </div>
+                        <p class="small text-muted mb-2">When enabled, registration and password changes check the password against the Pwned Passwords range API with k-anonymity: only the first five characters of its SHA-1 leave the server and the returned suffixes are compared locally. Off by default; if the API is unreachable the password is allowed and the failure is logged.</p>
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label for="appPwMinLength" class="form-label small text-muted">Min Length</label>
+                                <input type="number" class="form-control" id="appPwMinLength" name="pw_min_length"
+                                       value="{{if .PwMinLength}}{{.PwMinLength}}{{else}}8{{end}}" min="1" max="128">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="appPwMaxLength" class="form-label small text-muted">Max Length</label>
+                                <input type="number" class="form-control" id="appPwMaxLength" name="pw_max_length"
+                                       value="{{if .PwMaxLength}}{{.PwMaxLength}}{{else}}128{{end}}" min="1" max="1024">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="appPwHistoryCount" class="form-label small text-muted">Password History</label>
+                                <input type="number" class="form-control" id="appPwHistoryCount" name="pw_history_count"
+                                       value="{{.PwHistoryCount}}" min="0" max="24" placeholder="0 = disabled">
+                                <div class="form-text">Prevent reuse of last N passwords (0 = disabled).</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="appPwMaxAgeDays" class="form-label small text-muted">Max Age (days)</label>
+                                <input type="number" class="form-control" id="appPwMaxAgeDays" name="pw_max_age_days"
+                                       value="{{.PwMaxAgeDays}}" min="0" placeholder="0 = never">
+                                <div class="form-text">Days before password expires (0 = never).</div>
+                            </div>
+                            <div class="col-12">
+                                <p class="form-label small text-muted mb-2">Complexity Requirements</p>
+                                <div class="d-flex flex-wrap gap-4">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="appPwRequireUpper"
+                                               name="pw_require_upper" {{if .PwRequireUpper}}checked{{end}}>
+                                        <label class="form-check-label small text-muted" for="appPwRequireUpper">Require Uppercase</label>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="appPwRequireLower"
+                                               name="pw_require_lower" {{if .PwRequireLower}}checked{{end}}>
+                                        <label class="form-check-label small text-muted" for="appPwRequireLower">Require Lowercase</label>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="appPwRequireDigit"
+                                               name="pw_require_digit" {{if .PwRequireDigit}}checked{{end}}>
+                                        <label class="form-check-label small text-muted" for="appPwRequireDigit">Require Digit</label>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="appPwRequireSymbol"
+                                               name="pw_require_symbol" {{if .PwRequireSymbol}}checked{{end}}>
+                                        <label class="form-check-label small text-muted" for="appPwRequireSymbol">Require Symbol</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <!-- ── Security ────────────────────────────────────────── -->
                 <div class="tab-pane fade" id="tab-security" role="tabpanel" aria-labelledby="tab-security-btn">
                     <p class="small text-muted mb-3">Override brute-force protection settings for this application. When a section is toggled off, the system defaults (shown as pre-filled values) are used.</p>
 
@@ -382,46 +421,19 @@
                             </div>
                         </div>
                     </div>
-                </div>
-
-                <!-- ── Customization ───────────────────────────────────── -->
-                <div class="tab-pane fade" id="tab-custom" role="tabpanel" aria-labelledby="tab-custom-btn">
-
-                    <!-- Login Page Branding -->
-                    <div class="border rounded p-3 mb-3 bg-body-secondary bg-opacity-50">
-                        <h6 class="fw-semibold mb-3"><i class="bi bi-palette me-2"></i>Login Page Branding</h6>
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label for="appLoginLogoURL" class="form-label small text-muted">Logo URL</label>
-                                <input type="text" class="form-control" id="appLoginLogoURL" name="login_logo_url"
-                                       value="{{.LoginLogoURL}}" placeholder="https://example.com/logo.png">
-                                <div class="form-text">URL of the logo shown on the login page.</div>
-                            </div>
-                            <div class="col-md-6">
-                                <label for="appLoginDisplayName" class="form-label small text-muted">Display Name</label>
-                                <input type="text" class="form-control" id="appLoginDisplayName" name="login_display_name"
-                                       value="{{.LoginDisplayName}}" placeholder="Falls back to application name">
-                                <div class="form-text">Name displayed on the login page. Defaults to application name if empty.</div>
-                            </div>
-                            <div class="col-md-3">
-                                <label for="appLoginPrimaryColor" class="form-label small text-muted">Primary Color</label>
-                                <input type="text" class="form-control" id="appLoginPrimaryColor" name="login_primary_color"
-                                       value="{{.LoginPrimaryColor}}" placeholder="#4f46e5">
-                                <div class="form-text">Hex color code for the primary brand color.</div>
-                            </div>
-                            <div class="col-md-3">
-                                <label for="appLoginSecondaryColor" class="form-label small text-muted">Secondary Color</label>
-                                <input type="text" class="form-control" id="appLoginSecondaryColor" name="login_secondary_color"
-                                       value="{{.LoginSecondaryColor}}" placeholder="#7c3aed">
-                                <div class="form-text">Hex color code for the secondary brand color.</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Rate Limits -->
-                    <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
-                        <h6 class="fw-semibold mb-2"><i class="bi bi-speedometer2 me-2"></i>Rate Limits</h6>
+<!-- Rate Limits -->
+<div class="border rounded p-3 mb-3 bg-body-secondary bg-opacity-50">
+    <div class="d-flex align-items-start justify-content-between gap-2">
+        <div>
+            <h6 class="fw-semibold mb-1"><i class="bi bi-speedometer2 me-2"></i>Rate Limits
+                {{if or .RLLoginPerMin .RLRegisterPerMin .RL2FAPerMin .RLAPIPerMin}}<span class="badge text-bg-success ms-1">Custom limits</span>{{else}}<span class="badge text-bg-secondary ms-1">Using defaults</span>{{end}}
+            </h6>
                         <p class="small text-muted mb-3">Requests per minute per client IP. Leave a field empty to keep the compiled-in default for that limiter class. An override replaces the limit for every endpoint in the class and uses a 60-second window; lockout thresholds are unchanged.</p>
+        </div>
+        <button class="btn btn-sm btn-outline-secondary text-nowrap" type="button" data-bs-toggle="collapse"
+                data-bs-target="#rateLimitsBody" aria-expanded="false" aria-controls="rateLimitsBody">Configure</button>
+    </div>
+    <div class="collapse mt-3" id="rateLimitsBody">
                         <div class="row g-3">
                             <div class="col-md-3">
                                 <label for="appRlLogin" class="form-label small text-muted">Login</label>
@@ -448,24 +460,48 @@
                                 <div class="form-text">Refresh, password reset, magic link, SSO and passkey login; defaults are per endpoint</div>
                             </div>
                         </div>
-                    </div>
+    </div>
+</div>
+                </div>
 
-                    <!-- Audit Retention -->
-                    <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
-                        <h6 class="fw-semibold mb-2"><i class="bi bi-archive me-2"></i>Audit Retention</h6>
-                        <div class="row g-3 align-items-end">
-                            <div class="col-md-4">
-                                <label for="appAuditRetentionDays" class="form-label small text-muted">Retention (days)</label>
-                                <input type="number" class="form-control" id="appAuditRetentionDays" name="audit_retention_days"
-                                       value="{{.AuditRetentionDays}}" min="1" max="3650" placeholder="global default">
-                                <div class="form-text">Days activity logs for this application are kept. Empty = global preset or severity defaults (1–3650).</div>
+<!-- ── Email ─────────────────────────────────────────────── -->
+<div class="tab-pane fade" id="tab-email" role="tabpanel" aria-labelledby="tab-email-btn">
+
+<!-- Email Action Link Paths -->
+<div class="border rounded p-3 mb-3 bg-body-secondary bg-opacity-50">
+                            <p class="form-label small text-muted mb-2"><i class="bi bi-link-45deg me-1"></i>Email Action Link Paths <span class="text-secondary fw-normal">(optional — leave empty to use system defaults)</span></p>
+                            <div class="row g-2">
+                                <div class="col-md-4">
+                                    <label for="appResetPasswordPath" class="form-label small text-muted">Password Reset Path</label>
+                                    <input type="text" class="form-control" id="appResetPasswordPath" name="reset_password_path"
+                                           value="{{.ResetPasswordPath}}" placeholder="/reset-password">
+                                    <div class="form-text">Default: <code>/reset-password</code></div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="appMagicLinkPath" class="form-label small text-muted">Magic Link Path</label>
+                                    <input type="text" class="form-control" id="appMagicLinkPath" name="magic_link_path"
+                                           value="{{.MagicLinkPath}}" placeholder="/magic-link">
+                                    <div class="form-text">Default: <code>/magic-link</code></div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="appVerifyEmailPath" class="form-label small text-muted">Email Verification Path</label>
+                                    <input type="text" class="form-control" id="appVerifyEmailPath" name="verify_email_path"
+                                           value="{{.VerifyEmailPath}}" placeholder="/verify-email">
+                                    <div class="form-text">Default: <code>/verify-email</code></div>
+                                </div>
                             </div>
-                        </div>
-                    </div>
+</div>
 
-                    <!-- Email Bounce Ingestion -->
-                    <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
-                        <h6 class="fw-semibold mb-2"><i class="bi bi-envelope-exclamation me-2"></i>Email Bounce Ingestion</h6>
+<!-- Email Bounce Ingestion -->
+<div class="border rounded p-3 mb-3 bg-body-secondary bg-opacity-50">
+    <div class="d-flex align-items-start justify-content-between gap-2">
+        <h6 class="fw-semibold mb-1"><i class="bi bi-envelope-exclamation me-2"></i>Email Bounce Ingestion
+            {{if or .EmailIngestSESTopicARN .EmailIngestSendGridKey .EmailIngestPostmarkConfigured}}<span class="badge text-bg-success ms-1">Configured</span>{{else}}<span class="badge text-bg-secondary ms-1">Not configured</span>{{end}}
+        </h6>
+        <button class="btn btn-sm btn-outline-secondary text-nowrap" type="button" data-bs-toggle="collapse"
+                data-bs-target="#emailIngestBody" aria-expanded="{{if or .EmailIngestSESTopicARN .EmailIngestSendGridKey .EmailIngestPostmarkConfigured}}true{{else}}false{{end}}" aria-controls="emailIngestBody">Configure</button>
+    </div>
+    <div class="collapse{{if or .EmailIngestSESTopicARN .EmailIngestSendGridKey .EmailIngestPostmarkConfigured}} show{{end}} mt-3" id="emailIngestBody">
                         <p class="small text-muted mb-3">Provider webhooks at <code>/webhooks/email/{ses|sendgrid|postmark}/{app_id}</code> add reports to the suppression list. Hard bounces and complaints are permanent; soft bounces are suppressed after the threshold within the window (the suppression then expires after the last value); dropped events are recorded for manual review. Leave a credential empty to keep it unconfigured (the Postmark token is stored hashed and never shown again).</p>
                         <div class="row g-3">
                             <div class="col-md-6">
@@ -506,11 +542,19 @@
                                 <div class="form-text">Expiry after suppression.</div>
                             </div>
                         </div>
-                    </div>
+    </div>
+</div>
 
-                    <!-- Self-hosted SMTP DSN/ARF mailbox -->
-                    <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
-                        <h6 class="fw-semibold mb-2"><i class="bi bi-mailbox2 me-2"></i>DSN / ARF Mailbox (self-hosted SMTP)</h6>
+<!-- Self-hosted SMTP DSN/ARF mailbox -->
+<div class="border rounded p-3 mb-3 bg-body-secondary bg-opacity-50">
+    <div class="d-flex align-items-start justify-content-between gap-2">
+        <h6 class="fw-semibold mb-1"><i class="bi bi-mailbox2 me-2"></i>DSN / ARF Mailbox (self-hosted SMTP)
+            {{if .EmailDSNEnabled}}<span class="badge text-bg-success ms-1">Enabled</span>{{else}}<span class="badge text-bg-secondary ms-1">Not configured</span>{{end}}
+        </h6>
+        <button class="btn btn-sm btn-outline-secondary text-nowrap" type="button" data-bs-toggle="collapse"
+                data-bs-target="#emailDsnBody" aria-expanded="{{if .EmailDSNEnabled}}true{{else}}false{{end}}" aria-controls="emailDsnBody">Configure</button>
+    </div>
+    <div class="collapse{{if .EmailDSNEnabled}} show{{end}} mt-3" id="emailDsnBody">
                         <p class="small text-muted mb-3">Reads Delivery Status Notifications (RFC 3464) and abuse reports (RFC 5965) from a mailbox and applies the same suppression rules as the provider webhooks. The IMAP password is encrypted at rest with the webhook keyring and never shown again; a Maildir path can be used instead of IMAP. Processed messages are marked seen, never deleted.</p>
                         <div class="row g-3">
                             <div class="col-12">
@@ -542,86 +586,91 @@
                             </div>
                         </div>
                         <p class="small text-muted mt-2 mb-0">Poll interval and mailbox name are process settings: <code>EMAIL_DSN_POLL_INTERVAL_MINUTES</code> (default 5) and <code>EMAIL_DSN_MAILBOX</code> (default <code>INBOX</code>). Setting the password needs <code>WEBHOOK_SECRET_ENCRYPTION_KEY</code>.</p>
-                    </div>
+    </div>
+</div>
 
-                    <!-- Password Policy -->
-                    <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
-                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                            <h6 class="fw-semibold mb-0"><i class="bi bi-file-lock me-2"></i>Password Policy</h6>
-                            <select class="form-select form-select-sm" id="pwPresetSelect" name="pw_preset" style="width:auto;" title="Policy preset">
-                                <option value="custom">Custom</option>
-                                <option value="nist">NIST 800-63B</option>
-                                <option value="pci">PCI-DSS</option>
-                            </select>
-                        </div>
-                        <p class="small text-muted mb-2" id="pwPresetNote">Custom keeps the current values.</p>
-                        <div class="d-flex flex-wrap align-items-end gap-4 mb-2">
-                            <div class="form-check mb-0">
-                                <input class="form-check-input" type="checkbox" id="appPwBreachCheck" name="pw_breach_check_enabled" {{if .PwBreachCheckEnabled}}checked{{end}}>
-                                <label class="form-check-label small" for="appPwBreachCheck">Reject breached passwords (Have I Been Pwned)</label>
-                            </div>
-                            <div>
-                                <label for="appPwBreachMinCount" class="form-label mb-1 small text-muted">Minimum breach count</label>
-                                <input type="number" class="form-control form-control-sm" id="appPwBreachMinCount" name="pw_breach_min_count"
-                                       value="{{if .PwBreachMinCount}}{{.PwBreachMinCount}}{{else}}1{{end}}" min="1" max="1000" style="width:8rem;">
-                            </div>
-                        </div>
-                        <p class="small text-muted mb-2">When enabled, registration and password changes check the password against the Pwned Passwords range API with k-anonymity: only the first five characters of its SHA-1 leave the server and the returned suffixes are compared locally. Off by default; if the API is unreachable the password is allowed and the failure is logged.</p>
+                    <p class="small text-muted mb-0">Email servers and templates are managed on their own pages:
+                        <a href="/gui/email-servers">Email Servers</a> · <a href="/gui/email-templates">Email Templates</a>.</p>
+</div>
+
+<!-- ── Branding ──────────────────────────────────────────── -->
+<div class="tab-pane fade" id="tab-branding" role="tabpanel" aria-labelledby="tab-branding-btn">
+
+                    <!-- Login Page Branding -->
+                    <div class="border rounded p-3 mb-3 bg-body-secondary bg-opacity-50">
+                        <h6 class="fw-semibold mb-3"><i class="bi bi-palette me-2"></i>Login Page Branding</h6>
                         <div class="row g-3">
-                            <div class="col-md-3">
-                                <label for="appPwMinLength" class="form-label small text-muted">Min Length</label>
-                                <input type="number" class="form-control" id="appPwMinLength" name="pw_min_length"
-                                       value="{{if .PwMinLength}}{{.PwMinLength}}{{else}}8{{end}}" min="1" max="128">
+                            <div class="col-md-6">
+                                <label for="appLoginLogoURL" class="form-label small text-muted">Logo URL</label>
+                                <input type="text" class="form-control" id="appLoginLogoURL" name="login_logo_url"
+                                       value="{{.LoginLogoURL}}" placeholder="https://example.com/logo.png">
+                                <div class="form-text">URL of the logo shown on the login page.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="appLoginDisplayName" class="form-label small text-muted">Display Name</label>
+                                <input type="text" class="form-control" id="appLoginDisplayName" name="login_display_name"
+                                       value="{{.LoginDisplayName}}" placeholder="Falls back to application name">
+                                <div class="form-text">Name displayed on the login page. Defaults to application name if empty.</div>
                             </div>
                             <div class="col-md-3">
-                                <label for="appPwMaxLength" class="form-label small text-muted">Max Length</label>
-                                <input type="number" class="form-control" id="appPwMaxLength" name="pw_max_length"
-                                       value="{{if .PwMaxLength}}{{.PwMaxLength}}{{else}}128{{end}}" min="1" max="1024">
+                                <label for="appLoginPrimaryColor" class="form-label small text-muted">Primary Color</label>
+                                <input type="text" class="form-control" id="appLoginPrimaryColor" name="login_primary_color"
+                                       value="{{.LoginPrimaryColor}}" placeholder="#4f46e5">
+                                <div class="form-text">Hex color code for the primary brand color.</div>
                             </div>
                             <div class="col-md-3">
-                                <label for="appPwHistoryCount" class="form-label small text-muted">Password History</label>
-                                <input type="number" class="form-control" id="appPwHistoryCount" name="pw_history_count"
-                                       value="{{.PwHistoryCount}}" min="0" max="24" placeholder="0 = disabled">
-                                <div class="form-text">Prevent reuse of last N passwords (0 = disabled).</div>
+                                <label for="appLoginSecondaryColor" class="form-label small text-muted">Secondary Color</label>
+                                <input type="text" class="form-control" id="appLoginSecondaryColor" name="login_secondary_color"
+                                       value="{{.LoginSecondaryColor}}" placeholder="#7c3aed">
+                                <div class="form-text">Hex color code for the secondary brand color.</div>
                             </div>
-                            <div class="col-md-3">
-                                <label for="appPwMaxAgeDays" class="form-label small text-muted">Max Age (days)</label>
-                                <input type="number" class="form-control" id="appPwMaxAgeDays" name="pw_max_age_days"
-                                       value="{{.PwMaxAgeDays}}" min="0" placeholder="0 = never">
-                                <div class="form-text">Days before password expires (0 = never).</div>
-                            </div>
-                            <div class="col-12">
-                                <p class="form-label small text-muted mb-2">Complexity Requirements</p>
-                                <div class="d-flex flex-wrap gap-4">
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" role="switch" id="appPwRequireUpper"
-                                               name="pw_require_upper" {{if .PwRequireUpper}}checked{{end}}>
-                                        <label class="form-check-label small text-muted" for="appPwRequireUpper">Require Uppercase</label>
-                                    </div>
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" role="switch" id="appPwRequireLower"
-                                               name="pw_require_lower" {{if .PwRequireLower}}checked{{end}}>
-                                        <label class="form-check-label small text-muted" for="appPwRequireLower">Require Lowercase</label>
-                                    </div>
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" role="switch" id="appPwRequireDigit"
-                                               name="pw_require_digit" {{if .PwRequireDigit}}checked{{end}}>
-                                        <label class="form-check-label small text-muted" for="appPwRequireDigit">Require Digit</label>
-                                    </div>
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" role="switch" id="appPwRequireSymbol"
-                                               name="pw_require_symbol" {{if .PwRequireSymbol}}checked{{end}}>
-                                        <label class="form-check-label small text-muted" for="appPwRequireSymbol">Require Symbol</label>
-                                    </div>
+                        </div>
+                    </div>
+</div>
+
+<!-- ── Advanced ───────────────────────────────────────────── -->
+<div class="tab-pane fade" id="tab-advanced" role="tabpanel" aria-labelledby="tab-advanced-btn">
+
+                    <!-- OIDC -->
+                    <div class="border rounded p-3 mb-3 bg-body-secondary bg-opacity-50">
+                        <h6 class="fw-semibold mb-3"><i class="bi bi-diagram-3 me-2"></i>OpenID Connect (OIDC) Provider</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6 d-flex align-items-center">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="appOIDCEnabled"
+                                           name="oidc_enabled" {{if .OIDCEnabled}}checked{{end}}>
+                                    <label class="form-check-label" for="appOIDCEnabled">
+                                        <span class="small text-muted">Enable OIDC Provider</span>
+                                    </label>
+                                    <div class="form-text">Expose OIDC endpoints so this application can act as an identity provider.</div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                </div>
-
-                <!-- ── Advanced ────────────────────────────────────────── -->
-                <div class="tab-pane fade" id="tab-advanced" role="tabpanel" aria-labelledby="tab-advanced-btn">
+<!-- Audit Retention -->
+<div class="border rounded p-3 mb-3 bg-body-secondary bg-opacity-50">
+    <div class="d-flex align-items-start justify-content-between gap-2">
+        <div>
+            <h6 class="fw-semibold mb-1"><i class="bi bi-archive me-2"></i>Audit Retention
+                {{if .AuditRetentionDays}}<span class="badge text-bg-success ms-1">Custom</span>{{else}}<span class="badge text-bg-secondary ms-1">Global preset</span>{{end}}
+            </h6>
+            <p class="small text-muted mb-0">How long activity logs for this application are kept. Empty uses the global preset or the per-severity defaults.</p>
+        </div>
+        <button class="btn btn-sm btn-outline-secondary text-nowrap" type="button" data-bs-toggle="collapse"
+                data-bs-target="#auditRetentionBody" aria-expanded="{{if .AuditRetentionDays}}true{{else}}false{{end}}" aria-controls="auditRetentionBody">Set retention</button>
+    </div>
+    <div class="collapse{{if .AuditRetentionDays}} show{{end}} mt-3" id="auditRetentionBody">
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-4">
+                                <label for="appAuditRetentionDays" class="form-label small text-muted">Retention (days)</label>
+                                <input type="number" class="form-control" id="appAuditRetentionDays" name="audit_retention_days"
+                                       value="{{.AuditRetentionDays}}" min="1" max="3650" placeholder="global default">
+                                <div class="form-text">Days activity logs for this application are kept. Empty = global preset or severity defaults (1–3650).</div>
+                            </div>
+                        </div>
+    </div>
+</div>
 
                     <!-- Token Lifetimes -->
                     <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
@@ -642,9 +691,7 @@
                             </div>
                         </div>
                     </div>
-
-                </div>
-
+</div>
             </div><!-- /tab-content -->
 
             <!-- Submit / Cancel — always visible outside the tabs -->

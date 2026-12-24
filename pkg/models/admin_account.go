@@ -18,6 +18,10 @@ type AdminAccount struct {
 	CreatedAt    time.Time  `gorm:"autoCreateTime" json:"created_at"`
 	UpdatedAt    time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
 	LastLoginAt  *time.Time `json:"last_login_at"`
+	// IsSuperAdmin marks an admin with access to every organisation. Existing admin
+	// accounts become super-admins in v2.0; org-scoped admins will be created with false
+	// and an AdminOrgMembership row.
+	IsSuperAdmin bool `gorm:"not null;default:true" json:"is_super_admin"`
 
 	// Two-Factor Authentication fields
 	TwoFAEnabled       bool           `gorm:"default:false" json:"two_fa_enabled"`

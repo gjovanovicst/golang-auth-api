@@ -321,11 +321,47 @@ func (h *GUIHandler) TenantList(c *gin.Context) {
 // TenantCreateForm returns the empty create form HTML fragment for HTMX.
 // GET /gui/tenants/new
 func (h *GUIHandler) TenantCreateForm(c *gin.Context) {
-	type formData struct {
+	organizations, err := h.Repo.ListAllOrganizations()
+	if err != nil {
+		c.String(http.StatusInternalServerError,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to load organizations.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
+
+	type organizationOption struct {
 		ID   string
 		Name string
 	}
-	c.HTML(http.StatusOK, "tenant_form", formData{})
+	options := make([]organizationOption, 0, len(organizations))
+	for _, organization := range organizations {
+		options = append(options, organizationOption{
+			ID:   organization.ID.String(),
+			Name: organization.Name,
+		})
+	}
+
+	selectedOrganization := models.DefaultOrganizationID
+	foundDefault := false
+	for _, option := range options {
+		if option.ID == selectedOrganization {
+			foundDefault = true
+			break
+		}
+	}
+	if !foundDefault && len(options) > 0 {
+		selectedOrganization = options[0].ID
+	}
+
+	type formData struct {
+		ID             string
+		Name           string
+		OrganizationID string
+		Organizations  []organizationOption
+	}
+	c.HTML(http.StatusOK, "tenant_form", formData{
+		OrganizationID: selectedOrganization,
+		Organizations:  options,
+	})
 }
 
 // TenantCreate handles creating a new tenant.
@@ -338,7 +374,23 @@ func (h *GUIHandler) TenantCreate(c *gin.Context) {
 		return
 	}
 
-	tenant := &models.Tenant{Name: name}
+	organizationID := uuid.MustParse(models.DefaultOrganizationID)
+	if rawOrganizationID := strings.TrimSpace(c.PostForm("organization_id")); rawOrganizationID != "" {
+		parsed, parseErr := uuid.Parse(rawOrganizationID)
+		if parseErr != nil {
+			c.String(http.StatusBadRequest,
+				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid organization.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+			return
+		}
+		organizationID = parsed
+	}
+	if _, orgErr := h.Repo.GetOrganizationByID(organizationID.String()); orgErr != nil {
+		c.String(http.StatusBadRequest,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Organization not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
+
+	tenant := &models.Tenant{Name: name, OrganizationID: organizationID}
 	if err := h.Repo.CreateTenant(tenant); err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to create tenant. Please try again.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
@@ -361,13 +413,22 @@ func (h *GUIHandler) TenantEditForm(c *gin.Context) {
 		return
 	}
 
+	organizationName := ""
+	if organization, orgErr := h.Repo.GetOrganizationByID(tenant.OrganizationID.String()); orgErr == nil {
+		organizationName = organization.Name
+	}
+
 	type formData struct {
-		ID   string
-		Name string
+		ID               string
+		Name             string
+		OrganizationID   string
+		OrganizationName string
 	}
 	c.HTML(http.StatusOK, "tenant_form", formData{
-		ID:   tenant.ID.String(),
-		Name: tenant.Name,
+		ID:               tenant.ID.String(),
+		Name:             tenant.Name,
+		OrganizationID:   tenant.OrganizationID.String(),
+		OrganizationName: organizationName,
 	})
 }
 

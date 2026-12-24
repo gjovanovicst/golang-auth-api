@@ -602,6 +602,11 @@ func main() {
 		adminRoutes.GET("/activity-logs/export", logHandler.ExportAllActivityLogs)
 
 		// Multi-tenancy Management
+		adminRoutes.POST("/organizations", adminHandler.CreateOrganization)
+		adminRoutes.GET("/organizations", adminHandler.ListOrganizations)
+		adminRoutes.GET("/organizations/:id", adminHandler.GetOrganization)
+		adminRoutes.PUT("/organizations/:id", adminHandler.UpdateOrganization)
+		adminRoutes.DELETE("/organizations/:id", adminHandler.DeleteOrganization)
 		adminRoutes.POST("/tenants", adminHandler.CreateTenant)
 		adminRoutes.GET("/tenants", adminHandler.ListTenants)
 		adminRoutes.POST("/apps", adminHandler.CreateApp)
@@ -744,6 +749,17 @@ func main() {
 			guiAuth.GET("/dashboard/stats", guiHandler.DashboardStats)
 			guiAuth.GET("/dashboard/activity", guiHandler.DashboardActivity)
 			guiAuth.GET("/logout", guiHandler.Logout)
+
+			// Organisation management (v2.0)
+			guiAuth.GET("/organizations", guiHandler.OrganizationPage)
+			guiAuth.GET("/organizations/list", guiHandler.OrganizationList)
+			guiAuth.GET("/organizations/new", guiHandler.OrganizationCreateForm)
+			guiAuth.POST("/organizations", guiHandler.OrganizationCreate)
+			guiAuth.GET("/organizations/form-cancel", guiHandler.OrganizationFormCancel)
+			guiAuth.GET("/organizations/:id/edit", guiHandler.OrganizationEditForm)
+			guiAuth.PUT("/organizations/:id", guiHandler.OrganizationUpdate)
+			guiAuth.GET("/organizations/:id/delete", guiHandler.OrganizationDeleteConfirm)
+			guiAuth.DELETE("/organizations/:id", guiHandler.OrganizationDelete)
 
 			// Tenant management
 			guiAuth.GET("/tenants", guiHandler.TenantPage)

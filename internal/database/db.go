@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gjovanovicst/auth_api/pkg/models"
+	"github.com/google/uuid"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -185,6 +186,7 @@ func MigrateDatabase() {
 	// NOTE: For critical migrations (like adding NOT NULL columns to existing tables),
 	// use manually applied SQL migrations via scripts/migrate.sh BEFORE running the app.
 	err := DB.AutoMigrate(
+		&models.Organization{},        // Top-level tenancy/admin boundary (v2.0)
 		&models.Tenant{},              // Multi-tenancy root (must precede Application)
 		&models.Application{},         // Applications/tenants (referenced by many models)
 		&models.OAuthProviderConfig{}, // Per-app OAuth provider credentials
@@ -193,6 +195,7 @@ func MigrateDatabase() {
 		&models.ActivityLog{},
 		&models.SchemaMigration{},    // Migration tracking table
 		&models.AdminAccount{},       // Admin GUI accounts
+		&models.AdminOrgMembership{}, // Org-scoped admin memberships (v2.0)
 		&models.ApiKey{},             // API keys (admin + per-app)
 		&models.SystemSetting{},      // System settings (DB-backed config)
 		&models.EmailServerConfig{},  // Per-app SMTP configuration
@@ -219,6 +222,19 @@ func MigrateDatabase() {
 		log.Printf("GORM AutoMigrate Warning: %v. This might be expected if manual SQL migration is pending.", err)
 		// We don't Fatalf here because sometimes GORM conflicts with complex manual migrations
 		// log.Fatalf("Failed to migrate database: %v", err)
+	}
+
+	// The SQL migration creates the default organisation from the default tenant; ensure
+	// it also exists on AutoMigrate-only databases so tenant creation with the default
+	// organisation id works before any SQL migration is applied.
+	defaultOrgID := uuid.MustParse(models.DefaultOrganizationID)
+	defaultOrg := models.Organization{
+		ID:          defaultOrgID,
+		Name:        "Default Organization",
+		Description: "Default organization",
+	}
+	if orgErr := DB.Where("id = ?", defaultOrgID).FirstOrCreate(&defaultOrg).Error; orgErr != nil {
+		log.Printf("GORM AutoMigrate Warning: could not ensure default organization: %v", orgErr)
 	}
 
 	log.Println("Database migration check completed!")

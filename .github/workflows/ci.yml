@@ -206,6 +206,7 @@ jobs:
       REDIS_ADDR: localhost:6382
       PORT: 8080
       BASE_URL: http://localhost:8080
+      ADMIN_API_KEY: e2e-admin-key
 
     steps:
       - name: Checkout code

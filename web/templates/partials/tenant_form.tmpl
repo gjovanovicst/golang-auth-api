@@ -16,12 +16,27 @@
               hx-target="#tenant-form-container"
               hx-swap="innerHTML">
             <div class="row g-3 align-items-end">
-                <div class="col-md-8">
+                <div class="col-md-5">
                     <label for="tenantName" class="form-label small text-muted">Tenant Name</label>
                     <input type="text" class="form-control" id="tenantName" name="name"
                            value="{{.Name}}" placeholder="Enter tenant name" required autofocus>
                 </div>
-                <div class="col-md-4 d-flex gap-2">
+                <div class="col-md-4">
+                    <label for="tenantOrganization" class="form-label small text-muted">Organization</label>
+                    {{if .ID}}
+                    <input type="text" class="form-control" id="tenantOrganization"
+                           value="{{.OrganizationName}}" disabled>
+                    <div class="form-text">A tenant cannot be moved between organizations.</div>
+                    {{else}}
+                    <select class="form-select" id="tenantOrganization" name="organization_id">
+                        {{range .Organizations}}
+                        <option value="{{.ID}}" {{if eq .ID $.OrganizationID}}selected{{end}}>{{.Name}}</option>
+                        {{end}}
+                    </select>
+                    <div class="form-text">The organization that owns this tenant. Defaults to the default organization.</div>
+                    {{end}}
+                </div>
+                <div class="col-md-3 d-flex gap-2">
                     <button type="submit" class="btn btn-primary">
                         <i class="bi bi-check-lg me-1"></i>{{if .ID}}Update{{else}}Create{{end}}
                     </button>

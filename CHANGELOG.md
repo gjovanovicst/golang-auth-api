@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Organisation foundation (v2.0, part 1 of [#88](https://github.com/gjovanovicst/golang-auth-api/issues/88))** — migration `20261227` adds the organisation layer above tenants: one organisation per existing tenant (the default tenant gets the well-known default organisation id), `tenants.organization_id`, `admin_accounts.is_super_admin` (existing admins become super-admins) and the `admin_org_memberships` table. New `/admin/organizations` CRUD API and an **Organizations** GUI page manage the top-level boundary; an organisation can only be deleted once it owns no tenants. Tenant creation accepts an optional organisation (API `organization_id`, GUI selector) and defaults to the default organisation; tenant lists and API responses show the owning organisation. A tenant cannot be moved between organisations. Org-scoped admin access, teams, org-level users and SCIM follow later in v2.0; user/application scoping is unchanged by this step.
+
 ## [1.3.0] - 2026-12-24
 
 ### Added

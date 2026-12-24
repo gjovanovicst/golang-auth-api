@@ -2848,6 +2848,150 @@
           "description": "Configure OAuth provider credentials (Google, GitHub, etc.) for an application\n\n`POST /admin/apps/{id}/oauth-config`"
         },
         {
+          "name": "List all organisations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations"
+              ]
+            }
+          },
+          "description": "Retrieve a paginated list of organisations with their tenant counts\n\n`GET /admin/organizations`"
+        },
+        {
+          "name": "Create an organisation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Create a top-level organisation that owns tenants (v2.0 tenancy)\n\n`POST /admin/organizations`"
+        },
+        {
+          "name": "Get an organisation",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Retrieve one organisation with its tenant count\n\n`GET /admin/organizations/{id}`"
+        },
+        {
+          "name": "Update an organisation",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Replace an organisation's name and description\n\n`PUT /admin/organizations/{id}`"
+        },
+        {
+          "name": "Delete an organisation",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Delete an organisation. Returns 409 while the organisation still owns tenants.\n\n`DELETE /admin/organizations/{id}`"
+        },
+        {
           "name": "List all tenants",
           "request": {
             "method": "GET",

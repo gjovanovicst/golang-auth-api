@@ -72,6 +72,15 @@ boot.
 database that was never touched by the SQL migration still gets the tables and indexes it
 needs — but seeding the default tenant/application still comes from the SQL file.
 
+`20261227_add_organizations.sql` (v2.0 tenancy, PR 1) adds the organisation layer above
+tenants: it creates `organizations`, adds `tenants.organization_id` and backfills one
+organisation per existing tenant (the default tenant gets the well-known default
+organisation id), adds `admin_accounts.is_super_admin` (all existing admins become
+super-admins) and creates `admin_org_memberships`. The migration is transactional and has
+a rollback script; `AutoMigrate` also creates the tables and the API ensures the default
+organisation exists, so a fresh development database works before the SQL migration is
+applied. User and application scoping is unchanged by this step.
+
 ## Checking the schema
 
 ```bash

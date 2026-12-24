@@ -142,6 +142,11 @@ export interface CreateOIDCClientRequest {
 	"require_consent"?: boolean;
 }
 
+export interface CreateOrganizationRequest {
+	"description"?: string;
+	"name": string;
+}
+
 export interface CreatePermissionRequest {
 	"action": string;
 	"description"?: string;
@@ -156,6 +161,7 @@ export interface CreateRoleRequest {
 
 export interface CreateTenantRequest {
 	"name": string;
+	"organization_id"?: string;
 }
 
 export interface CreateWebhookRequest {
@@ -483,6 +489,15 @@ export interface OIDCUserInfoResponse {
 	"sub"?: string;
 }
 
+export interface OrganizationResponse {
+	"created_at"?: string;
+	"description"?: string;
+	"id"?: string;
+	"name"?: string;
+	"tenant_count"?: number;
+	"updated_at"?: string;
+}
+
 export interface PaginationResponse {
 	"has_next"?: boolean;
 	"has_previous"?: boolean;
@@ -705,6 +720,7 @@ export interface TenantResponse {
 	"created_at"?: string;
 	"id"?: string;
 	"name"?: string;
+	"organization_id"?: string;
 	"updated_at"?: string;
 }
 
@@ -799,6 +815,11 @@ export interface UpdateOIDCClientRequest {
 	"pkce_required"?: boolean;
 	"redirect_uris"?: string;
 	"require_consent"?: boolean;
+}
+
+export interface UpdateOrganizationRequest {
+	"description"?: string;
+	"name": string;
 }
 
 export interface UpdatePasswordRequest {

@@ -142,6 +142,26 @@ func (h *Handler) Ingest(ctx context.Context, appID uuid.UUID, provider string, 
 	if err != nil {
 		return Summary{}, err
 	}
+
+	return h.applyEvents(appID, provider, cfg, events, now)
+}
+
+// ApplyEvents applies already-parsed events. The DSN/ARF mailbox reader uses it after
+// parsing a mailbox message; the classification and suppression rules are identical to
+// the webhook path.
+func (h *Handler) ApplyEvents(ctx context.Context, appID uuid.UUID, provider string, events []Event) (Summary, error) {
+	_ = ctx
+
+	now := h.now().UTC()
+	app, err := h.store.LoadApplication(appID)
+	if err != nil {
+		return Summary{}, err
+	}
+	cfg := ConfigFromApp(app, now)
+	return h.applyEvents(appID, strings.ToLower(strings.TrimSpace(provider)), cfg, events, now)
+}
+
+func (h *Handler) applyEvents(appID uuid.UUID, provider string, cfg Config, events []Event, now time.Time) (Summary, error) {
 	summary := Summary{Received: len(events)}
 
 	for _, event := range events {

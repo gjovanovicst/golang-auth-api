@@ -508,6 +508,42 @@
                         </div>
                     </div>
 
+                    <!-- Self-hosted SMTP DSN/ARF mailbox -->
+                    <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
+                        <h6 class="fw-semibold mb-2"><i class="bi bi-mailbox2 me-2"></i>DSN / ARF Mailbox (self-hosted SMTP)</h6>
+                        <p class="small text-muted mb-3">Reads Delivery Status Notifications (RFC 3464) and abuse reports (RFC 5965) from a mailbox and applies the same suppression rules as the provider webhooks. The IMAP password is encrypted at rest with the webhook keyring and never shown again; a Maildir path can be used instead of IMAP. Processed messages are marked seen, never deleted.</p>
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="emailDsnEnabled" name="email_dsn_enabled" {{if .EmailDSNEnabled}}checked{{end}}>
+                                    <label class="form-check-label small" for="emailDsnEnabled">Enable mailbox reader for this application</label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="emailDsnHost" class="form-label small text-muted">IMAP host</label>
+                                <input type="text" class="form-control" id="emailDsnHost" name="email_dsn_host" value="{{.EmailDSNHost}}" placeholder="mail.example.com">
+                            </div>
+                            <div class="col-md-2">
+                                <label for="emailDsnPort" class="form-label small text-muted">Port</label>
+                                <input type="number" class="form-control" id="emailDsnPort" name="email_dsn_port" value="{{if .EmailDSNPort}}{{.EmailDSNPort}}{{else}}993{{end}}" min="1" max="65535">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="emailDsnUsername" class="form-label small text-muted">Username</label>
+                                <input type="text" class="form-control" id="emailDsnUsername" name="email_dsn_username" value="{{.EmailDSNUsername}}" autocomplete="off">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="emailDsnPassword" class="form-label small text-muted">Password</label>
+                                <input type="password" class="form-control" id="emailDsnPassword" name="email_dsn_password" value="" autocomplete="new-password"
+                                       placeholder="{{if .EmailDSNPasswordConfigured}}configured — leave empty to keep{{else}}not configured{{end}}">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="emailDsnMaildirPath" class="form-label small text-muted">Maildir path (optional — replaces IMAP)</label>
+                                <input type="text" class="form-control" id="emailDsnMaildirPath" name="email_dsn_maildir_path" value="{{.EmailDSNMaildirPath}}" placeholder="/var/mail/dsn">
+                            </div>
+                        </div>
+                        <p class="small text-muted mt-2 mb-0">Poll interval and mailbox name are process settings: <code>EMAIL_DSN_POLL_INTERVAL_MINUTES</code> (default 5) and <code>EMAIL_DSN_MAILBOX</code> (default <code>INBOX</code>). Setting the password needs <code>WEBHOOK_SECRET_ENCRYPTION_KEY</code>.</p>
+                    </div>
+
                     <!-- Password Policy -->
                     <div class="border rounded p-3 bg-body-secondary bg-opacity-50">
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">

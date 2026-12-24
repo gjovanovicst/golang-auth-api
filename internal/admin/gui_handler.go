@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/internal/bruteforce"
 	"github.com/gjovanovicst/auth_api/internal/email"
+	emailingest "github.com/gjovanovicst/auth_api/internal/email/ingest"
 	"github.com/gjovanovicst/auth_api/internal/geoip"
 	healthpkg "github.com/gjovanovicst/auth_api/internal/health"
 	logService "github.com/gjovanovicst/auth_api/internal/log"
@@ -605,6 +606,13 @@ func (h *GUIHandler) AppCreateForm(c *gin.Context) {
 		EmailSoftBounceThreshold      int
 		EmailSoftBounceWindowHours    int
 		EmailSoftBounceExpiryDays     int
+		// Self-hosted DSN/ARF mailbox reader
+		EmailDSNEnabled            bool
+		EmailDSNHost               string
+		EmailDSNPort               int
+		EmailDSNUsername           string
+		EmailDSNMaildirPath        string
+		EmailDSNPasswordConfigured bool
 	}
 	c.HTML(http.StatusOK, "app_form", formData{
 		TwoFAEnabled: true, // Default: 2FA enabled for new apps
@@ -635,6 +643,7 @@ func (h *GUIHandler) AppCreateForm(c *gin.Context) {
 		EmailSoftBounceThreshold:   3,
 		EmailSoftBounceWindowHours: 24,
 		EmailSoftBounceExpiryDays:  30,
+		EmailDSNPort:               993,
 	})
 }
 
@@ -792,6 +801,9 @@ func (h *GUIHandler) AppCreate(c *gin.Context) {
 	if !h.saveEmailIngest(c, app.ID.String()) {
 		return
 	}
+	if !h.saveDSN(c, app.ID.String()) {
+		return
+	}
 
 	// Seed default RBAC roles for the new application (non-fatal on error)
 	_ = h.Repo.SeedDefaultRolesForApp(app.ID)
@@ -897,6 +909,13 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 		EmailSoftBounceThreshold      int
 		EmailSoftBounceWindowHours    int
 		EmailSoftBounceExpiryDays     int
+		// Self-hosted DSN/ARF mailbox reader
+		EmailDSNEnabled            bool
+		EmailDSNHost               string
+		EmailDSNPort               int
+		EmailDSNUsername           string
+		EmailDSNMaildirPath        string
+		EmailDSNPasswordConfigured bool
 	}
 
 	fd := formData{
@@ -949,6 +968,7 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 		EmailSoftBounceThreshold:   3,
 		EmailSoftBounceWindowHours: 24,
 		EmailSoftBounceExpiryDays:  30,
+		EmailDSNPort:               993,
 	}
 
 	// Email bounce ingestion configuration (secrets are write-only in the form)
@@ -967,6 +987,17 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 	if app.EmailSoftBounceExpiryDays > 0 {
 		fd.EmailSoftBounceExpiryDays = app.EmailSoftBounceExpiryDays
 	}
+
+	// Self-hosted DSN/ARF mailbox reader (password is write-only)
+	fd.EmailDSNEnabled = app.EmailDSNEnabled
+	fd.EmailDSNHost = app.EmailDSNHost
+	fd.EmailDSNPort = app.EmailDSNPort
+	if fd.EmailDSNPort <= 0 {
+		fd.EmailDSNPort = 993
+	}
+	fd.EmailDSNUsername = app.EmailDSNUsername
+	fd.EmailDSNMaildirPath = app.EmailDSNMaildirPath
+	fd.EmailDSNPasswordConfigured = len(app.EmailDSNPasswordEnc) > 0
 
 	// Saved rate-limit overrides (empty field = use the default)
 	if app.RLLoginPerMin != nil {
@@ -1218,6 +1249,9 @@ func (h *GUIHandler) AppUpdate(c *gin.Context) {
 	if !h.saveEmailIngest(c, id) {
 		return
 	}
+	if !h.saveDSN(c, id) {
+		return
+	}
 
 	c.Header("HX-Trigger", "appListRefresh")
 	c.String(http.StatusOK,
@@ -1354,6 +1388,41 @@ func parseBreachMinCount(raw string) int {
 		return 1
 	}
 	return value
+}
+
+// saveDSN stores the DSN/ARF mailbox reader block. A password is encrypted with the webhook
+// keyring; leaving the field empty keeps an existing password. The password is never
+// returned to the browser.
+func (h *GUIHandler) saveDSN(c *gin.Context, appID string) bool {
+	enabled := c.PostForm("email_dsn_enabled") == "on"
+	host := strings.TrimSpace(c.PostForm("email_dsn_host"))
+	port := 993
+	if value, err := strconv.Atoi(strings.TrimSpace(c.PostForm("email_dsn_port"))); err == nil && value >= 1 && value <= 65535 {
+		port = value
+	}
+	username := strings.TrimSpace(c.PostForm("email_dsn_username"))
+	maildirPath := strings.TrimSpace(c.PostForm("email_dsn_maildir_path"))
+
+	var encryptedPassword []byte
+	var keyVersion int16
+	if password := c.PostForm("email_dsn_password"); password != "" {
+		encrypted, version, err := emailingest.EncryptDSNPassword(password)
+		if err != nil {
+			c.String(http.StatusInternalServerError,
+				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Could not store the DSN mailbox password: `+
+					htmltemplate.HTMLEscapeString(err.Error())+`<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+			return false
+		}
+		encryptedPassword = encrypted
+		keyVersion = version
+	}
+
+	if err := h.Repo.UpdateAppDSN(appID, enabled, host, port, username, maildirPath, encryptedPassword, keyVersion); err != nil {
+		c.String(http.StatusInternalServerError,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to update the DSN mailbox settings.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return false
+	}
+	return true
 }
 
 // parseRateLimitOverride reads an optional per-minute limit. Empty or out-of-range input

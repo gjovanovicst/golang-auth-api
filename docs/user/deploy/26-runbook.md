@@ -342,6 +342,12 @@ which is easy to mistake for a broken restore.
   count.
 - **Email**: sending is synchronous per request path that triggers it (registration,
   reset, 2FA). A slow SMTP server slows those endpoints; keep the SMTP timeout short.
+- **DSN/ARF mailbox reader**: one goroutine polls every application with the reader
+  enabled every `EMAIL_DSN_POLL_INTERVAL_MINUTES` (default 5) in `EMAIL_DSN_MAILBOX`
+  (default `INBOX`). It fetches unseen messages (up to 2 MiB each), stores the events and
+  only then marks them seen; messages are never deleted, so give the mailbox its own
+  retention rule. IMAP password decryption needs `WEBHOOK_SECRET_ENCRYPTION_KEY`; Maildir
+  paths do not. Failures are logged and retried on the next tick.
 - **Activity logs**: rows expire through `expires_at`; the cleanup worker (guarded by
   `LOG_CLEANUP_ENABLED` / `LOG_CLEANUP_INTERVAL`) deletes what expired. Retention is
   resolved per row: application override (`applications.audit_retention_days`), then the

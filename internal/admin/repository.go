@@ -402,6 +402,23 @@ func (r *Repository) UpdateAppEmailIngest(id, sesTopicARN, sendgridKey string, p
 	return r.DB.Model(&models.Application{}).Where("id = ?", id).Updates(updates).Error
 }
 
+// UpdateAppDSN stores the DSN/ARF mailbox reader settings. passwordEnc nil keeps the
+// stored IMAP password; a new password replaces it together with its key version.
+func (r *Repository) UpdateAppDSN(id string, enabled bool, host string, port int, username, maildirPath string, passwordEnc []byte, keyVersion int16) error {
+	updates := map[string]interface{}{
+		"email_dsn_enabled":      enabled,
+		"email_dsn_host":         host,
+		"email_dsn_port":         port,
+		"email_dsn_username":     username,
+		"email_dsn_maildir_path": maildirPath,
+	}
+	if passwordEnc != nil {
+		updates["email_dsn_password_enc"] = passwordEnc
+		updates["email_dsn_password_key_version"] = keyVersion
+	}
+	return r.DB.Model(&models.Application{}).Where("id = ?", id).Updates(updates).Error
+}
+
 // UpdateAppRateLimits stores the per-application rate-limit overrides. A nil value clears
 // that override (the column becomes NULL and the limiter uses its compiled-in default).
 func (r *Repository) UpdateAppRateLimits(id string, login, register, twofa, api *int) error {

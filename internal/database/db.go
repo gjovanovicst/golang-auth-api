@@ -1,9 +1,11 @@
 package database
 
 import (
+	"database/sql"
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,6 +26,11 @@ func ConnectDatabase() {
 // ConnectDatabaseWithLogLevel connects with an explicit GORM log level. CLIs that
 // print their own prompts pass logger.Silent so SQL never buries the output.
 func ConnectDatabaseWithLogLevel(level logger.LogLevel) {
+	poolConfig, poolErr := connectionPoolConfigFromEnv()
+	if poolErr != nil {
+		log.Fatalf("Invalid database connection pool configuration: %v", poolErr)
+	}
+
 	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable TimeZone=UTC",
 		os.Getenv("DB_HOST"),
 		os.Getenv("DB_USER"),
@@ -51,7 +58,109 @@ func ConnectDatabaseWithLogLevel(level logger.LogLevel) {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 
+	if sqlDB, sqlErr := DB.DB(); sqlErr != nil {
+		log.Fatalf("Failed to access the database connection pool: %v", sqlErr)
+	} else {
+		applyConnectionPool(sqlDB, poolConfig)
+	}
+	logConnectionPool(poolConfig)
 	log.Println("Database connected successfully!")
+}
+
+// ConnectionPoolConfig holds the optional *sql.DB pool limits. A zero value means "keep
+// the Go/database-driver default", so an installation that sets nothing behaves exactly as
+// before this feature existed: unlimited open connections, two idle.
+type ConnectionPoolConfig struct {
+	MaxOpenConns    int
+	MaxIdleConns    int
+	ConnMaxLifetime time.Duration
+	ConnMaxIdleTime time.Duration
+}
+
+// connectionPoolConfigFromEnv reads DB_MAX_OPEN_CONNS, DB_MAX_IDLE_CONNS,
+// DB_CONN_MAX_LIFETIME_MINUTES and DB_CONN_MAX_IDLE_TIME_MINUTES. Empty or zero leaves the
+// setting at its default; a negative or non-numeric value is a configuration error (the
+// caller refuses to start rather than silently using an unintended limit).
+func connectionPoolConfigFromEnv() (ConnectionPoolConfig, error) {
+	maxOpen, err := nonNegativeEnvInt("DB_MAX_OPEN_CONNS")
+	if err != nil {
+		return ConnectionPoolConfig{}, err
+	}
+	maxIdle, err := nonNegativeEnvInt("DB_MAX_IDLE_CONNS")
+	if err != nil {
+		return ConnectionPoolConfig{}, err
+	}
+	lifetimeMinutes, err := nonNegativeEnvInt("DB_CONN_MAX_LIFETIME_MINUTES")
+	if err != nil {
+		return ConnectionPoolConfig{}, err
+	}
+	idleMinutes, err := nonNegativeEnvInt("DB_CONN_MAX_IDLE_TIME_MINUTES")
+	if err != nil {
+		return ConnectionPoolConfig{}, err
+	}
+
+	return ConnectionPoolConfig{
+		MaxOpenConns:    maxOpen,
+		MaxIdleConns:    maxIdle,
+		ConnMaxLifetime: time.Duration(lifetimeMinutes) * time.Minute,
+		ConnMaxIdleTime: time.Duration(idleMinutes) * time.Minute,
+	}, nil
+}
+
+func nonNegativeEnvInt(key string) (int, error) {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return 0, nil
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < 0 {
+		return 0, fmt.Errorf("%s must be a non-negative integer, got %q", key, raw)
+	}
+	return value, nil
+}
+
+// applyConnectionPool applies the configured limits. Zero values are skipped so the
+// database/sql defaults remain in place.
+func applyConnectionPool(db *sql.DB, cfg ConnectionPoolConfig) {
+	if db == nil {
+		return
+	}
+	if cfg.MaxOpenConns > 0 {
+		db.SetMaxOpenConns(cfg.MaxOpenConns)
+	}
+	if cfg.MaxIdleConns > 0 {
+		db.SetMaxIdleConns(cfg.MaxIdleConns)
+	}
+	if cfg.ConnMaxLifetime > 0 {
+		db.SetConnMaxLifetime(cfg.ConnMaxLifetime)
+	}
+	if cfg.ConnMaxIdleTime > 0 {
+		db.SetConnMaxIdleTime(cfg.ConnMaxIdleTime)
+	}
+}
+
+// logConnectionPool records the effective limits at startup so an operator can confirm
+// what the process is running with (and compare db_connections_in_use against it).
+func logConnectionPool(cfg ConnectionPoolConfig) {
+	describeInt := func(value int) string {
+		if value <= 0 {
+			return "default"
+		}
+		return strconv.Itoa(value)
+	}
+	describeDuration := func(value time.Duration) string {
+		if value <= 0 {
+			return "default"
+		}
+		return value.String()
+	}
+
+	log.Printf("[database] connection pool: max_open=%s max_idle=%s conn_max_lifetime=%s conn_max_idle_time=%s",
+		describeInt(cfg.MaxOpenConns),
+		describeInt(cfg.MaxIdleConns),
+		describeDuration(cfg.ConnMaxLifetime),
+		describeDuration(cfg.ConnMaxIdleTime),
+	)
 }
 
 // gormLogLevelFromEnv maps GORM_LOG_LEVEL onto a GORM logger level.

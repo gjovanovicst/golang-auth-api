@@ -78,28 +78,28 @@ func ParseDSNMessage(raw []byte, now time.Time) ([]Event, error) {
 
 		partType, _, typeErr := mime.ParseMediaType(part.Header.Get("Content-Type"))
 		if typeErr != nil {
-			part.Close()
+			_ = part.Close()
 			continue
 		}
 
 		switch strings.ToLower(partType) {
 		case "message/delivery-status":
 			parsed, parseErr := parseDeliveryStatus(part, messageID, occurredAt)
-			part.Close()
+			_ = part.Close()
 			if parseErr != nil {
 				return events, parseErr
 			}
 			events = append(events, parsed...)
 		case "message/feedback-report":
 			parsed, parseErr := parseFeedbackReport(part, messageID, occurredAt)
-			part.Close()
+			_ = part.Close()
 			if parseErr != nil {
 				return events, parseErr
 			}
 			events = append(events, parsed...)
 		default:
 			_, _ = io.Copy(io.Discard, io.LimitReader(part, 1<<20))
-			part.Close()
+			_ = part.Close()
 		}
 	}
 

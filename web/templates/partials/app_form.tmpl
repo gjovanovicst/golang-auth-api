@@ -519,6 +519,18 @@
                             </select>
                         </div>
                         <p class="small text-muted mb-2" id="pwPresetNote">Custom keeps the current values.</p>
+                        <div class="d-flex flex-wrap align-items-end gap-4 mb-2">
+                            <div class="form-check mb-0">
+                                <input class="form-check-input" type="checkbox" id="appPwBreachCheck" name="pw_breach_check_enabled" {{if .PwBreachCheckEnabled}}checked{{end}}>
+                                <label class="form-check-label small" for="appPwBreachCheck">Reject breached passwords (Have I Been Pwned)</label>
+                            </div>
+                            <div>
+                                <label for="appPwBreachMinCount" class="form-label mb-1 small text-muted">Minimum breach count</label>
+                                <input type="number" class="form-control form-control-sm" id="appPwBreachMinCount" name="pw_breach_min_count"
+                                       value="{{if .PwBreachMinCount}}{{.PwBreachMinCount}}{{else}}1{{end}}" min="1" max="1000" style="width:8rem;">
+                            </div>
+                        </div>
+                        <p class="small text-muted mb-2">When enabled, registration and password changes check the password against the Pwned Passwords range API with k-anonymity: only the first five characters of its SHA-1 leave the server and the returned suffixes are compared locally. Off by default; if the API is unreachable the password is allowed and the failure is logged.</p>
                         <div class="row g-3">
                             <div class="col-md-3">
                                 <label for="appPwMinLength" class="form-label small text-muted">Min Length</label>

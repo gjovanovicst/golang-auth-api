@@ -1,12 +1,15 @@
 package user
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 	"unicode"
 
+	"github.com/gjovanovicst/auth_api/internal/breach"
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -151,4 +154,40 @@ func ResolveTokenTTLs(app *models.Application) (accessTTL, refreshTTL time.Durat
 	}
 
 	return accessTTL, refreshTTL
+}
+
+// PasswordBreachChecker screens a candidate password against a breach corpus and returns
+// whether it was found (and the observed count). Implemented by *breach.Checker.
+type PasswordBreachChecker interface {
+	Check(ctx context.Context, password string, minCount int) (bool, int, error)
+}
+
+// CheckPasswordBreach applies the per-application breached-password screening.
+//
+// It is a no-op when the application has the check disabled or when no checker is wired
+// (for example in tests or a CLI). When the corpus is unreachable the password is allowed
+// and the failure is logged: an upstream outage must not lock users out of registration or
+// password reset.
+func (s *Service) CheckPasswordBreach(password string, app *models.Application) error {
+	if app == nil || !app.PwBreachCheckEnabled || s.BreachChecker == nil {
+		return nil
+	}
+
+	minCount := app.PwBreachMinCount
+	if minCount <= 0 {
+		minCount = 1
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	breached, count, err := s.BreachChecker.Check(ctx, password, minCount)
+	if err != nil {
+		log.Printf("[password] breach check unavailable for app %s: %v (allowing password)", app.ID, err)
+		return nil
+	}
+	if breached {
+		return fmt.Errorf("%w (found %d times)", breach.ErrBreachedPassword, count)
+	}
+	return nil
 }

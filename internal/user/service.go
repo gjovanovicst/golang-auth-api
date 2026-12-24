@@ -48,6 +48,7 @@ type Service struct {
 	WebhookService    *webhook.Service      // Optional: if nil, webhook dispatch is skipped
 	SMSSender         sms.Sender            // Optional: if nil, SMS 2FA auto-send is skipped
 	GroupLogoutFunc   GroupLogoutFunc       // Optional: if non-nil, called after logout for SSO group propagation
+	BreachChecker     PasswordBreachChecker // Optional: screens passwords against a breach corpus when the app enables it
 }
 
 func NewService(r *Repository, es *emailpkg.Service, db *gorm.DB) *Service {
@@ -108,7 +109,7 @@ func (s *Service) RegisterUser(appID uuid.UUID, email, password string) (uuid.UU
 	// Load app for password policy
 	var app models.Application
 	if dbErr := s.DB.Select(
-		"pw_min_length, pw_max_length, pw_require_upper, pw_require_lower, pw_require_digit, pw_require_symbol, pw_history_count",
+		"pw_min_length, pw_max_length, pw_require_upper, pw_require_lower, pw_require_digit, pw_require_symbol, pw_history_count, pw_breach_check_enabled, pw_breach_min_count",
 	).First(&app, "id = ?", appID).Error; dbErr != nil {
 		app = models.Application{} // no policy configured — use defaults
 	}
@@ -116,6 +117,9 @@ func (s *Service) RegisterUser(appID uuid.UUID, email, password string) (uuid.UU
 	// Validate password against policy
 	if pErr := ValidatePasswordPolicy(password, &app); pErr != nil {
 		return uuid.UUID{}, errors.NewAppError(errors.ErrBadRequest, pErr.Error())
+	}
+	if bErr := s.CheckPasswordBreach(password, &app); bErr != nil {
+		return uuid.UUID{}, errors.NewAppError(errors.ErrBadRequest, bErr.Error())
 	}
 
 	// Hash password
@@ -601,7 +605,7 @@ func (s *Service) ConfirmPasswordReset(appID uuid.UUID, token, newPassword strin
 	// Load app for password policy
 	var app models.Application
 	if dbErr := s.DB.Select(
-		"pw_min_length, pw_max_length, pw_require_upper, pw_require_lower, pw_require_digit, pw_require_symbol, pw_history_count",
+		"pw_min_length, pw_max_length, pw_require_upper, pw_require_lower, pw_require_digit, pw_require_symbol, pw_history_count, pw_breach_check_enabled, pw_breach_min_count",
 	).First(&app, "id = ?", appID).Error; dbErr != nil {
 		app = models.Application{}
 	}
@@ -609,6 +613,9 @@ func (s *Service) ConfirmPasswordReset(appID uuid.UUID, token, newPassword strin
 	// Validate new password against policy
 	if pErr := ValidatePasswordPolicy(newPassword, &app); pErr != nil {
 		return uuid.UUID{}, errors.NewAppError(errors.ErrBadRequest, pErr.Error())
+	}
+	if bErr := s.CheckPasswordBreach(newPassword, &app); bErr != nil {
+		return uuid.UUID{}, errors.NewAppError(errors.ErrBadRequest, bErr.Error())
 	}
 
 	// Fetch user to check history
@@ -763,7 +770,7 @@ func (s *Service) UpdateUserPassword(appID uuid.UUID, userID string, req dto.Upd
 	// Load app for password policy
 	var app models.Application
 	if dbErr := s.DB.Select(
-		"pw_min_length, pw_max_length, pw_require_upper, pw_require_lower, pw_require_digit, pw_require_symbol, pw_history_count",
+		"pw_min_length, pw_max_length, pw_require_upper, pw_require_lower, pw_require_digit, pw_require_symbol, pw_history_count, pw_breach_check_enabled, pw_breach_min_count",
 	).First(&app, "id = ?", appID).Error; dbErr != nil {
 		app = models.Application{}
 	}
@@ -771,6 +778,9 @@ func (s *Service) UpdateUserPassword(appID uuid.UUID, userID string, req dto.Upd
 	// Validate new password against policy
 	if pErr := ValidatePasswordPolicy(req.NewPassword, &app); pErr != nil {
 		return errors.NewAppError(errors.ErrBadRequest, pErr.Error())
+	}
+	if bErr := s.CheckPasswordBreach(req.NewPassword, &app); bErr != nil {
+		return errors.NewAppError(errors.ErrBadRequest, bErr.Error())
 	}
 
 	// Check password history
@@ -822,7 +832,7 @@ func (s *Service) SetInitialPassword(appID uuid.UUID, userID string, newPassword
 	// Load app for password policy
 	var app models.Application
 	if dbErr := s.DB.Select(
-		"pw_min_length, pw_max_length, pw_require_upper, pw_require_lower, pw_require_digit, pw_require_symbol, pw_history_count",
+		"pw_min_length, pw_max_length, pw_require_upper, pw_require_lower, pw_require_digit, pw_require_symbol, pw_history_count, pw_breach_check_enabled, pw_breach_min_count",
 	).First(&app, "id = ?", appID).Error; dbErr != nil {
 		app = models.Application{}
 	}

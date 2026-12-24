@@ -99,6 +99,14 @@ character types, so its preset turns the four complexity switches on, remembers 
 four passwords and keeps the conservative 90-day expiry. Both presets are code constants
 (`internal/passwordpolicy`); a repository test reads this table and fails when it drifts.
 
+An optional **breached-password check** in the same block (off by default) rejects a
+password found in the Pwned Passwords corpus at or above a configurable count (default 1).
+Only the first five hex characters of the password's SHA-1 are sent to
+`api.pwnedpasswords.com` (k-anonymity) and the returned suffix list is compared locally;
+responses are cached in-process for 15 minutes. If the API is unreachable the password is
+allowed and the failure is logged, so an outage does not block registration or password
+reset. The NIST 800-63B preset assumes this check is enabled.
+
 ### OIDC client metadata and signing-key rotation
 
 The **OIDC Clients** page carries a card with three operations scoped to one application:

@@ -337,6 +337,11 @@ which is easy to mistake for a broken restore.
   global preset (`AUDIT_RETENTION_DAYS` in `system_settings`), then the severity defaults
   (`LOG_RETENTION_*`). The global preset and per-application overrides are edited in the
   GUI (Logs page and application form); saving one rewrites `expires_at` for its scope.
+- **Breached-password screening** (off by default per application): registration and
+  password changes call `api.pwnedpasswords.com` over HTTPS with the first five hex
+  characters of the candidate's SHA-1 (k-anonymity); responses are cached in-process for
+  15 minutes and failures fail open with a log line. Needs outbound HTTPS when enabled;
+  see [Admin GUI](25-admin-gui.md).
 
 ---
 

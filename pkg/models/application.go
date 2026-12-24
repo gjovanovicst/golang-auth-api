@@ -102,6 +102,11 @@ type Application struct {
 	PwRequireSymbol bool `gorm:"default:false" json:"pw_require_symbol"` // Require at least one special character
 	PwHistoryCount  int  `gorm:"default:0" json:"pw_history_count"`      // Number of previous passwords to remember (0 = disabled)
 	PwMaxAgeDays    int  `gorm:"default:0" json:"pw_max_age_days"`       // Days before password expires (0 = never)
+	// Breached-password screening: when enabled, registration and password changes are
+	// checked against the Pwned Passwords range API (k-anonymity; only a 5-char SHA-1
+	// prefix leaves the server). Off by default so existing applications are unchanged.
+	PwBreachCheckEnabled bool `gorm:"column:pw_breach_check_enabled;default:false" json:"pw_breach_check_enabled"`
+	PwBreachMinCount     int  `gorm:"column:pw_breach_min_count;default:1" json:"pw_breach_min_count"`
 
 	// Token TTL overrides — per-app token lifetimes (0 = use global env var defaults)
 	AccessTokenTTLMinutes int `gorm:"default:0" json:"access_token_ttl_minutes"` // Access token lifetime in minutes (0 = use ACCESS_TOKEN_EXPIRATION_MINUTES)

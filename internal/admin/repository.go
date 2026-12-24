@@ -293,6 +293,9 @@ type AppCustomizationSettings struct {
 	PwRequireSymbol bool
 	PwHistoryCount  int
 	PwMaxAgeDays    int
+	// Breached-password screening
+	PwBreachCheckEnabled bool
+	PwBreachMinCount     int
 	// Token TTL overrides (0 = use global defaults)
 	AccessTokenTTLMinutes int
 	RefreshTokenTTLHours  int
@@ -343,6 +346,9 @@ func (r *Repository) UpdateApp(id string, name string, description string, front
 		"pw_require_symbol": custom.PwRequireSymbol,
 		"pw_history_count":  custom.PwHistoryCount,
 		"pw_max_age_days":   custom.PwMaxAgeDays,
+		// Breached-password screening
+		"pw_breach_check_enabled": custom.PwBreachCheckEnabled,
+		"pw_breach_min_count":     custom.PwBreachMinCount,
 		// Token TTL overrides
 		"access_token_ttl_minutes": custom.AccessTokenTTLMinutes,
 		"refresh_token_ttl_hours":  custom.RefreshTokenTTLHours,

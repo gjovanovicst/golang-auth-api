@@ -118,7 +118,7 @@ table was added to the startup AutoMigrate list.
 
 ## v2.0 — Platform and intelligence
 
-**Planned** — milestone [`v2.0.0 — Platform and intelligence`](https://github.com/gjovanovicst/golang-auth-api/milestone/5), target 2027-12-31.
+**Planned** — milestone [`v2.0.0 — Platform and intelligence`](https://github.com/gjovanovicst/golang-auth-api/milestone/5), target 2027-12-31. Design record: [docs/design/v2-tenancy.md](docs/design/v2-tenancy.md).
 
 v2.0 is allowed to break: the tenancy schema changes and the meaning of `app_id` with it.
 Alongside that, the admin GUI gets an optional AI assistant that answers questions about
@@ -128,8 +128,9 @@ in the same MIT-licensed build — there is no paid tier and no feature gating.
 ### Tenancy and provisioning
 
 - 📋 **Organisation/team model above tenants** — design the hierarchy and v2.0 compatibility
-  plan ([#87](https://github.com/gjovanovicst/golang-auth-api/issues/87)); implement
-  organisations, teams and org-scoped admin access
+  plan ([#87](https://github.com/gjovanovicst/golang-auth-api/issues/87);
+  [design record](docs/design/v2-tenancy.md)); implement organisations, teams and
+  org-scoped admin access
   ([#88](https://github.com/gjovanovicst/golang-auth-api/issues/88)) — **breaking**,
   implementation blocked on the design.
 - 📋 **SCIM 2.0 Users and Groups provisioning**

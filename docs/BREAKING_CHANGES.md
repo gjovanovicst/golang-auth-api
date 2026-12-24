@@ -16,6 +16,38 @@ This document tracks all breaking changes in the Authentication API, providing c
 
 ---
 
+## Planned for v2.0 — Organisation-scoped identity
+
+The v2.0 tenancy change is announced here ahead of the release, per the roadmap rule that
+breaking changes are announced a minor version ahead. The full design is in
+[design/v2-tenancy.md](design/v2-tenancy.md); the implementation and the complete migration
+steps land with [#88](https://github.com/gjovanovicst/golang-auth-api/issues/88) and the
+v2.0.0 release notes.
+
+Highlights of what will break:
+
+- **Users become organisation-level.** Email is unique per organisation instead of per
+  application; existing accounts with the same email inside an organisation are merged and
+  the remaining user IDs are preserved while merged IDs are aliased. Registering an
+  existing organisation email in another application no longer creates a second account.
+- **All user sessions and refresh tokens are invalidated** by the migration; users must
+  re-login and access tokens will carry an `org_id` claim. `app_id` stays the runtime/
+  authorisation context (a membership is required), and it no longer owns identity.
+  Profile-level operations (`/profile`, 2FA, password, data export, account deletion) act
+  on the organisation identity; passkeys, social links, trusted devices and sessions stay
+  app-scoped.
+- **Admins become org-scoped.** Existing admin accounts become super-admins; new org
+  admins belong to one or more organisations. Admin GUI and admin API operations resolve
+  through an organisation context; admin API keys gain an optional organisation scope.
+- **Migration requires a maintenance window.** One organisation is created per existing
+  tenant (tenant and application IDs are preserved). Rollback after v2.0 writes is
+  restore-from-backup plus the previous binary.
+
+A `/v2` path is not introduced; the changes are data/authorisation semantics and additive
+token claims, documented here and in the upgrade guide.
+
+---
+
 ## What is a Breaking Change?
 
 A breaking change is any modification that requires action from users to maintain compatibility:

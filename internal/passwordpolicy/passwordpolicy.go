@@ -37,8 +37,9 @@ var Presets = []Preset{
 		ID:   "nist",
 		Name: "NIST 800-63B",
 		Rationale: "SP 800-63B memorized secrets: at least 8 characters, allow at least 64, " +
-			"no composition rules and no periodic expiry; block breached passwords instead. " +
-			"Use with the brute-force protection to cover guessing.",
+			"no composition rules and no periodic expiry; block breached passwords instead — " +
+			"enable the breached-password check for this application (off by default) and keep " +
+			"the brute-force protection on to cover guessing.",
 		Policy: Policy{
 			MinLength:     8,
 			MaxLength:     64,

@@ -593,6 +593,9 @@ func (h *GUIHandler) AppCreateForm(c *gin.Context) {
 		DefaultRL2FA      int
 		// Audit retention override (empty = global preset / severity defaults)
 		AuditRetentionDays string
+		// Breached-password screening
+		PwBreachCheckEnabled bool
+		PwBreachMinCount     int
 		// Preset definitions embedded for the Password Policy selector
 		PwPresets htmltemplate.JS
 		// Email bounce ingestion
@@ -621,8 +624,9 @@ func (h *GUIHandler) AppCreateForm(c *gin.Context) {
 		BfCaptchaSiteKey:   bfDefaultCaptchaSiteKey,
 		BfCaptchaHasSecret: true, // System default secret key is configured
 		// Password Policy defaults
-		PwMinLength: 8,
-		PwMaxLength: 128,
+		PwMinLength:      8,
+		PwMaxLength:      128,
+		PwBreachMinCount: 1,
 		// Rate-limit defaults (placeholders)
 		DefaultRLLogin:             15,
 		DefaultRLRegister:          3,
@@ -761,6 +765,8 @@ func (h *GUIHandler) AppCreate(c *gin.Context) {
 	if v, err := strconv.Atoi(c.PostForm("pw_max_age_days")); err == nil && v >= 0 {
 		app.PwMaxAgeDays = v
 	}
+	app.PwBreachCheckEnabled = c.PostForm("pw_breach_check_enabled") == "on"
+	app.PwBreachMinCount = parseBreachMinCount(c.PostForm("pw_breach_min_count"))
 
 	// Token TTL overrides
 	if v, err := strconv.Atoi(c.PostForm("access_token_ttl_minutes")); err == nil && v >= 0 {
@@ -879,6 +885,9 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 		DefaultRL2FA      int
 		// Audit retention override (empty = global preset / severity defaults)
 		AuditRetentionDays string
+		// Breached-password screening
+		PwBreachCheckEnabled bool
+		PwBreachMinCount     int
 		// Preset definitions embedded for the Password Policy selector
 		PwPresets htmltemplate.JS
 		// Email bounce ingestion
@@ -922,6 +931,9 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 		PwRequireSymbol: app.PwRequireSymbol,
 		PwHistoryCount:  app.PwHistoryCount,
 		PwMaxAgeDays:    app.PwMaxAgeDays,
+		// Breached-password screening
+		PwBreachCheckEnabled: app.PwBreachCheckEnabled,
+		PwBreachMinCount:     app.PwBreachMinCount,
 		// Token TTL overrides
 		AccessTokenTTLMinutes: app.AccessTokenTTLMinutes,
 		RefreshTokenTTLHours:  app.RefreshTokenTTLHours,
@@ -940,6 +952,9 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 	}
 
 	// Email bounce ingestion configuration (secrets are write-only in the form)
+	if fd.PwBreachMinCount <= 0 {
+		fd.PwBreachMinCount = 1
+	}
 	fd.EmailIngestSESTopicARN = app.EmailIngestSESTopicARN
 	fd.EmailIngestSendGridKey = app.EmailIngestSendGridKey
 	fd.EmailIngestPostmarkConfigured = app.EmailIngestPostmarkTokenHash != ""
@@ -1131,12 +1146,14 @@ func (h *GUIHandler) AppUpdate(c *gin.Context) {
 		LoginSecondaryColor: strings.TrimSpace(c.PostForm("login_secondary_color")),
 		LoginDisplayName:    strings.TrimSpace(c.PostForm("login_display_name")),
 		// Password Policy
-		PwMinLength:     8,
-		PwMaxLength:     128,
-		PwRequireUpper:  c.PostForm("pw_require_upper") == "on",
-		PwRequireLower:  c.PostForm("pw_require_lower") == "on",
-		PwRequireDigit:  c.PostForm("pw_require_digit") == "on",
-		PwRequireSymbol: c.PostForm("pw_require_symbol") == "on",
+		PwMinLength:          8,
+		PwMaxLength:          128,
+		PwRequireUpper:       c.PostForm("pw_require_upper") == "on",
+		PwRequireLower:       c.PostForm("pw_require_lower") == "on",
+		PwRequireDigit:       c.PostForm("pw_require_digit") == "on",
+		PwRequireSymbol:      c.PostForm("pw_require_symbol") == "on",
+		PwBreachCheckEnabled: c.PostForm("pw_breach_check_enabled") == "on",
+		PwBreachMinCount:     parseBreachMinCount(c.PostForm("pw_breach_min_count")),
 		// Email Action Link Paths
 		ResetPasswordPath: strings.TrimSpace(c.PostForm("reset_password_path")),
 		MagicLinkPath:     strings.TrimSpace(c.PostForm("magic_link_path")),
@@ -1327,6 +1344,16 @@ func (h *GUIHandler) saveEmailIngest(c *gin.Context, appID string) bool {
 		return false
 	}
 	return true
+}
+
+// parseBreachMinCount reads the minimum breach-corpus count. Empty or out-of-range input
+// falls back to 1 (reject on the first observation).
+func parseBreachMinCount(raw string) int {
+	value, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || value < 1 || value > 1000 {
+		return 1
+	}
+	return value
 }
 
 // parseRateLimitOverride reads an optional per-minute limit. Empty or out-of-range input

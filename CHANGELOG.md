@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Breached-password screening** — an optional per-application check (off by default) rejects a password found in the Pwned Passwords corpus on registration, password reset and password change. Only the first five hex characters of the password's SHA-1 are sent to `api.pwnedpasswords.com` (k-anonymity); responses are cached in-process for 15 minutes and the check fails open with a log line when the API is unreachable. The application form has the toggle and a minimum breach count (default 1); the NIST 800-63B preset rationale now points at it ([#74](https://github.com/gjovanovicst/golang-auth-api/issues/74)).
 - **Configurable database connection pool limits** — `DB_MAX_OPEN_CONNS`, `DB_MAX_IDLE_CONNS`, `DB_CONN_MAX_LIFETIME_MINUTES` and `DB_CONN_MAX_IDLE_TIME_MINUTES` are read at startup; empty or 0 keeps Go's defaults (unlimited open, two idle), an invalid value stops startup with a message naming the variable, and the effective limits are logged as `[database] connection pool: ...`. Recommended starting points and PgBouncer guidance are in `.env.example`, the configuration reference and the runbook ([#75](https://github.com/gjovanovicst/golang-auth-api/issues/75)).
 
 ## [1.2.0] - 2026-12-23

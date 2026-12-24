@@ -116,14 +116,47 @@ Also shipped in v1.3.0: the application form was reorganized into six tabs (Gene
 Authentication, Security, Email, Branding, Advanced), and the v1.2 `email_bounce_events`
 table was added to the startup AutoMigrate list.
 
-## v2.0 — Next major
+## v2.0 — Platform and intelligence
 
-Reserved for changes that cannot be additive: token format migration, a versioned
-API surface (`/v2`), or a storage schema redesign. Not designed yet.
+**Planned** — milestone [`v2.0.0 — Platform and intelligence`](https://github.com/gjovanovicst/golang-auth-api/milestone/5), target 2027-12-31.
 
-- 💡 Organisation/team model above tenants — changes the tenancy schema and the
-  meaning of `app_id`, so it belongs in a major rather than a minor.
-- 💡 SCIM 2.0 provisioning, once the role model above settles.
+v2.0 is allowed to break: the tenancy schema changes and the meaning of `app_id` with it.
+Alongside that, the admin GUI gets an optional AI assistant that answers questions about
+the API and performs admin work through confirmed, audited actions. Everything here ships
+in the same MIT-licensed build — there is no paid tier and no feature gating.
+
+### Tenancy and provisioning
+
+- 📋 **Organisation/team model above tenants** — design the hierarchy and v2.0 compatibility
+  plan ([#87](https://github.com/gjovanovicst/golang-auth-api/issues/87)); implement
+  organisations, teams and org-scoped admin access
+  ([#88](https://github.com/gjovanovicst/golang-auth-api/issues/88)) — **breaking**,
+  implementation blocked on the design.
+- 📋 **SCIM 2.0 Users and Groups provisioning**
+  ([#89](https://github.com/gjovanovicst/golang-auth-api/issues/89)) — blocked on the
+  tenancy model.
+
+### Admin AI assistant
+
+- 📋 **Provider configuration** — OpenAI-compatible (OpenAI, Azure OpenAI, OpenRouter,
+  Ollama/LM Studio) and Anthropic; API key encrypted with the webhook keyring; test
+  connection; env fallback ([#90](https://github.com/gjovanovicst/golang-auth-api/issues/90)).
+- 📋 **Assistant chat** — streaming panel on every admin page with page context,
+  conversations and retention ([#91](https://github.com/gjovanovicst/golang-auth-api/issues/91)).
+- 📋 **Read-only tools** — docs/OpenAPI search and redacted admin-data queries
+  ([#92](https://github.com/gjovanovicst/golang-auth-api/issues/92)).
+- 📋 **Confirmed write actions** — create/update/delete through the same validation and
+  permissions as the GUI, human confirmation, one `ADMIN_ACTION` per executed mutation;
+  secrets stay human-only ([#93](https://github.com/gjovanovicst/golang-auth-api/issues/93)).
+- 📋 **Safety, privacy and cost controls** — prompt-injection defences, redaction, rate and
+  token limits, kill switch, retention
+  ([#94](https://github.com/gjovanovicst/golang-auth-api/issues/94)).
+- 📋 **Tests and docs** ([#95](https://github.com/gjovanovicst/golang-auth-api/issues/95),
+  [#96](https://github.com/gjovanovicst/golang-auth-api/issues/96)).
+
+The AI assistant is additive and could ship in a minor release; it is grouped into v2.0
+with the breaking tenancy work rather than opened as a separate milestone. The design
+issue decides whether a `/v2` API surface is needed for the tenancy change.
 
 ## Patch releases
 
@@ -137,9 +170,10 @@ features and are always documented in `CHANGELOG.md`.
 - Labels: `area:*` (where), `p0`–`p2` (priority), `triage` → `ready` (groomed),
   `breaking`, `backport/x.y`, `skip-changelog`.
 - **Milestones are releases.** One milestone per version, named `vX.Y.Z — Theme`, with
-  `due_on` set to the planned tag date. There is no open release milestone right now:
-  `v1.3.0` shipped on 2026-12-24, and the next one is opened when backlog items
-  (for example the v2.0 candidates below) are groomed into it.
+  `due_on` set to the planned tag date. The open one is
+  [`v2.0.0 — Platform and intelligence`](https://github.com/gjovanovicst/golang-auth-api/milestone/5)
+  (design-first for the breaking tenancy model; SCIM blocked on it); later candidates stay
+  in the backlog until they are groomed into their own milestone.
 - Every PR closes its issue (`Closes #N`), so the milestone burn-down is the release
   status. A milestone closes only at 100% and after `docs/releases/vX.Y.Z.md` exists.
 - `CHANGELOG.md` entries cite the issue they close. The section is drafted from the

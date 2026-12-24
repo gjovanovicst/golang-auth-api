@@ -22,13 +22,19 @@ overridden per application from the admin GUI.
 |---|---|---|
 | `DB_HOST` / `DB_PORT` | — / `5432` | PostgreSQL |
 | `DB_USER` / `DB_PASSWORD` / `DB_NAME` | — | Credentials and database |
+| `DB_MAX_OPEN_CONNS` | — (unlimited) | Maximum open connections; empty/0 keeps Go's default. Starting point: 25 per instance, at or below PgBouncer's pool size if you use one |
+| `DB_MAX_IDLE_CONNS` | — (2) | Idle connections kept; starting point: 5 |
+| `DB_CONN_MAX_LIFETIME_MINUTES` | — (no limit) | Recycle a connection after this age; starting point: 30 |
+| `DB_CONN_MAX_IDLE_TIME_MINUTES` | — (no limit) | Close an idle connection after this time; starting point: 10 |
 | `REDIS_ADDR` | — | `host:port` |
 | `REDIS_PASSWORD` | — | Optional |
 | `REDIS_DB` | `0` | Logical database |
 | `REDIS_NOTIFY_KEYSPACE_EVENTS` | — | Set `Ex` for session-group expiry events |
 
 The API **fails fast** if PostgreSQL or Redis is unreachable: a broken dependency is not
-allowed to serve half-working authentication.
+allowed to serve half-working authentication. Connection-pool values must be
+non-negative integers; an invalid value stops startup with a message naming the
+variable, and the effective limits are logged at startup.
 
 ## Tokens
 

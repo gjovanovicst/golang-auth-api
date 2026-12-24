@@ -14,7 +14,18 @@ DB_PORT=5432
 DB_USER=your_db_user
 DB_PASSWORD=your_db_password
 DB_NAME=auth_db
+
+# Optional connection pool limits. Empty or 0 keeps Go's defaults (unlimited open, 2 idle).
+DB_MAX_OPEN_CONNS=            # e.g. 25; keep at or below PgBouncer's pool size
+DB_MAX_IDLE_CONNS=            # e.g. 5
+DB_CONN_MAX_LIFETIME_MINUTES= # e.g. 30
+DB_CONN_MAX_IDLE_TIME_MINUTES= # e.g. 10
 ```
+
+Values must be non-negative integers; anything else stops startup with a message naming
+the variable, and the effective limits are logged at startup (`[database] connection
+pool: ...`). The pool is shared by the API and the CLI tools (`cmd/setup`,
+`cmd/reencrypt-webhooks`).
 
 ---
 

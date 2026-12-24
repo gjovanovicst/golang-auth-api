@@ -311,10 +311,14 @@ which is easy to mistake for a broken restore.
 
 ## 6. Capacity notes
 
-- **PostgreSQL**: the API does not call `SetMaxOpenConns`; Go's default is unlimited
-  open connections with two idle, which is fine for a single instance and dangerous for
-  many. Put PgBouncer in front, or add pool limits, when you scale out. Watch
-  `db_connections_in_use`.
+- **PostgreSQL**: connection pool limits are configurable: `DB_MAX_OPEN_CONNS`,
+  `DB_MAX_IDLE_CONNS`, `DB_CONN_MAX_LIFETIME_MINUTES`,
+  `DB_CONN_MAX_IDLE_TIME_MINUTES`. Empty or 0 keeps Go's defaults (unlimited open, two
+  idle); an invalid value stops startup, and the effective values are logged as
+  `[database] connection pool: ...`. Starting points for one instance: 25 open, 5 idle,
+  30 min lifetime, 10 min idle time. With PgBouncer in front keep `DB_MAX_OPEN_CONNS` at
+  or below its pool size, and remember that every replica multiplies the total. Watch
+  `db_connections_in_use` against the configured cap.
 - **Redis**: sessions, refresh tokens, blacklist, rate-limit counters and 2FA codes.
   Losing it logs everyone out; it needs memory, not durability. `maxmemory-policy
   noeviction` is the safe choice — eviction of session keys is an outage.

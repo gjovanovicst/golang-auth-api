@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Configurable database connection pool limits** — `DB_MAX_OPEN_CONNS`, `DB_MAX_IDLE_CONNS`, `DB_CONN_MAX_LIFETIME_MINUTES` and `DB_CONN_MAX_IDLE_TIME_MINUTES` are read at startup; empty or 0 keeps Go's defaults (unlimited open, two idle), an invalid value stops startup with a message naming the variable, and the effective limits are logged as `[database] connection pool: ...`. Recommended starting points and PgBouncer guidance are in `.env.example`, the configuration reference and the runbook ([#75](https://github.com/gjovanovicst/golang-auth-api/issues/75)).
+
 ## [1.2.0] - 2026-12-23
 
 ### Added

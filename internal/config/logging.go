@@ -104,7 +104,9 @@ func initializeEventSeverities() map[string]EventSeverity {
 		// pass through the anomaly gate and would be dropped.
 		"EMAIL_SUPPRESSED": SeverityImportant,
 		// Administrative mutations are audited; same reason as above.
-		"ADMIN_ACTION":       SeverityImportant,
+		"ADMIN_ACTION": SeverityImportant,
+		// A self-service data export is a privacy-relevant access event; record it.
+		"DATA_EXPORT":        SeverityImportant,
 		"EMAIL_CHANGE":       SeverityCritical,
 		"2FA_ENABLE":         SeverityCritical,
 		"2FA_DISABLE":        SeverityCritical,

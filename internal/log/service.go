@@ -32,6 +32,7 @@ const (
 	EventProfileAccess         = "PROFILE_ACCESS"
 	EventProfileUpdate         = "PROFILE_UPDATE"
 	EventAccountDeletion       = "ACCOUNT_DELETION"
+	EventDataExport            = "DATA_EXPORT"
 	EventRecoveryCodeUsed      = "RECOVERY_CODE_USED"
 	EventRecoveryCodeGen       = "RECOVERY_CODE_GENERATE"
 	EventEmailVerifyResend     = "EMAIL_VERIFY_RESEND"

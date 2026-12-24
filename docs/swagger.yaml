@@ -1190,6 +1190,125 @@ definitions:
       verified:
         type: boolean
     type: object
+  dto.ProfileExportPasskey:
+    properties:
+      created_at:
+        type: string
+      last_used_at:
+        type: string
+      name:
+        type: string
+      transports:
+        type: string
+    type: object
+  dto.ProfileExportProfile:
+    properties:
+      app_id:
+        type: string
+      backup_email:
+        type: string
+      backup_email_verified:
+        type: boolean
+      created_at:
+        type: string
+      email:
+        type: string
+      email_verified:
+        type: boolean
+      first_name:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      last_name:
+        type: string
+      locale:
+        type: string
+      name:
+        type: string
+      password_changed_at:
+        type: string
+      phone_number:
+        type: string
+      phone_verified:
+        type: boolean
+      profile_picture:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  dto.ProfileExportResponse:
+    properties:
+      exported_at:
+        type: string
+      passkeys:
+        items:
+          $ref: '#/definitions/dto.ProfileExportPasskey'
+        type: array
+      profile:
+        $ref: '#/definitions/dto.ProfileExportProfile'
+      roles:
+        items:
+          $ref: '#/definitions/dto.ProfileExportRole'
+        type: array
+      sessions:
+        items:
+          $ref: '#/definitions/dto.ProfileExportSession'
+        type: array
+      social_accounts:
+        items:
+          $ref: '#/definitions/dto.ProfileExportSocialAccount'
+        type: array
+      two_fa:
+        $ref: '#/definitions/dto.ProfileExportTwoFA'
+    type: object
+  dto.ProfileExportRole:
+    properties:
+      app_id:
+        type: string
+      app_name:
+        type: string
+      assigned_at:
+        type: string
+      role:
+        type: string
+    type: object
+  dto.ProfileExportSession:
+    properties:
+      created_at:
+        type: string
+      ip_address:
+        type: string
+      last_active:
+        type: string
+      user_agent:
+        type: string
+    type: object
+  dto.ProfileExportSocialAccount:
+    properties:
+      email:
+        type: string
+      linked_at:
+        type: string
+      name:
+        type: string
+      provider:
+        type: string
+    type: object
+  dto.ProfileExportTwoFA:
+    properties:
+      backup_email_set:
+        type: boolean
+      backup_email_verified:
+        type: boolean
+      enabled:
+        type: boolean
+      method:
+        type: string
+      trusted_device_count:
+        type: integer
+    type: object
   dto.RefreshTokenRequest:
     properties:
       refresh_token:
@@ -7148,6 +7267,40 @@ paths:
       summary: Update user email
       tags:
       - User
+  /profile/export:
+    get:
+      description: 'Returns the caller''s own data as a JSON attachment: profile,
+        2FA status, linked social accounts, passkey metadata, role assignments and
+        active-session metadata. Secrets (password hashes, TOTP secrets, recovery
+        codes, tokens, passkey credential material) are never included.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ProfileExportResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Export the authenticated user's data
+      tags:
+      - authentication
   /profile/password:
     put:
       consumes:

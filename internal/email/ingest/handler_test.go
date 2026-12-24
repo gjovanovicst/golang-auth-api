@@ -312,3 +312,26 @@ func TestIngestAdapterErrorPassesThrough(t *testing.T) {
 		t.Fatalf("adapter error: got %v, want ErrUnauthorized", err)
 	}
 }
+
+func TestApplyEventsUsesTheSharedClassification(t *testing.T) {
+	harness := newHarness(t, 3, 24, 30)
+
+	summary, err := harness.h.ApplyEvents(context.Background(), harness.store.app.ID, "dsn", []Event{{
+		Kind:    KindHardBounce,
+		Email:   "Hard@Example.com",
+		EventID: "<report@example.com>|hard@example.com",
+	}})
+	if err != nil {
+		t.Fatalf("ApplyEvents: %v", err)
+	}
+	if summary.Received != 1 || summary.Suppressed != 1 {
+		t.Fatalf("unexpected summary: %+v", summary)
+	}
+	entry := harness.store.suppressed[0]
+	if entry.email != "hard@example.com" || entry.reason != models.SuppressionReasonHardBounce || entry.source != "dsn" {
+		t.Fatalf("unexpected suppression: %+v", entry)
+	}
+	if len(harness.audit) != 1 || harness.audit[0].provider != "dsn" {
+		t.Fatalf("unexpected audit: %+v", harness.audit)
+	}
+}

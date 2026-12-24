@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -101,6 +102,8 @@ func main() {
 	viper.SetDefault("OIDC_ENABLED", false)
 	viper.SetDefault("OIDC_DEFAULT_APP_ID", "00000000-0000-0000-0000-000000000001")
 	viper.SetDefault("PUBLIC_URL", "http://localhost:8080")
+	viper.SetDefault("EMAIL_DSN_POLL_INTERVAL_MINUTES", 5)
+	viper.SetDefault("EMAIL_DSN_MAILBOX", "INBOX")
 	viper.SetDefault("FRONTEND_URL", "http://localhost:5173")
 	// CORS configuration defaults (all previously hardcoded values, now configurable via env or admin settings)
 	viper.SetDefault("CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:8080")
@@ -158,6 +161,10 @@ func main() {
 	emailRepo := email.NewRepository(database.DB)
 	emailService := email.NewService(emailRepo, database.DB)
 	emailIngestHandler := ingest.NewHandler(database.DB, emailService)
+	// DSN/ARF mailbox reader for self-hosted SMTP; inactive unless an application enables it.
+	go ingest.StartDSNPollers(context.Background(), database.DB, emailIngestHandler,
+		time.Duration(viper.GetInt("EMAIL_DSN_POLL_INTERVAL_MINUTES"))*time.Minute,
+		viper.GetString("EMAIL_DSN_MAILBOX"))
 	rbacRepo := rbac.NewRepository(database.DB)
 	rbacService := rbac.NewService(rbacRepo)
 	rbacHandler := rbac.NewHandler(rbacService)

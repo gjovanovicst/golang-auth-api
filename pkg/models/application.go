@@ -61,6 +61,17 @@ type Application struct {
 	EmailSoftBounceWindowHours   int    `gorm:"column:email_soft_bounce_window_hours;default:24" json:"-"`
 	EmailSoftBounceExpiryDays    int    `gorm:"column:email_soft_bounce_expiry_days;default:30" json:"-"`
 
+	// Self-hosted SMTP DSN/ARF mailbox reader (#72). The IMAP password is encrypted at
+	// rest with the webhook encryption keyring; set maildir_path to read a local Maildir
+	// instead of IMAP.
+	EmailDSNEnabled        bool   `gorm:"column:email_dsn_enabled;default:false" json:"-"`
+	EmailDSNHost           string `gorm:"column:email_dsn_host;type:varchar(255);default:''" json:"-"`
+	EmailDSNPort           int    `gorm:"column:email_dsn_port;default:993" json:"-"`
+	EmailDSNUsername       string `gorm:"column:email_dsn_username;type:varchar(255);default:''" json:"-"`
+	EmailDSNPasswordEnc    []byte `gorm:"column:email_dsn_password_enc;type:bytea" json:"-"`
+	EmailDSNPasswordKeyVer int16  `gorm:"column:email_dsn_password_key_version;default:0" json:"-"`
+	EmailDSNMaildirPath    string `gorm:"column:email_dsn_maildir_path;type:varchar(500);default:''" json:"-"`
+
 	// Frontend URL — per-app override for the frontend URL used in emails and WebAuthn origins.
 	// Falls back to the FRONTEND_URL environment variable when empty.
 	FrontendURL string `gorm:"type:varchar(500);default:''" json:"frontend_url"`

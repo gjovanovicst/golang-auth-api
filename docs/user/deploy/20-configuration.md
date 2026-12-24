@@ -67,6 +67,17 @@ the [operations runbook](26-runbook.md).
 See [Webhooks](../integrate/13-webhooks.md) for the endpoint behaviour and the rotation
 procedure.
 
+## Email DSN/ARF mailbox reader
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `EMAIL_DSN_POLL_INTERVAL_MINUTES` | `5` | How often applications with the mailbox reader enabled are polled |
+| `EMAIL_DSN_MAILBOX` | `INBOX` | IMAP mailbox read for DSN/ARF reports |
+
+Per-application settings (enabled, IMAP host/port/username/password or a Maildir path) are
+in **Applications → Edit → DSN / ARF Mailbox**. The IMAP password is encrypted with
+`WEBHOOK_SECRET_ENCRYPTION_KEY`; a Maildir path needs no key. See [Email](21-email.md).
+
 ## Logging
 
 | Variable | Default | Purpose |

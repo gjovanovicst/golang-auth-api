@@ -103,10 +103,10 @@ curl -sX DELETE -H "X-Admin-API-Key: $ADMIN_KEY" \
 **Decision record (ingestion).** The store, the enforcement and the manual admin surface
 ship in v1.1. v1.2 adds automatic ingestion for the three hosted providers (SES via SNS,
 SendGrid Event Webhook, Postmark), each with its own authentication model and payload
-verification, behind one adapter interface. The classification rules (soft-bounce
-threshold, window, expiry) are per-application settings. An SMTP DSN/IMAP mailbox reader
-for self-hosted SMTP is still not shipped: it needs an inbound mailbox poller rather than
-a webhook and is tracked separately.
+verification, behind one adapter interface; v1.3 adds the SMTP DSN/ARF mailbox reader for
+self-hosted mail (IMAP or Maildir), reusing the same classification and suppression path.
+The classification rules (soft-bounce threshold, window, expiry) are per-application
+settings.
 
 ### Automatic ingestion
 
@@ -162,6 +162,43 @@ plus the raw body and rejects a timestamp more than ten minutes old.
 choice, subscribe Bounce and Spam Complaint, and paste the token into the application.
 The token is stored only as a bcrypt hash and can be replaced later by entering a new value
 (leaving the field empty keeps the current hash).
+
+### Self-hosted SMTP: DSN/ARF mailbox
+
+For self-hosted mail, the API can poll a mailbox for Delivery Status Notifications
+(RFC 3464) and abuse reports (RFC 5965) instead of receiving a webhook. The reader is
+opt-in per application in **Applications → Edit → DSN / ARF Mailbox**:
+
+- **Enable** the reader for the application.
+- **IMAP**: host (TLS, typically port 993), username and password. The password is
+  encrypted at rest with the webhook encryption keyring (`WEBHOOK_SECRET_ENCRYPTION_KEY`
+  must be set to save it) and is never returned by the API; leaving the field empty keeps
+  the stored password. The reader needs the plaintext to log in, so the password cannot be
+  hashed; rotating the master key and dropping the previous key means re-entering the DSN
+  password (or re-saving it while the previous key is still configured).
+- **Maildir** (alternative): an absolute path to a local Maildir. The reader checks `new/`
+  and unflagged `cur/` files; no password or encryption key is needed.
+- Process-wide settings: `EMAIL_DSN_POLL_INTERVAL_MINUTES` (default 5) and
+  `EMAIL_DSN_MAILBOX` (default `INBOX`).
+
+Delivery path: the API's outbound envelope sender (SMTP MAIL FROM, normally the configured
+From address) receives DSNs, so point that address — or a dedicated `dsn@…` mailbox used as
+the envelope sender — at the mailbox the reader polls. For Postfix, set
+`notify_classes = bounce, delay` (plus the default resource/software classes) so soft
+failures produce DSNs too, and deliver `bounce@…` to that mailbox (virtual mailbox or
+alias). ARF complaints come from the mailbox provider's feedback loop addressed to the same
+envelope sender; the reader maps `Feedback-Type: abuse` to a complaint.
+
+Rules: status 5.x.x (or `Action: failed` with a permanent status) → hard bounce; status
+4.x.x or `Action: delayed` → soft bounce (the application threshold/window/expiry apply);
+ARF `Feedback-Type: abuse` → complaint; delivered/relayed reports, fraud feedback and any
+non-report mail are ignored. Every report is deduplicated by Message-ID + recipient and
+classified by the same handler as the provider webhooks, so `EMAIL_SUPPRESSED` entries and
+soft-bounce counting work identically. A message is marked seen (IMAP `\Seen`; Maildir
+moved to `cur/` with the `S` flag) only after its events are stored; messages are never
+deleted. A message that cannot be parsed stays unread, is logged, and is retried on the
+next poll. A mailbox or network failure is logged and retried on the next interval; one
+application's failure does not stop the others.
 
 
 

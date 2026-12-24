@@ -102,7 +102,9 @@ func initializeEventSeverities() map[string]EventSeverity {
 		"RETENTION_UPDATED": SeverityCritical,
 		// Automatic email suppression must always be recorded; informational events
 		// pass through the anomaly gate and would be dropped.
-		"EMAIL_SUPPRESSED":   SeverityImportant,
+		"EMAIL_SUPPRESSED": SeverityImportant,
+		// Administrative mutations are audited; same reason as above.
+		"ADMIN_ACTION":       SeverityImportant,
 		"EMAIL_CHANGE":       SeverityCritical,
 		"2FA_ENABLE":         SeverityCritical,
 		"2FA_DISABLE":        SeverityCritical,

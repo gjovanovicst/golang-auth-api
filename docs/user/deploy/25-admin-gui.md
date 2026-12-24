@@ -107,6 +107,28 @@ responses are cached in-process for 15 minutes. If the API is unreachable the pa
 allowed and the failure is logged, so an outage does not block registration or password
 reset. The NIST 800-63B preset assumes this check is enabled.
 
+### Admin action audit
+
+Every successful **mutating** request on an admin surface — the GUI and the admin API —
+writes one `ADMIN_ACTION` entry to the activity log (filter the Logs page by that event
+type). This covers applications, tenants, users (toggle, unlock, import, trusted devices),
+OAuth providers, IP rules, API keys, OIDC clients (create, update, delete, rotate secret,
+import, signing-key rotation), DB-backed settings (update and reset), email servers and
+the suppression list, email templates/types, RBAC roles, webhooks and the audit-retention
+preset. Read requests and failed requests (4xx/5xx) are not recorded, and a short skip list
+keeps previews, test sends and IP checks out.
+
+Each entry carries `admin` (the GUI username, or `admin-api` for an admin API key
+request), `action` (HTTP method plus the matched route template, e.g.
+`PUT /gui/applications/:id`), `target` (the concrete path), `app_id` (the application the
+route is scoped to, otherwise the default application), `via` (`gui`/`api`), `method`,
+`route` and `status`. Request bodies are never stored, so passwords, API keys, SMTP
+passwords and client secrets cannot appear in the audit trail. The event is classified as
+important so the informational anomaly gate cannot drop it.
+
+Reads, logins and API-key authentication itself are covered by their own events (`LOGIN`,
+activity logs, `[webhook]` lines) rather than `ADMIN_ACTION`.
+
 ### OIDC client metadata and signing-key rotation
 
 The **OIDC Clients** page carries a card with three operations scoped to one application:

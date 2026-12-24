@@ -58,7 +58,7 @@ func AdminAction(c *gin.Context, action string, appID uuid.UUID, target string, 
 		appID = uuid.MustParse(DefaultAppID)
 	}
 
-	payload := make(map[string]interface{}, len(details)+5)
+	payload := make(map[string]interface{}, len(details)+6)
 	for key, value := range details {
 		payload[key] = value
 	}
@@ -67,6 +67,11 @@ func AdminAction(c *gin.Context, action string, appID uuid.UUID, target string, 
 	payload["target"] = target
 	payload["app_id"] = appID.String()
 	payload["via"] = via
+	if raw, ok := c.Get(web.ActiveOrganizationIDKey); ok {
+		if organizationID, ok := raw.(uuid.UUID); ok && organizationID != uuid.Nil {
+			payload["organization_id"] = organizationID.String()
+		}
+	}
 
 	logActivity(appID, EventAdminAction, c.ClientIP(), c.Request.UserAgent(), payload)
 }

@@ -40,6 +40,7 @@ func NewHandler(r *Repository, emailService *email.Service) *Handler {
 // @Accept json
 // @Produce json
 // @Param   tenant  body      dto.CreateTenantRequest  true  "Tenant Creation Data"
+// @Param   X-Organization-ID  header  string  false  "Optional active organization scope (v2.0 tenancy)"
 // @Success 201 {object} dto.TenantResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -52,14 +53,27 @@ func (h *Handler) CreateTenant(c *gin.Context) {
 		return
 	}
 
-	organizationID := uuid.MustParse(models.DefaultOrganizationID)
+	requestedOrganizationID := uuid.Nil
 	if strings.TrimSpace(req.OrganizationID) != "" {
 		parsed, parseErr := uuid.Parse(strings.TrimSpace(req.OrganizationID))
 		if parseErr != nil {
 			c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid Organization ID"})
 			return
 		}
-		organizationID = parsed
+		requestedOrganizationID = parsed
+	}
+
+	activeOrganization := activeOrganizationID(c)
+	organizationID := uuid.MustParse(models.DefaultOrganizationID)
+	switch {
+	case activeOrganization != uuid.Nil:
+		if requestedOrganizationID != uuid.Nil && requestedOrganizationID != activeOrganization {
+			c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "organization_id does not match the active organization"})
+			return
+		}
+		organizationID = activeOrganization
+	case requestedOrganizationID != uuid.Nil:
+		organizationID = requestedOrganizationID
 	}
 	if _, orgErr := h.Repo.GetOrganizationByID(organizationID.String()); orgErr != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Organization not found"})
@@ -93,6 +107,7 @@ func (h *Handler) CreateTenant(c *gin.Context) {
 // @Produce json
 // @Param   page       query     int     false  "Page number" default(1)
 // @Param   page_size  query     int     false  "Page size" default(10)
+// @Param   X-Organization-ID  header  string  false  "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]interface{}
 // @Failure 500 {object} dto.ErrorResponse
 // @Security AdminApiKey
@@ -101,7 +116,7 @@ func (h *Handler) ListTenants(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "10"))
 
-	tenants, total, err := h.Repo.ListTenants(page, pageSize)
+	tenants, total, err := h.Repo.ListTenants(page, pageSize, activeOrganizationIDString(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to list tenants"})
 		return
@@ -134,6 +149,7 @@ func (h *Handler) ListTenants(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param   app  body      dto.CreateAppRequest  true  "Application Creation Data"
+// @Param   X-Organization-ID  header  string  false  "Optional active organization scope (v2.0 tenancy)"
 // @Success 201 {object} dto.AppResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -150,6 +166,13 @@ func (h *Handler) CreateApp(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid Tenant ID"})
 		return
+	}
+	if organizationID := activeOrganizationIDString(c); organizationID != "" {
+		belongs, belongErr := h.Repo.TenantBelongsToOrganization(tenantID.String(), organizationID)
+		if belongErr != nil || !belongs {
+			c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Tenant not found in the active organization"})
+			return
+		}
 	}
 
 	app := &models.Application{
@@ -206,6 +229,7 @@ func (h *Handler) CreateApp(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param   id   path      string  true  "Application ID"
+// @Param   X-Organization-ID  header  string  false  "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.AppResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
@@ -213,6 +237,12 @@ func (h *Handler) CreateApp(c *gin.Context) {
 // @Router /admin/apps/{id} [get]
 func (h *Handler) GetAppDetails(c *gin.Context) {
 	appID := c.Param("id")
+	if organizationID := activeOrganizationIDString(c); organizationID != "" {
+		if belongs, belongErr := h.Repo.AppBelongsToOrganization(appID, organizationID); belongErr != nil || !belongs {
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
+			return
+		}
+	}
 	app, err := h.Repo.GetAppByID(appID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})

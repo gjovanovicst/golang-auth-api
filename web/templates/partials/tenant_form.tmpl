@@ -23,18 +23,9 @@
                 </div>
                 <div class="col-md-4">
                     <label for="tenantOrganization" class="form-label small text-muted">Organization</label>
-                    {{if .ID}}
                     <input type="text" class="form-control" id="tenantOrganization"
                            value="{{.OrganizationName}}" disabled>
-                    <div class="form-text">A tenant cannot be moved between organizations.</div>
-                    {{else}}
-                    <select class="form-select" id="tenantOrganization" name="organization_id">
-                        {{range .Organizations}}
-                        <option value="{{.ID}}" {{if eq .ID $.OrganizationID}}selected{{end}}>{{.Name}}</option>
-                        {{end}}
-                    </select>
-                    <div class="form-text">The organization that owns this tenant. Defaults to the default organization.</div>
-                    {{end}}
+                    <div class="form-text">Switch organization from the selector on the Tenants page. A tenant cannot be moved between organizations.</div>
                 </div>
                 <div class="col-md-3 d-flex gap-2">
                     <button type="submit" class="btn btn-primary">

@@ -82,17 +82,13 @@ func TestOrganizationTemplates(t *testing.T) {
 		t.Fatalf("empty organization should be deletable:\n%s", allowedDelete)
 	}
 
-	// Tenant form: the create variant picks the organisation, the edit variant shows it read-only.
+	// Tenant form: the owning organization is read-only on create and edit; switching is
+	// done with the organization selector on the tenancy pages.
 	tenantFormCreate := renderTemplateForTest(t, "tenant_form", map[string]interface{}{
-		"ID": "", "Name": "",
-		"OrganizationID": orgID,
-		"Organizations": []struct{ ID, Name string }{
-			{ID: "00000000-0000-0000-0000-000000000001", Name: "Default Organization"},
-			{ID: orgID, Name: "Acme Corporation"},
-		},
+		"ID": "", "Name": "", "OrganizationName": "Acme Corporation",
 	})
-	if !strings.Contains(tenantFormCreate, `name="organization_id"`) || !strings.Contains(tenantFormCreate, `value="`+orgID+`" selected>Acme Corporation`) {
-		t.Fatalf("tenant create form should select the requested organization:\n%s", tenantFormCreate)
+	if !strings.Contains(tenantFormCreate, `value="Acme Corporation" disabled`) || strings.Contains(tenantFormCreate, `name="organization_id"`) {
+		t.Fatalf("tenant create form should show the active organization read-only:\n%s", tenantFormCreate)
 	}
 
 	tenantFormEdit := renderTemplateForTest(t, "tenant_form", map[string]interface{}{
@@ -100,6 +96,23 @@ func TestOrganizationTemplates(t *testing.T) {
 	})
 	if !strings.Contains(tenantFormEdit, `value="Acme Corporation" disabled`) || strings.Contains(tenantFormEdit, `name="organization_id"`) {
 		t.Fatalf("tenant edit form should show the organization read-only:\n%s", tenantFormEdit)
+	}
+
+	// Organization selector: marks the active organization and writes the gui_active_org
+	// cookie when changed.
+	switcher := renderTemplateForTest(t, "org_switcher", map[string]interface{}{
+		"Organizations": []struct {
+			ID   uuid.UUID
+			Name string
+		}{
+			{ID: uuid.MustParse("00000000-0000-0000-0000-000000000001"), Name: "Default Organization"},
+			{ID: uuid.MustParse(orgID), Name: "Acme Corporation"},
+		},
+		"ActiveOrganizationID":   orgID,
+		"ActiveOrganizationName": "Acme Corporation",
+	})
+	if !strings.Contains(switcher, `value="`+orgID+`" selected>Acme Corporation`) || !strings.Contains(switcher, "gui_active_org") {
+		t.Fatalf("organization switcher should select the active organization:\n%s", switcher)
 	}
 
 	// Tenant list shows the owning organization.

@@ -3262,6 +3262,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.CreateAppRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -3437,6 +3441,10 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json
@@ -5416,6 +5424,10 @@ paths:
         in: query
         name: page_size
         type: integer
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -5444,6 +5456,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.CreateTenantRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:

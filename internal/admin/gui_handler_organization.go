@@ -11,6 +11,30 @@ import (
 	"github.com/gjovanovicst/auth_api/web"
 )
 
+// OrgSwitcher renders the active-organization selector shown on the Tenants and
+// Applications pages. Changing the select sets the gui_active_org cookie and reloads the
+// page; the server validates the value on every request.
+// GET /gui/org-switcher
+func (h *GUIHandler) OrgSwitcher(c *gin.Context) {
+	organizations, err := h.Repo.ListAllOrganizations()
+	if err != nil {
+		c.String(http.StatusInternalServerError,
+			`<div class="alert alert-danger small">Failed to load organizations.</div>`)
+		return
+	}
+
+	type switcherData struct {
+		Organizations          []models.Organization
+		ActiveOrganizationID   string
+		ActiveOrganizationName string
+	}
+	c.HTML(http.StatusOK, "org_switcher", switcherData{
+		Organizations:          organizations,
+		ActiveOrganizationID:   guiActiveOrganizationID(c),
+		ActiveOrganizationName: activeOrganizationName(c),
+	})
+}
+
 // OrganizationPage renders the organisations management page.
 // GET /gui/organizations
 func (h *GUIHandler) OrganizationPage(c *gin.Context) {

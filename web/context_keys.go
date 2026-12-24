@@ -16,6 +16,27 @@ const (
 	// AdminSessionCookie is the name of the HTTP-only cookie for admin GUI sessions.
 	AdminSessionCookie = "admin_session"
 
+	// AdminActiveOrgCookie stores the selected organization id for the admin GUI.
+	// The server validates the value against existing organizations on every request;
+	// a stale or unknown value falls back to the default organization.
+	AdminActiveOrgCookie = "gui_active_org"
+
+	// AdminOrganizationHeader is the optional header that scopes an admin API request to
+	// one organization. Super-admin keys may pass it; org-scoped keys will be bound to it.
+	AdminOrganizationHeader = "X-Organization-ID"
+
+	// GUISuperAdminKey is the Gin context key holding whether the signed-in admin is a
+	// super-admin (bool). Set by GUIAuthMiddleware from AdminAccount.IsSuperAdmin.
+	GUISuperAdminKey = "admin_is_super"
+
+	// ActiveOrganizationIDKey is the Gin context key holding the active organization id
+	// (uuid.UUID). Set by GUIOrgMiddleware for every GUI request and by AdminOrgMiddleware
+	// when X-Organization-ID is supplied.
+	ActiveOrganizationIDKey = "active_organization_id"
+
+	// ActiveOrganizationNameKey holds the active organization name (string).
+	ActiveOrganizationNameKey = "active_organization_name"
+
 	// ThemeCookieName is the name of the cookie that stores the admin GUI theme preference.
 	ThemeCookieName = "gui_theme"
 

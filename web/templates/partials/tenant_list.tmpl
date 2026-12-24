@@ -7,6 +7,7 @@
                 <thead class="">
                     <tr>
                         <th class="ps-3">Name</th>
+                        <th>Organization</th>
                         <th>Applications</th>
                         <th>Created</th>
                         <th>Updated</th>
@@ -20,6 +21,13 @@
                             <span class="fw-semibold">{{.Name}}</span>
                             <br>
                             <small class="text-muted font-monospace">{{.ID}}</small>
+                        </td>
+                        <td>
+                            {{if .OrganizationName}}
+                            <span class="small">{{.OrganizationName}}</span>
+                            {{else}}
+                            <span class="text-muted small">—</span>
+                            {{end}}
                         </td>
                         <td>
                             <span class="badge bg-info bg-opacity-10 text-info">{{.AppCount}} app{{if ne .AppCount 1}}s{{end}}</span>

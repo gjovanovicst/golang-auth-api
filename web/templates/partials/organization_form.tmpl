@@ -1,0 +1,44 @@
+{{define "organization_form"}}
+<div class="card border-0 shadow-sm border-start border-primary border-3">
+    <div class="card-body">
+        <h6 class="fw-bold mb-3">
+            {{if .ID}}
+            <i class="bi bi-pencil me-2"></i>Edit Organization
+            {{else}}
+            <i class="bi bi-plus-lg me-2"></i>Create Organization
+            {{end}}
+        </h6>
+        <form {{if .ID}}
+                hx-put="/gui/organizations/{{.ID}}"
+              {{else}}
+                hx-post="/gui/organizations"
+              {{end}}
+              hx-target="#organization-form-container"
+              hx-swap="innerHTML">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label for="organizationName" class="form-label small text-muted">Organization Name</label>
+                    <input type="text" class="form-control" id="organizationName" name="name"
+                           value="{{.Name}}" placeholder="Enter organization name" required autofocus>
+                </div>
+                <div class="col-md-4">
+                    <label for="organizationDescription" class="form-label small text-muted">Description</label>
+                    <input type="text" class="form-control" id="organizationDescription" name="description"
+                           value="{{.Description}}" placeholder="Optional description">
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg me-1"></i>{{if .ID}}Update{{else}}Create{{end}}
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary"
+                            hx-get="/gui/organizations/form-cancel"
+                            hx-target="#organization-form-container"
+                            hx-swap="innerHTML">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}

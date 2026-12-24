@@ -146,6 +146,13 @@
             <div class="sidebar-heading">Management</div>
             <ul class="nav flex-column">
                 <li class="nav-item">
+                    <a class="nav-link sidebar-link{{if eq .ActivePage "organizations"}} active{{end}}" href="/gui/organizations"
+                       data-page="organizations"
+                       hx-get="/gui/organizations" hx-target="#page-content" hx-select="#page-content" hx-swap="outerHTML show:no-scroll" hx-push-url="true">
+                        <i class="bi bi-buildings"></i> Organizations
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link sidebar-link{{if eq .ActivePage "tenants"}} active{{end}}" href="/gui/tenants"
                        data-page="tenants"
                        hx-get="/gui/tenants" hx-target="#page-content" hx-select="#page-content" hx-swap="outerHTML show:no-scroll" hx-push-url="true">

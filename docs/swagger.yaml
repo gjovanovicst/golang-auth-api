@@ -318,6 +318,17 @@ definitions:
     - name
     - redirect_uris
     type: object
+  dto.CreateOrganizationRequest:
+    properties:
+      description:
+        example: Main organisation
+        type: string
+      name:
+        example: Acme Corporation
+        type: string
+    required:
+    - name
+    type: object
   dto.CreatePermissionRequest:
     properties:
       action:
@@ -345,6 +356,10 @@ definitions:
   dto.CreateTenantRequest:
     properties:
       name:
+        example: Acme Corporation
+        type: string
+      organization_id:
+        example: 00000000-0000-0000-0000-000000000001
         type: string
     required:
     - name
@@ -1066,6 +1081,21 @@ definitions:
       sub:
         type: string
     type: object
+  dto.OrganizationResponse:
+    properties:
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      tenant_count:
+        type: integer
+      updated_at:
+        type: string
+    type: object
   dto.PaginationResponse:
     properties:
       has_next:
@@ -1478,6 +1508,8 @@ definitions:
         type: string
       name:
         type: string
+      organization_id:
+        type: string
       updated_at:
         type: string
     type: object
@@ -1668,6 +1700,16 @@ definitions:
         type: string
       require_consent:
         type: boolean
+    type: object
+  dto.UpdateOrganizationRequest:
+    properties:
+      description:
+        type: string
+      name:
+        example: Acme Corporation
+        type: string
+    required:
+    - name
     type: object
   dto.UpdatePasswordRequest:
     properties:
@@ -4786,6 +4828,174 @@ paths:
       summary: Rotate the OIDC signing key
       tags:
       - Admin OIDC
+  /admin/organizations:
+    get:
+      consumes:
+      - application/json
+      description: Retrieve a paginated list of organisations with their tenant counts
+      parameters:
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 10
+        description: Page size
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List all organisations
+      tags:
+      - Admin
+    post:
+      consumes:
+      - application/json
+      description: Create a top-level organisation that owns tenants (v2.0 tenancy)
+      parameters:
+      - description: Organisation data
+        in: body
+        name: organization
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateOrganizationRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.OrganizationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Create an organisation
+      tags:
+      - Admin
+  /admin/organizations/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Delete an organisation. Returns 409 while the organisation still
+        owns tenants.
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Delete an organisation
+      tags:
+      - Admin
+    get:
+      consumes:
+      - application/json
+      description: Retrieve one organisation with its tenant count
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OrganizationResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Get an organisation
+      tags:
+      - Admin
+    put:
+      consumes:
+      - application/json
+      description: Replace an organisation's name and description
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Organisation data
+        in: body
+        name: organization
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateOrganizationRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OrganizationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Update an organisation
+      tags:
+      - Admin
   /admin/rbac/permissions:
     get:
       description: Retrieve all available permissions in the system

@@ -1,0 +1,29 @@
+{{define "organization_delete_confirm"}}
+<div class="modal-body">
+    {{if .TenantCount}}
+    <p class="mb-2">The organization <strong>{{.Name}}</strong> still owns {{.TenantCount}} tenant{{if ne .TenantCount 1}}s{{end}}.</p>
+    <p class="text-danger small mb-0">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        Move or delete its tenants before deleting the organization.
+    </p>
+    {{else}}
+    <p class="mb-2">Are you sure you want to delete the organization <strong>{{.Name}}</strong>?</p>
+    <p class="text-danger small mb-0">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        This action cannot be undone.
+    </p>
+    {{end}}
+</div>
+<div class="modal-footer border-0">
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">{{if .TenantCount}}Close{{else}}Cancel{{end}}</button>
+    {{if not .TenantCount}}
+    <button type="button" class="btn btn-danger btn-sm"
+            hx-delete="/gui/organizations/{{.ID}}"
+            hx-target="#organization-table"
+            hx-swap="innerHTML"
+            hx-headers='{"HX-Trigger-After-Swap": "organizationDeleted"}'>
+        <i class="bi bi-trash me-1"></i>Delete Organization
+    </button>
+    {{end}}
+</div>
+{{end}}

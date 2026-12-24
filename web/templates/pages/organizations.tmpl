@@ -1,0 +1,71 @@
+{{define "organizations"}}
+{{template "base" .}}
+{{end}}
+
+{{define "title"}}Organizations{{end}}
+
+{{define "content"}}
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h4 class="mb-0 fw-bold">
+        <i class="bi bi-buildings me-2"></i>Organizations
+    </h4>
+    <button class="btn btn-primary btn-sm"
+            hx-get="/gui/organizations/new"
+            hx-target="#organization-form-container"
+            hx-swap="innerHTML">
+        <i class="bi bi-plus-lg me-1"></i>Create Organization
+    </button>
+</div>
+
+<div class="alert alert-info border-0 small" role="alert">
+    <i class="bi bi-info-circle me-1"></i>
+    Organizations are the top-level tenancy boundary: each tenant belongs to one organization.
+    The default organization is used when a tenant is created without choosing one. An
+    organization can only be deleted once it no longer owns tenants.
+</div>
+
+<!-- Form container (populated by HTMX when creating/editing) -->
+<div id="organization-form-container" class="mb-3"></div>
+
+<!-- Organization table (loaded via HTMX) -->
+<div id="organization-table"
+     hx-get="/gui/organizations/list?page=1"
+     hx-trigger="load, organizationListRefresh from:body"
+     hx-swap="innerHTML">
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-4">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2 mb-0 text-muted small">Loading organizations...</p>
+        </div>
+    </div>
+</div>
+
+<!-- Delete confirmation modal -->
+<div class="modal fade" id="deleteOrganizationModal" tabindex="-1" aria-labelledby="deleteOrganizationModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0">
+                <h5 class="modal-title" id="deleteOrganizationModalLabel">
+                    <i class="bi bi-exclamation-triangle text-danger me-2"></i>Delete Organization
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div id="delete-organization-modal-body">
+                <!-- Populated by HTMX -->
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}
+
+{{define "scripts"}}
+<script>
+    // Close the delete modal after a successful deletion
+    document.body.addEventListener('organizationDeleted', function() {
+        var modal = bootstrap.Modal.getInstance(document.getElementById('deleteOrganizationModal'));
+        if (modal) modal.hide();
+    });
+</script>
+{{end}}

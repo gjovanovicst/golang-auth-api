@@ -43,9 +43,19 @@ func main() {
 		log.Println("Default app not found, creating default tenant and app...")
 
 		tenantID := uuid.MustParse(appIDString)
+		organizationID := uuid.MustParse(models.DefaultOrganizationID)
+		organization := models.Organization{
+			ID:          organizationID,
+			Name:        "Default Organization",
+			Description: "Default organization",
+		}
+		if err := db.FirstOrCreate(&organization, models.Organization{ID: organizationID}).Error; err != nil {
+			log.Fatalf("Failed to ensure default organization: %v", err)
+		}
 		tenant := models.Tenant{
-			ID:   tenantID,
-			Name: "Default Tenant",
+			ID:             tenantID,
+			OrganizationID: organizationID,
+			Name:           "Default Tenant",
 		}
 		if err := db.FirstOrCreate(&tenant, models.Tenant{ID: tenantID}).Error; err != nil {
 			log.Fatalf("Failed to ensure tenant: %v", err)

@@ -31,7 +31,8 @@ per IP.
 | Page | Use it for |
 |---|---|
 | **Dashboard** | Counts (users, tenants, applications), recent activity |
-| **Tenants** | Create tenants; see how many applications each owns |
+| **Organizations** | Create, edit and delete organisations, the top-level tenancy boundary (v2.0). Each tenant belongs to one organization; an organization can only be deleted once it owns no tenants. |
+| **Tenants** | Create tenants under an organization and see their owning organization and application count. |
 | **Applications** | Create/edit applications in six tabs: General, Authentication (2FA, passkeys, magic link, SMS, password policy), Security (lockout, delay, CAPTCHA, rate limits), Email (action-link paths, provider bounce webhooks, DSN/ARF mailbox), Branding and Advanced (OIDC provider, audit retention, token TTLs); OAuth providers, frontend URLs |
 | **Users** | Search, inspect, deactivate, unlock, revoke sessions, delete; import/export CSV |
 | **Roles / Permissions / User Roles** | RBAC per application |
@@ -49,6 +50,21 @@ per IP.
 | **My Account** | The admin's own password, email, 2FA, passkeys, magic link, backup email, trusted devices |
 
 ![Email templates: global defaults with engine, scope and active state](../assets/screens/email-templates-1440.webp)
+
+### Organizations (v2.0 foundation)
+
+Organizations sit above tenants: a tenant belongs to exactly one organization and a tenant
+cannot be moved between organizations. The migration creates one organization per existing
+tenant (the default tenant keeps the well-known default organization id) and every admin
+account becomes a super-admin; the **Organizations** page and the admin API
+`/admin/organizations` list, create, update and delete organizations. A tenant created
+without an explicit organization (the admin API `organization_id` field or the tenant
+create form) uses the default organization. An organization can only be deleted when it
+owns no tenants.
+
+Org-scoped admin accounts, teams, org-level user identities and SCIM follow later in
+v2.0; until they land every authenticated admin remains a super-admin with the same access
+as before. The full design is in the [v2.0 tenancy design](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/design/v2-tenancy.md).
 
 Two pages are reachable from the email area rather than the sidebar:
 

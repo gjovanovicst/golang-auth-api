@@ -6,17 +6,43 @@ import (
 	"github.com/google/uuid"
 )
 
-// CreateTenantRequest represents the payload for creating a new tenant
+// CreateOrganizationRequest represents the payload for creating an organisation (v2.0).
+type CreateOrganizationRequest struct {
+	Name        string `json:"name" binding:"required" example:"Acme Corporation"`
+	Description string `json:"description" example:"Main organisation"`
+}
+
+// UpdateOrganizationRequest represents the payload for replacing an organisation's
+// name and description.
+type UpdateOrganizationRequest struct {
+	Name        string `json:"name" binding:"required" example:"Acme Corporation"`
+	Description string `json:"description"`
+}
+
+// OrganizationResponse represents an organisation and how many tenants it owns.
+type OrganizationResponse struct {
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	TenantCount int64     `json:"tenant_count"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// CreateTenantRequest represents the payload for creating a new tenant. OrganizationID is
+// optional; empty assigns the tenant to the default organisation.
 type CreateTenantRequest struct {
-	Name string `json:"name" binding:"required"`
+	Name           string `json:"name" binding:"required" example:"Acme Corporation"`
+	OrganizationID string `json:"organization_id" example:"00000000-0000-0000-0000-000000000001"`
 }
 
 // TenantResponse represents the tenant data returned to clients
 type TenantResponse struct {
-	ID        uuid.UUID `json:"id"`
-	Name      string    `json:"name"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID             uuid.UUID `json:"id"`
+	OrganizationID uuid.UUID `json:"organization_id"`
+	Name           string    `json:"name"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 // CreateAppRequest represents the payload for creating a new application

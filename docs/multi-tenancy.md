@@ -1,5 +1,12 @@
 # Multi-Tenancy
 
+> **v2.0 update in progress:** organisations now sit above tenants (one organisation per
+> existing tenant; the default tenant keeps the well-known default organisation id) and the
+> admin GUI/API gained organization management. User and application scoping is unchanged
+> until the v2 identity change lands. Design record:
+> [design/v2-tenancy.md](design/v2-tenancy.md); the user-guide page is
+> [Organizations](user/deploy/25-admin-gui.md#organizations-v20-foundation).
+
 The API supports multi-tenancy, allowing you to serve multiple organizations (tenants) and applications from a single deployment. Each application has isolated users, OAuth configurations, and activity logs.
 
 ---

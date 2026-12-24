@@ -52,8 +52,23 @@ func (h *Handler) CreateTenant(c *gin.Context) {
 		return
 	}
 
+	organizationID := uuid.MustParse(models.DefaultOrganizationID)
+	if strings.TrimSpace(req.OrganizationID) != "" {
+		parsed, parseErr := uuid.Parse(strings.TrimSpace(req.OrganizationID))
+		if parseErr != nil {
+			c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid Organization ID"})
+			return
+		}
+		organizationID = parsed
+	}
+	if _, orgErr := h.Repo.GetOrganizationByID(organizationID.String()); orgErr != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Organization not found"})
+		return
+	}
+
 	tenant := &models.Tenant{
-		Name: req.Name,
+		Name:           req.Name,
+		OrganizationID: organizationID,
 	}
 
 	if err := h.Repo.CreateTenant(tenant); err != nil {
@@ -62,10 +77,11 @@ func (h *Handler) CreateTenant(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, dto.TenantResponse{
-		ID:        tenant.ID,
-		Name:      tenant.Name,
-		CreatedAt: tenant.CreatedAt,
-		UpdatedAt: tenant.UpdatedAt,
+		ID:             tenant.ID,
+		OrganizationID: tenant.OrganizationID,
+		Name:           tenant.Name,
+		CreatedAt:      tenant.CreatedAt,
+		UpdatedAt:      tenant.UpdatedAt,
 	})
 }
 
@@ -94,10 +110,11 @@ func (h *Handler) ListTenants(c *gin.Context) {
 	var response []dto.TenantResponse
 	for _, t := range tenants {
 		response = append(response, dto.TenantResponse{
-			ID:        t.ID,
-			Name:      t.Name,
-			CreatedAt: t.CreatedAt,
-			UpdatedAt: t.UpdatedAt,
+			ID:             t.ID,
+			OrganizationID: t.OrganizationID,
+			Name:           t.Name,
+			CreatedAt:      t.CreatedAt,
+			UpdatedAt:      t.UpdatedAt,
 		})
 	}
 

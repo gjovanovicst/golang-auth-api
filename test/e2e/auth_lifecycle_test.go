@@ -35,9 +35,10 @@ import (
 )
 
 const (
-	defaultAppID  = "00000000-0000-0000-0000-000000000001"
-	defaultTenant = "00000000-0000-0000-0000-000000000001"
-	testPassword  = "Str0ng!Passw0rd"
+	defaultAppID          = "00000000-0000-0000-0000-000000000001"
+	defaultTenant         = "00000000-0000-0000-0000-000000000001"
+	defaultOrganizationID = "00000000-0000-0000-0000-000000000001"
+	testPassword          = "Str0ng!Passw0rd"
 )
 
 type client struct {
@@ -333,7 +334,8 @@ func seedFixtures(t *testing.T, db *gorm.DB) {
 	t.Helper()
 
 	statements := []string{
-		`INSERT INTO tenants (id, name) VALUES (?, 'E2E Tenant') ON CONFLICT (id) DO NOTHING`,
+		`INSERT INTO organizations (id, name, description) VALUES (?, 'Default Organization', '') ON CONFLICT (id) DO NOTHING`,
+		`INSERT INTO tenants (id, name, organization_id) VALUES (?, 'E2E Tenant', ?) ON CONFLICT (id) DO NOTHING`,
 		`INSERT INTO applications (id, tenant_id, name, description)
 		 VALUES (?, ?, 'E2E App', 'Created by the e2e smoke test')
 		 ON CONFLICT (id) DO NOTHING`,
@@ -363,7 +365,8 @@ func seedFixtures(t *testing.T, db *gorm.DB) {
 	}
 
 	args := [][]any{
-		{defaultTenant},
+		{defaultOrganizationID},
+		{defaultTenant, defaultOrganizationID},
 		{defaultAppID, defaultTenant},
 		{},
 		{defaultAppID},

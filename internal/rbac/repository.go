@@ -45,14 +45,11 @@ func (r *Repository) RoleBelongsToOrganization(roleID, organizationID string) (b
 	return count > 0, nil
 }
 
-// UserBelongsToOrganization reports whether a user's application belongs to the
-// organization.
+// UserBelongsToOrganization reports whether a user belongs to the organization.
 func (r *Repository) UserBelongsToOrganization(userID, organizationID string) (bool, error) {
 	var count int64
 	err := r.DB.Model(&models.User{}).
-		Joins("JOIN applications ON applications.id = users.app_id").
-		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
-		Where("users.id = ? AND tenants.organization_id = ?", userID, organizationID).
+		Where("users.id = ? AND users.organization_id = ?", userID, organizationID).
 		Count(&count).Error
 	if err != nil {
 		return false, err

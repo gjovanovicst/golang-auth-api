@@ -136,6 +136,25 @@ func (s *Service) VerifySetup(appID uuid.UUID, userID, totpCode string) *errors.
 	return nil
 }
 
+// revokeIdentityAccess revokes sessions and tokens for the organisation identity in every
+// application after a 2FA change.
+func (s *Service) revokeIdentityAccess(userID string) {
+	appIDs, err := s.UserRepo.GetAppIDsForUser(userID)
+	if err != nil {
+		log.Printf("Warning: failed to resolve apps for 2FA session revocation for user %s: %v", userID, err)
+		return
+	}
+	ttl := 30 * 24 * time.Hour
+	for _, appID := range appIDs {
+		if err := redis.DeleteAllUserSessions(appID, userID, ""); err != nil {
+			log.Printf("Warning: failed to revoke sessions for user %s in app %s: %v", userID, appID, err)
+		}
+		if err := redis.BlacklistAllUserTokens(appID, userID, ttl); err != nil {
+			log.Printf("Warning: failed to blacklist tokens for user %s in app %s: %v", userID, appID, err)
+		}
+	}
+}
+
 // Enable2FA enables 2FA for a user after successful verification
 func (s *Service) Enable2FA(appID uuid.UUID, userID string) ([]string, *errors.AppError) {
 	if appErr := s.checkTwoFAEnabled(appID); appErr != nil {
@@ -171,6 +190,7 @@ func (s *Service) Enable2FA(appID uuid.UUID, userID string) ([]string, *errors.A
 		})
 	}
 
+	s.revokeIdentityAccess(userID)
 	return recoveryCodes, nil
 }
 
@@ -179,6 +199,7 @@ func (s *Service) Disable2FA(appID uuid.UUID, userID string) *errors.AppError {
 	if err := s.UserRepo.Disable2FA(userID); err != nil {
 		return errors.NewAppError(errors.ErrInternal, "Failed to disable 2FA")
 	}
+	s.revokeIdentityAccess(userID)
 
 	// Dispatch webhook event (non-fatal)
 	if s.WebhookService != nil {
@@ -197,6 +218,7 @@ func (s *Service) DisableBackupEmail2FAMethod(appID uuid.UUID, userID string) *e
 	if err := s.UserRepo.RestorePreviousTwoFAMethod(userID); err != nil {
 		return errors.NewAppError(errors.ErrInternal, "Failed to disable backup email 2FA")
 	}
+	s.revokeIdentityAccess(userID)
 
 	// Dispatch webhook event (non-fatal)
 	if s.WebhookService != nil {
@@ -284,6 +306,7 @@ func (s *Service) GenerateNewRecoveryCodes(userID string) ([]string, *errors.App
 		return nil, errors.NewAppError(errors.ErrInternal, "Failed to update recovery codes")
 	}
 
+	s.revokeIdentityAccess(userID)
 	return recoveryCodes, nil
 }
 
@@ -320,6 +343,7 @@ func (s *Service) EnableEmail2FA(appID uuid.UUID, userID string) ([]string, *err
 		})
 	}
 
+	s.revokeIdentityAccess(userID)
 	return recoveryCodes, nil
 }
 
@@ -534,6 +558,7 @@ func (s *Service) EnableSMS2FA(appID uuid.UUID, userID string) ([]string, *error
 		})
 	}
 
+	s.revokeIdentityAccess(userID)
 	return recoveryCodes, nil
 }
 
@@ -781,6 +806,7 @@ func (s *Service) EnableBackupEmail2FA(appID uuid.UUID, userID string) ([]string
 		})
 	}
 
+	s.revokeIdentityAccess(userID)
 	return recoveryCodes, nil
 }
 

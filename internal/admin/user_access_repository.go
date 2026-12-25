@@ -26,15 +26,10 @@ type UserTeamAccessItem struct {
 	RoleName string    `json:"role_name"`
 }
 
-// GetUserOrganizationID returns the organisation of a user, preferring the org-identity
-// column and falling back to app -> tenant for rows created before migration 20261230.
+// GetUserOrganizationID returns the organisation of a user.
 func (r *Repository) GetUserOrganizationID(userID string) (uuid.UUID, error) {
 	var organizationIDStr string
-	err := r.DB.Raw(`SELECT COALESCE(u.organization_id::text, t.organization_id::text)
-		FROM users u
-		LEFT JOIN applications a ON a.id = u.app_id
-		LEFT JOIN tenants t ON t.id = a.tenant_id
-		WHERE u.id = ?`, userID).Scan(&organizationIDStr).Error
+	err := r.DB.Raw(`SELECT organization_id::text FROM users WHERE id = ?`, userID).Scan(&organizationIDStr).Error
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -99,6 +94,27 @@ func (r *Repository) RemoveUserAppMembership(userID, appID string) (bool, error)
 	res := r.DB.Where("user_id = ? AND app_id = ?", userID, appID).
 		Delete(&models.UserAppMembership{})
 	return res.RowsAffected > 0, res.Error
+}
+
+// ListAccessibleAppIDs returns all app ids a user can access directly or through team
+// role grants.
+func (r *Repository) ListAccessibleAppIDs(userID string) ([]string, error) {
+	var uuids []uuid.UUID
+	err := r.DB.Raw(`SELECT DISTINCT app_id FROM (
+		SELECT app_id FROM user_app_memberships WHERE user_id = ?
+		UNION
+		SELECT tr.app_id FROM team_members tm
+		JOIN team_roles tr ON tr.team_id = tm.team_id
+		WHERE tm.user_id = ?
+	) access`, userID, userID).Scan(&uuids).Error
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(uuids))
+	for _, id := range uuids {
+		ids = append(ids, id.String())
+	}
+	return ids, nil
 }
 
 // UserHasAppAccess reports whether a user can access an application through a direct

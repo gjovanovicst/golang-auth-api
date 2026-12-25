@@ -366,8 +366,8 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 	teamSuffix := strings.ToLower(strings.ReplaceAll(uuid.NewString(), "-", ""))[:8]
 	teamUserID := uuid.New()
 	teamUserEmail := "e2eteamuser" + teamSuffix + "@example.com"
-	if err := db.Exec(`INSERT INTO users (id, app_id, organization_id, email, name, created_at, updated_at) VALUES (?, ?, ?, ?, 'Team E2E User', now(), now())`,
-		teamUserID, defaultAppID, defaultOrganizationID, teamUserEmail).Error; err != nil {
+	if err := db.Exec(`INSERT INTO users (id, organization_id, email, name, created_at, updated_at) VALUES (?, ?, ?, 'Team E2E User', now(), now())`,
+		teamUserID, defaultOrganizationID, teamUserEmail).Error; err != nil {
 		t.Fatalf("insert team test user: %v", err)
 	}
 	t.Cleanup(func() {

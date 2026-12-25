@@ -80,15 +80,16 @@ account, passkey and user-session actions reject users from another organization
 targets must be applications of the active organization.
 
 Each user detail view also shows an **Application Access** panel: direct application
-memberships (admin-granted or registration-created) can be added/removed, and access
-inherited through team role grants is listed read-only. The admin API exposes the same via
-`GET/POST /admin/users/{id}/memberships` and
+memberships (admin-granted, invitation-confirmed or registration-created) can be
+added/removed, and access inherited through team role grants is listed read-only. The admin
+API exposes the same via `GET/POST /admin/users/{id}/memberships` and
 `DELETE /admin/users/{id}/memberships/{app_id}`, scoped to the user's/active organisation.
 Removing a direct membership does not remove team-derived access; access is revoked only if
-no direct or team access remains (RBAC cache/sessions for that app are then invalidated).
-These membership records, effective access (direct or team-derived) and the helper behind
-them are the access layer for the next breaking org-identity auth switch; until that switch
-the runtime login/token behaviour remains application-scoped, as described above.
+no direct or team access remains (access tokens and sessions for that app are rejected,
+and RBAC caches/sessions are invalidated). Users are now organisation identities; the
+Users list for an application is the union of direct members and team-derived members, and
+an existing organisation email imported into another application receives a membership
+instead of a second identity.
 
 The Dashboard counts, recent activity, API Keys page (app keys, org-bound admin keys and
 app selectors) and the Sessions page (list, filters, detail and revoke actions) are scoped
@@ -160,24 +161,23 @@ applications. Deleting a team removes its memberships and grants. The admin API 
 (list/grant/remove), all scoped by the active organization (`X-Organization-ID` or an
 org-bound key).
 
-This first teams step uses the current application-scoped user rows: a team member is a
-specific user row, so the same email in two applications is two rows until the
-organisation-level identity migration lands; that migration preserves user ids and remaps
-merged rows, and SCIM Groups will map to these teams afterwards. Team role grants apply to
-the member's user id in the application (access to applications where that user has no
-account yet still depends on the identity migration). The role grants, cache/session
-invalidation and SCIM-ready team model are already in place. The org-identity foundation
-(`users.organization_id`, `user_app_memberships`, `user_aliases`, migration `20261230`) is
-in place and new users receive an organisation and membership; the breaking merge/auth
-switch follows in the next v2.0 step.
+Users are organisation-level identities: the same normalised email in an organisation is a
+single identity shared by its applications, and a user needs a direct membership or a team
+role grant to access an application. Team role grants apply to the organisation identity
+and give its members access to the granted application; the admin user list per application
+is the union of direct and team-derived members. Identity foundations (`users.organization_id`,
+`user_app_memberships`, `user_aliases`) were added in migration `20261230`; migration
+`20261231` merged duplicate identities, removed `users.app_id` ownership and switched
+login/token/access enforcement to the organisation identity. The role grants,
+cache/session invalidation and SCIM-ready team model are in place.
 
 The admin membership API (`/admin/organizations/{id}/admins`) is super-admin only (org
 owners manage memberships in the GUI); the last owner guard applies to both surfaces.
 Deleting an organization removes its admin memberships and org-bound admin keys.
 Organization metadata editing by owners is not enabled yet.
 
-This is an incremental step: org-level user identities and SCIM still follow later in
-v2.0; organization metadata remains super-admin managed. The full design is in the
+SCIM provisioning still follows later in v2.0; organization metadata remains super-admin
+managed. The full design is in the
 [v2.0 tenancy design](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/design/v2-tenancy.md).
 
 Two pages are reachable from the email area rather than the sidebar:

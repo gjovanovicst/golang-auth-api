@@ -344,11 +344,12 @@ func (s *Service) MintTokensForUser(app *models.Application, client *models.OIDC
 	// Reuse existing session token infrastructure (HS256)
 	sessionID := uuid.New().String()
 	accessTTL, refreshTTL := userpkg.ResolveTokenTTLs(app)
-	accessToken, err = pkgjwt.GenerateAccessToken(app.ID.String(), user.ID.String(), sessionID, roles, accessTTL)
+	orgID, _ := s.repo.GetOrganizationIDForApp(app.ID.String())
+	accessToken, err = pkgjwt.GenerateAccessToken(app.ID.String(), user.ID.String(), sessionID, orgID, roles, accessTTL)
 	if err != nil {
 		return "", "", "", 0, fmt.Errorf("generate access token: %w", err)
 	}
-	refreshToken, err = pkgjwt.GenerateRefreshToken(app.ID.String(), user.ID.String(), sessionID, roles, refreshTTL)
+	refreshToken, err = pkgjwt.GenerateRefreshToken(app.ID.String(), user.ID.String(), sessionID, orgID, roles, refreshTTL)
 	if err != nil {
 		return "", "", "", 0, fmt.Errorf("generate refresh token: %w", err)
 	}
@@ -433,7 +434,8 @@ func (s *Service) ClientCredentialsGrant(app *models.Application, clientID, clie
 
 	sessionID := uuid.New().String()
 	ccAccessTTL, ccRefreshTTL := userpkg.ResolveTokenTTLs(app)
-	accessToken, err = pkgjwt.GenerateAccessToken(app.ID.String(), client.ID.String(), sessionID, nil, ccAccessTTL)
+	orgID, _ := s.repo.GetOrganizationIDForApp(app.ID.String())
+	accessToken, err = pkgjwt.GenerateAccessToken(app.ID.String(), client.ID.String(), sessionID, orgID, nil, ccAccessTTL)
 	if err != nil {
 		return "", 0, fmt.Errorf("generate access token: %w", err)
 	}
@@ -471,7 +473,7 @@ func (s *Service) GetUserInfo(app *models.Application, accessToken string, scope
 	if err != nil {
 		return nil, fmt.Errorf("user not found")
 	}
-	if user.AppID != app.ID {
+	if hasAccess, accessErr := s.repo.UserHasAppAccess(user.ID.String(), app.ID.String()); accessErr != nil || !hasAccess {
 		return nil, fmt.Errorf("invalid_token")
 	}
 	return user, nil

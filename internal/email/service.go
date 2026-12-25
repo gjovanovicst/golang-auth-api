@@ -149,6 +149,15 @@ func (s *Service) SendPasswordChangedEmail(appID uuid.UUID, toEmail, changeTime 
 	})
 }
 
+// SendAppAccessConfirmationEmail asks an existing organisation user to confirm access to
+// a new application.
+func (s *Service) SendAppAccessConfirmationEmail(appID uuid.UUID, toEmail, accessLink string, userID *uuid.UUID) error {
+	return s.SendEmailWithContext(appID, TypeAppAccessConfirmation, toEmail, userID, map[string]string{
+		VarAccessLink:        accessLink,
+		VarExpirationMinutes: "60",
+	})
+}
+
 // SendMagicLinkEmail sends a magic link login email.
 // The userID parameter enables auto-population of user profile variables in the template.
 func (s *Service) SendMagicLinkEmail(appID uuid.UUID, toEmail, magicLink string, userID *uuid.UUID) error {

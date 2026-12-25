@@ -21,6 +21,8 @@ func buildProfileExport(
 	user *models.User,
 	roles []dto.ProfileExportRole,
 	passkeys []dto.ProfileExportPasskey,
+	memberships []dto.ProfileExportMembership,
+	teams []dto.ProfileExportTeamMembership,
 	trustedDevices int64,
 	sessions []dto.ProfileExportSession,
 	now time.Time,
@@ -30,6 +32,12 @@ func buildProfileExport(
 	}
 	if passkeys == nil {
 		passkeys = []dto.ProfileExportPasskey{}
+	}
+	if memberships == nil {
+		memberships = []dto.ProfileExportMembership{}
+	}
+	if teams == nil {
+		teams = []dto.ProfileExportTeamMembership{}
 	}
 	if sessions == nil {
 		sessions = []dto.ProfileExportSession{}
@@ -49,7 +57,7 @@ func buildProfileExport(
 		ExportedAt: now,
 		Profile: dto.ProfileExportProfile{
 			ID:                  user.ID,
-			AppID:               user.AppID,
+			OrganizationID:      user.OrganizationID,
 			Email:               user.Email,
 			EmailVerified:       user.EmailVerified,
 			Name:                user.Name,
@@ -73,16 +81,18 @@ func buildProfileExport(
 			BackupEmailVerified: user.BackupEmailVerified,
 			TrustedDeviceCount:  trustedDevices,
 		},
-		SocialAccounts: social,
-		Passkeys:       passkeys,
-		Roles:          roles,
-		Sessions:       sessions,
+		SocialAccounts:  social,
+		Passkeys:        passkeys,
+		Memberships:     memberships,
+		TeamMemberships: teams,
+		Roles:           roles,
+		Sessions:        sessions,
 	}
 }
 
 // ExportProfile handles GET /profile/export.
 // @Summary Export the authenticated user's data
-// @Description Returns the caller's own data as a JSON attachment: profile, 2FA status, linked social accounts, passkey metadata, role assignments and active-session metadata. Secrets (password hashes, TOTP secrets, recovery codes, tokens, passkey credential material) are never included.
+// @Description Returns the caller's own organisation-level data as a JSON attachment: profile, organisation id, 2FA status, linked social accounts, passkey metadata, direct memberships, team memberships, role assignments (including team-derived roles) and active-session/trusted-device metadata across the organisation's applications. Secrets (password hashes, TOTP secrets, recovery codes, tokens, passkey credential material) are never included.
 // @Tags authentication
 // @Produce json
 // @Security BearerAuth
@@ -110,24 +120,48 @@ func (h *Handler) ExportProfile(c *gin.Context) {
 		return
 	}
 
-	appID := user.AppID
+	var appID uuid.UUID
 	if raw, ok := c.Get("app_id"); ok {
 		if id, ok := raw.(uuid.UUID); ok {
 			appID = id
 		}
 	}
+	if appID == uuid.Nil {
+		if appIDs, err := h.Service.Repo.GetAppIDsForUser(user.ID.String()); err == nil && len(appIDs) > 0 {
+			appID, _ = uuid.Parse(appIDs[0])
+		}
+	}
+
+	appIDs := []uuid.UUID{}
+	if appID != uuid.Nil {
+		appIDs = append(appIDs, appID)
+	}
+	if accessible, err := h.Service.Repo.GetAppIDsForUser(user.ID.String()); err == nil && len(accessible) > 0 {
+		appIDs = appIDs[:0]
+		for _, id := range accessible {
+			if parsed, parseErr := uuid.Parse(id); parseErr == nil {
+				appIDs = append(appIDs, parsed)
+			}
+		}
+	}
 
 	roles := h.exportRoles(user.ID)
 	passkeys := h.exportPasskeys(user.ID)
-	trustedDevices := h.exportTrustedDeviceCount(user.ID, appID)
-	sessions := h.exportSessions(appID, user.ID)
+	memberships := h.exportMemberships(user.ID)
+	teams := h.exportTeams(user.ID)
+	var trustedDevices int64
+	sessions := []dto.ProfileExportSession{}
+	for _, exportAppID := range appIDs {
+		trustedDevices += h.exportTrustedDeviceCount(user.ID, exportAppID)
+		sessions = append(sessions, h.exportSessions(exportAppID, user.ID)...)
+	}
 
-	export := buildProfileExport(user, roles, passkeys, trustedDevices, sessions, time.Now().UTC())
+	export := buildProfileExport(user, roles, passkeys, memberships, teams, trustedDevices, sessions, time.Now().UTC())
 
 	ipAddress, userAgent := util.GetClientInfo(c)
 	if service := log.GetLogService(); service != nil {
 		service.LogActivity(appID, user.ID, log.EventDataExport, ipAddress, userAgent, map[string]interface{}{
-			"sections":      []string{"profile", "two_fa", "social_accounts", "passkeys", "roles", "sessions"},
+			"sections":      []string{"profile", "two_fa", "social_accounts", "passkeys", "memberships", "team_memberships", "roles", "sessions"},
 			"session_count": len(sessions),
 		})
 	}
@@ -171,7 +205,73 @@ func (h *Handler) exportRoles(userID uuid.UUID) []dto.ProfileExportRole {
 			AssignedAt: row.AssignedAt,
 		})
 	}
+
+	// Include roles inherited through team grants (deduplicated).
+	var teamRows []roleRow
+	err = h.Service.DB.Table("team_roles AS tr").
+		Select("tr.app_id, COALESCE(a.name, '') AS app_name, r.name AS role, tr.assigned_at").
+		Joins("JOIN team_members tm ON tm.team_id = tr.team_id").
+		Joins("JOIN roles r ON r.id = tr.role_id AND r.app_id = tr.app_id").
+		Joins("LEFT JOIN applications a ON a.id = tr.app_id").
+		Where("tm.user_id = ?", userID).
+		Order("tr.app_id, r.name").
+		Scan(&teamRows).Error
+	if err == nil {
+		seen := make(map[string]bool, len(roles))
+		for _, role := range roles {
+			seen[role.AppID.String()+"|"+role.Role] = true
+		}
+		for _, row := range teamRows {
+			key := row.AppID.String() + "|" + row.Role
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			roles = append(roles, dto.ProfileExportRole{
+				AppID:      row.AppID,
+				AppName:    row.AppName,
+				Role:       row.Role,
+				AssignedAt: row.AssignedAt,
+			})
+		}
+	}
 	return roles
+}
+
+// exportMemberships returns the identity's direct application memberships.
+func (h *Handler) exportMemberships(userID uuid.UUID) []dto.ProfileExportMembership {
+	memberships := []dto.ProfileExportMembership{}
+	if h.Service.DB == nil {
+		return memberships
+	}
+	var rows []dto.ProfileExportMembership
+	if err := h.Service.DB.Table("user_app_memberships AS m").
+		Select("m.app_id, COALESCE(a.name, '') AS app_name, m.source, m.created_at").
+		Joins("LEFT JOIN applications a ON a.id = m.app_id").
+		Where("m.user_id = ?", userID).
+		Order("m.created_at asc").
+		Scan(&rows).Error; err != nil {
+		return memberships
+	}
+	return rows
+}
+
+// exportTeams returns the organisation teams the identity belongs to.
+func (h *Handler) exportTeams(userID uuid.UUID) []dto.ProfileExportTeamMembership {
+	teams := []dto.ProfileExportTeamMembership{}
+	if h.Service.DB == nil {
+		return teams
+	}
+	var rows []dto.ProfileExportTeamMembership
+	if err := h.Service.DB.Table("team_members AS tm").
+		Select("tm.team_id, t.name AS team_name, tm.added_at").
+		Joins("JOIN teams t ON t.id = tm.team_id").
+		Where("tm.user_id = ?", userID).
+		Order("t.name asc").
+		Scan(&rows).Error; err != nil {
+		return teams
+	}
+	return rows
 }
 
 // exportPasskeys returns passkey metadata for the caller. Credential ids and public keys

@@ -7,6 +7,7 @@ import (
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type Repository struct {
@@ -17,40 +18,150 @@ func NewRepository(db *gorm.DB) *Repository {
 	return &Repository{DB: db}
 }
 
-// CreateUser creates a user identity and its direct membership in the application, and
-// backfills the organisation derived from app -> tenant. Existing auth still uses
-// users.app_id + email until the identity switch migration, but every new user already
-// gets complete org-identity foundation rows.
-func (r *Repository) CreateUser(user *models.User) error {
+// CreateUser creates an organisation user identity, its direct membership in the
+// application, and stores the organisation derived from app -> tenant.
+func (r *Repository) CreateUser(user *models.User, appID uuid.UUID) error {
 	return r.DB.Transaction(func(tx *gorm.DB) error {
-		if user.OrganizationID == uuid.Nil {
-			var organizationIDStr string
-			if err := tx.Raw(`SELECT t.organization_id
-				FROM applications a JOIN tenants t ON t.id = a.tenant_id
-				WHERE a.id = ?`, user.AppID).Scan(&organizationIDStr).Error; err != nil {
-				return err
-			}
-			organizationID, parseErr := uuid.Parse(organizationIDStr)
-			if parseErr != nil || organizationID == uuid.Nil {
-				return fmt.Errorf("application %s has no organization", user.AppID)
-			}
-			user.OrganizationID = organizationID
+		var organizationIDStr string
+		if err := tx.Raw(`SELECT t.organization_id
+			FROM applications a JOIN tenants t ON t.id = a.tenant_id
+			WHERE a.id = ?`, appID).Scan(&organizationIDStr).Error; err != nil {
+			return err
 		}
+		organizationID, parseErr := uuid.Parse(organizationIDStr)
+		if parseErr != nil || organizationID == uuid.Nil {
+			return fmt.Errorf("application %s has no organization", appID)
+		}
+		user.OrganizationID = organizationID
 		if err := tx.Create(user).Error; err != nil {
 			return err
 		}
 		return tx.Create(&models.UserAppMembership{
 			UserID: user.ID,
-			AppID:  user.AppID,
+			AppID:  appID,
 			Source: "registration",
 		}).Error
 	})
 }
 
-func (r *Repository) GetUserByEmail(appID, email string) (*models.User, error) {
+// GetOrganizationIDForApp resolves the organisation via app -> tenant.
+func (r *Repository) GetOrganizationIDForApp(appID string) (uuid.UUID, error) {
+	var organizationIDStr string
+	if err := r.DB.Raw(`SELECT t.organization_id
+		FROM applications a JOIN tenants t ON t.id = a.tenant_id
+		WHERE a.id = ?`, appID).Scan(&organizationIDStr).Error; err != nil {
+		return uuid.Nil, err
+	}
+	if organizationIDStr == "" {
+		return uuid.Nil, gorm.ErrRecordNotFound
+	}
+	return uuid.Parse(organizationIDStr)
+}
+
+// GetOrganizationUserByEmail resolves the organisation identity by normalised email
+// within the application's organisation, without requiring app membership.
+func (r *Repository) GetOrganizationUserByEmail(appID, email string) (*models.User, error) {
+	organizationID, err := r.GetOrganizationIDForApp(appID)
+	if err != nil {
+		return nil, err
+	}
 	var user models.User
-	err := r.DB.Where("app_id = ? AND email = ?", appID, email).First(&user).Error
+	err = r.DB.Where("organization_id = ? AND lower(email) = lower(?)", organizationID, email).
+		First(&user).Error
 	return &user, err
+}
+
+// GetUserByEmail resolves the organisation identity in the application's organisation and
+// requires effective access (direct membership or team role grant).
+func (r *Repository) GetUserByEmail(appID, email string) (*models.User, error) {
+	user, err := r.GetOrganizationUserByEmail(appID, email)
+	if err != nil {
+		return user, err
+	}
+	hasAccess, err := r.UserHasAppAccess(user.ID.String(), appID)
+	if err != nil {
+		return user, err
+	}
+	if !hasAccess {
+		return user, gorm.ErrRecordNotFound
+	}
+	return user, nil
+}
+
+// UserHasAppAccess reports whether a user has direct membership or team-derived access to
+// an application.
+func (r *Repository) UserHasAppAccess(userID, appID string) (bool, error) {
+	var direct int64
+	if err := r.DB.Model(&models.UserAppMembership{}).
+		Where("user_id = ? AND app_id = ?", userID, appID).
+		Count(&direct).Error; err != nil {
+		return false, err
+	}
+	if direct > 0 {
+		return true, nil
+	}
+	var team int64
+	err := r.DB.Table("team_members").
+		Joins("JOIN team_roles ON team_roles.team_id = team_members.team_id").
+		Joins("JOIN roles ON roles.id = team_roles.role_id AND roles.app_id = team_roles.app_id").
+		Where("team_members.user_id = ? AND team_roles.app_id = ?", userID, appID).
+		Count(&team).Error
+	return team > 0, err
+}
+
+// CheckUserAppAccess verifies that the application belongs to the organisation, the user
+// is active in that organisation and still has effective access to the application.
+func (r *Repository) CheckUserAppAccess(userID, appID, organizationID string) (bool, error) {
+	var appCount int64
+	if err := r.DB.Model(&models.Application{}).
+		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("applications.id = ? AND tenants.organization_id = ?", appID, organizationID).
+		Count(&appCount).Error; err != nil {
+		return false, err
+	}
+	if appCount == 0 {
+		return false, nil
+	}
+	var userCount int64
+	if err := r.DB.Model(&models.User{}).
+		Where("id = ? AND organization_id = ? AND is_active = ?", userID, organizationID, true).
+		Count(&userCount).Error; err != nil {
+		return false, err
+	}
+	if userCount == 0 {
+		return false, nil
+	}
+	return r.UserHasAppAccess(userID, appID)
+}
+
+// EnsureAppMembership adds a direct application membership if it does not already exist.
+func (r *Repository) EnsureAppMembership(userID, appID, source string) error {
+	return r.DB.Clauses(clause.OnConflict{DoNothing: true}).Create(&models.UserAppMembership{
+		UserID: uuid.MustParse(userID),
+		AppID:  uuid.MustParse(appID),
+		Source: source,
+	}).Error
+}
+
+// GetAppIDsForUser returns all applications the user can access directly or through team
+// role grants.
+func (r *Repository) GetAppIDsForUser(userID string) ([]string, error) {
+	var uuids []uuid.UUID
+	err := r.DB.Raw(`SELECT DISTINCT app_id FROM (
+		SELECT app_id FROM user_app_memberships WHERE user_id = ?
+		UNION
+		SELECT tr.app_id FROM team_members tm
+		JOIN team_roles tr ON tr.team_id = tm.team_id
+		WHERE tm.user_id = ?
+	) access`, userID, userID).Scan(&uuids).Error
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(uuids))
+	for _, id := range uuids {
+		ids = append(ids, id.String())
+	}
+	return ids, nil
 }
 
 func (r *Repository) GetUserByID(id string) (*models.User, error) {

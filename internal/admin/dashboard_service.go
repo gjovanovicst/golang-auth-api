@@ -42,9 +42,7 @@ func (s *DashboardService) GetStats(organizationID string) (*DashboardStats, err
 	scopedUsers := func() *gorm.DB {
 		q := s.db.Model(&models.User{})
 		if organizationID != "" {
-			q = q.Joins("JOIN applications ON applications.id = users.app_id").
-				Joins("JOIN tenants ON tenants.id = applications.tenant_id").
-				Where("tenants.organization_id = ?", organizationID)
+			q = q.Where("users.organization_id = ?", organizationID)
 		}
 		return q
 	}
@@ -117,9 +115,7 @@ func (s *DashboardService) GetStats(organizationID string) (*DashboardStats, err
 	if organizationID != "" {
 		deviceQuery = deviceQuery.
 			Joins("JOIN users ON users.id = trusted_devices.user_id").
-			Joins("JOIN applications ON applications.id = users.app_id").
-			Joins("JOIN tenants ON tenants.id = applications.tenant_id").
-			Where("tenants.organization_id = ?", organizationID)
+			Where("users.organization_id = ?", organizationID)
 	}
 	if err := deviceQuery.Count(&stats.TrustedDeviceCount).Error; err != nil {
 		// Non-fatal: table may not exist yet on first startup

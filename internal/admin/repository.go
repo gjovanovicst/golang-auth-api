@@ -842,6 +842,7 @@ type UserListItem struct {
 // UserDetail represents a full user view with social accounts for the admin GUI detail panel
 type UserDetail struct {
 	ID                  uuid.UUID                   `json:"id"`
+	OrganizationID      uuid.UUID                   `json:"organization_id"`
 	Email               string                      `json:"email"`
 	Name                string                      `json:"name"`
 	FirstName           string                      `json:"first_name"`
@@ -882,16 +883,20 @@ func (r *Repository) ListUsersWithDetails(page, pageSize int, appID, search, org
 	var items []UserListItem
 	var total int64
 
-	// Build base conditions for reuse in both count and data queries
+	// Build base conditions for reuse in both count and data queries. A user is listed for
+	// an application when they have direct membership OR team-derived access (the design's
+	// direct + team union). The user's display application is the filtered app, or the
+	// first accessible app when no app filter is applied.
 	applyFilters := func(q *gorm.DB) *gorm.DB {
-		q = q.Joins("LEFT JOIN applications ON applications.id = users.app_id").
-			Joins("LEFT JOIN tenants ON tenants.id = applications.tenant_id").
-			Joins("LEFT JOIN (SELECT user_id, COUNT(*) as count FROM social_accounts GROUP BY user_id) sa_count ON sa_count.user_id = users.id")
 		if organizationID != "" {
-			q = q.Where("tenants.organization_id = ?", organizationID)
+			q = q.Where("users.organization_id = ?", organizationID)
 		}
 		if appID != "" {
-			q = q.Where("users.app_id = ?", appID)
+			q = q.Where(`(EXISTS (SELECT 1 FROM user_app_memberships m
+					WHERE m.user_id = users.id AND m.app_id = ?)
+				OR EXISTS (SELECT 1 FROM team_members tm
+					JOIN team_roles tr ON tr.team_id = tm.team_id
+					WHERE tm.user_id = users.id AND tr.app_id = ?))`, appID, appID)
 		}
 		if search != "" {
 			searchTerm := "%" + search + "%"
@@ -900,25 +905,55 @@ func (r *Repository) ListUsersWithDetails(page, pageSize int, appID, search, org
 		return q
 	}
 
-	// Count total matching records (separate query)
 	countQuery := applyFilters(r.DB.Model(&models.User{}))
 	if err := countQuery.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
-	// Fetch paginated results
-	dataQuery := applyFilters(r.DB.Model(&models.User{}).
-		Select(`users.id, users.email, users.name, users.app_id,
-			applications.name as app_name,
-			COALESCE(tenants.name, '') as tenant_name,
+	selectCols := `users.id, users.email, users.name,
+		COALESCE(app.id, '00000000-0000-0000-0000-000000000000'::uuid) AS app_id,
+		COALESCE(app.name, '') AS app_name,
+		COALESCE(app.tenant_name, '') AS tenant_name,
+		users.is_active, users.email_verified, users.two_fa_enabled,
+		(users.password_hash != '') as has_password,
+		COALESCE(sa_count.count, 0) as social_account_count,
+		users.locked_at, users.lock_expires_at,
+		users.created_at`
+	if appID != "" {
+		selectCols = `users.id, users.email, users.name,
+			COALESCE(app.id, '00000000-0000-0000-0000-000000000000'::uuid) AS app_id,
+			COALESCE(app.name, '') AS app_name,
+			COALESCE(app_tenant.name, '') AS tenant_name,
 			users.is_active, users.email_verified, users.two_fa_enabled,
 			(users.password_hash != '') as has_password,
 			COALESCE(sa_count.count, 0) as social_account_count,
 			users.locked_at, users.lock_expires_at,
-			users.created_at`))
+			users.created_at`
+	}
+	base := applyFilters(r.DB.Model(&models.User{}).
+		Select(selectCols).
+		Joins("LEFT JOIN (SELECT user_id, COUNT(*) as count FROM social_accounts GROUP BY user_id) sa_count ON sa_count.user_id = users.id"))
+	if appID != "" {
+		base = base.Joins("LEFT JOIN applications app ON app.id = ?", appID).
+			Joins("LEFT JOIN tenants app_tenant ON app_tenant.id = app.tenant_id")
+	} else {
+		base = base.Joins(`LEFT JOIN LATERAL (
+			SELECT a.id, a.name, t.name AS tenant_name
+			FROM (
+				SELECT m.app_id FROM user_app_memberships m WHERE m.user_id = users.id
+				UNION
+				SELECT tr.app_id FROM team_members tm
+				JOIN team_roles tr ON tr.team_id = tm.team_id
+				WHERE tm.user_id = users.id
+			) access
+			JOIN applications a ON a.id = access.app_id
+			JOIN tenants t ON t.id = a.tenant_id
+			ORDER BY a.name LIMIT 1
+		) app ON true`)
+	}
 
 	offset := (page - 1) * pageSize
-	if err := dataQuery.Order("users.created_at desc").Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
+	if err := base.Order("users.created_at desc").Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
 		return nil, 0, err
 	}
 
@@ -930,10 +965,11 @@ func (r *Repository) GetUserDetailByID(id string) (*UserDetail, error) {
 	var detail UserDetail
 
 	err := r.DB.Model(&models.User{}).
-		Select(`users.id, users.email, users.name, users.first_name, users.last_name,
-			users.profile_picture, users.locale, users.app_id,
-			applications.name as app_name,
-			COALESCE(tenants.name, '') as tenant_name,
+		Select(`users.id, users.organization_id, users.email, users.name, users.first_name, users.last_name,
+			users.profile_picture, users.locale,
+			COALESCE(app.id, '00000000-0000-0000-0000-000000000000'::uuid) as app_id,
+			COALESCE(app.name, '') as app_name,
+			COALESCE(app.tenant_name, '') as tenant_name,
 			users.is_active, users.email_verified, users.two_fa_enabled,
 			(users.password_hash != '') as has_password,
 			COALESCE(users.backup_email, '') as backup_email,
@@ -942,8 +978,19 @@ func (r *Repository) GetUserDetailByID(id string) (*UserDetail, error) {
 			users.phone_verified,
 			users.locked_at, users.lock_reason, users.lock_expires_at,
 			users.created_at, users.updated_at`).
-		Joins("LEFT JOIN applications ON applications.id = users.app_id").
-		Joins("LEFT JOIN tenants ON tenants.id = applications.tenant_id").
+		Joins(`LEFT JOIN LATERAL (
+			SELECT a.id, a.name, t.name AS tenant_name
+			FROM (
+				SELECT m.app_id FROM user_app_memberships m WHERE m.user_id = users.id
+				UNION
+				SELECT tr.app_id FROM team_members tm
+				JOIN team_roles tr ON tr.team_id = tm.team_id
+				WHERE tm.user_id = users.id
+			) access
+			JOIN applications a ON a.id = access.app_id
+			JOIN tenants t ON t.id = a.tenant_id
+			ORDER BY a.name LIMIT 1
+		) app ON true`).
 		Where("users.id = ?", id).
 		Scan(&detail).Error
 	if err != nil {
@@ -975,7 +1022,7 @@ func (r *Repository) GetUserDetailByID(id string) (*UserDetail, error) {
 // ToggleUserActive toggles the is_active flag for a user and returns the new value along with the user's app_id.
 func (r *Repository) ToggleUserActive(id string) (isActive bool, appID string, err error) {
 	var user models.User
-	if err := r.DB.Select("id, is_active, app_id").First(&user, "id = ?", id).Error; err != nil {
+	if err := r.DB.Select("id, is_active").First(&user, "id = ?", id).Error; err != nil {
 		return false, "", err
 	}
 
@@ -984,13 +1031,24 @@ func (r *Repository) ToggleUserActive(id string) (isActive bool, appID string, e
 		return false, "", err
 	}
 
-	return newActive, user.AppID.String(), nil
+	return newActive, r.firstAccessibleAppID(id), nil
 }
 
-// UnlockUser clears the lockout fields for a user and returns the user's email and app_id.
+// firstAccessibleAppID returns one application the user can access, for legacy callers
+// that only need a representative app scope. Empty when the user has no access yet.
+func (r *Repository) firstAccessibleAppID(userID string) string {
+	ids, err := r.ListAccessibleAppIDs(userID)
+	if err != nil || len(ids) == 0 {
+		return ""
+	}
+	return ids[0]
+}
+
+// UnlockUser clears the lockout fields for a user and returns the user's email and a
+// representative app_id.
 func (r *Repository) UnlockUser(id string) (email string, appID string, err error) {
 	var user models.User
-	if err := r.DB.Select("id, email, app_id").First(&user, "id = ?", id).Error; err != nil {
+	if err := r.DB.Select("id, email").First(&user, "id = ?", id).Error; err != nil {
 		return "", "", err
 	}
 
@@ -1002,17 +1060,14 @@ func (r *Repository) UnlockUser(id string) (email string, appID string, err erro
 		return "", "", err
 	}
 
-	return user.Email, user.AppID.String(), nil
+	return user.Email, r.firstAccessibleAppID(id), nil
 }
 
-// UserBelongsToOrganization reports whether a user belongs to the organization. It uses
-// users.organization_id, falling back to app -> tenant for rows not yet backfilled.
+// UserBelongsToOrganization reports whether a user belongs to the organization.
 func (r *Repository) UserBelongsToOrganization(userID, organizationID string) (bool, error) {
 	var count int64
 	err := r.DB.Model(&models.User{}).
-		Joins("LEFT JOIN applications ON applications.id = users.app_id").
-		Joins("LEFT JOIN tenants ON tenants.id = applications.tenant_id").
-		Where("users.id = ? AND COALESCE(users.organization_id, tenants.organization_id) = ?", userID, organizationID).
+		Where("users.id = ? AND users.organization_id = ?", userID, organizationID).
 		Count(&count).Error
 	if err != nil {
 		return false, err
@@ -1744,12 +1799,14 @@ func (r *Repository) ExportUsers(appID, search, organizationID string) ([]UserEx
 	applyFilters := func(q *gorm.DB) *gorm.DB {
 		q = q.Joins("LEFT JOIN (SELECT user_id, STRING_AGG(provider, ',') AS providers FROM social_accounts GROUP BY user_id) sa ON sa.user_id = users.id")
 		if organizationID != "" {
-			q = q.Joins("LEFT JOIN applications ON applications.id = users.app_id").
-				Joins("LEFT JOIN tenants ON tenants.id = applications.tenant_id").
-				Where("tenants.organization_id = ?", organizationID)
+			q = q.Where("users.organization_id = ?", organizationID)
 		}
 		if appID != "" {
-			q = q.Where("users.app_id = ?", appID)
+			q = q.Where(`(EXISTS (SELECT 1 FROM user_app_memberships m
+					WHERE m.user_id = users.id AND m.app_id = ?)
+				OR EXISTS (SELECT 1 FROM team_members tm
+					JOIN team_roles tr ON tr.team_id = tm.team_id
+					WHERE tm.user_id = users.id AND tr.app_id = ?))`, appID, appID)
 		}
 		if search != "" {
 			term := "%" + search + "%"
@@ -1759,13 +1816,30 @@ func (r *Repository) ExportUsers(appID, search, organizationID string) ([]UserEx
 	}
 
 	limit := ExportUsersMaxRows + 1
-	dataQuery := applyFilters(r.DB.Model(&models.User{}).
-		Select(`users.id, users.app_id, users.email, users.name,
-			users.first_name, users.last_name, users.locale,
-			users.email_verified, users.is_active,
-			users.two_fa_enabled, users.two_fa_method,
-			COALESCE(sa.providers, '') AS social_providers,
-			users.created_at, users.updated_at`))
+	selectCols := `users.id,
+		COALESCE(app.id, '00000000-0000-0000-0000-000000000000'::uuid) AS app_id,
+		users.email, users.name, users.first_name, users.last_name, users.locale,
+		users.email_verified, users.is_active,
+		users.two_fa_enabled, users.two_fa_method,
+		COALESCE(sa.providers, '') AS social_providers,
+		users.created_at, users.updated_at`
+	dataQuery := applyFilters(r.DB.Model(&models.User{}).Select(selectCols))
+	if appID != "" {
+		dataQuery = dataQuery.Joins("LEFT JOIN applications app ON app.id = ?", appID)
+	} else {
+		dataQuery = dataQuery.Joins(`LEFT JOIN LATERAL (
+			SELECT a.id
+			FROM (
+				SELECT m.app_id FROM user_app_memberships m WHERE m.user_id = users.id
+				UNION
+				SELECT tr.app_id FROM team_members tm
+				JOIN team_roles tr ON tr.team_id = tm.team_id
+				WHERE tm.user_id = users.id
+			) access
+			JOIN applications a ON a.id = access.app_id
+			ORDER BY a.name LIMIT 1
+		) app ON true`)
+	}
 
 	if err := dataQuery.Order("users.created_at DESC").Limit(limit).Scan(&items).Error; err != nil {
 		return nil, false, err
@@ -1806,32 +1880,47 @@ func (r *Repository) ImportUsers(appID string, rows []dto.UserImportRow) (dto.Us
 		rowNum := i + 1
 		normalizedEmail := strings.ToLower(strings.TrimSpace(row.Email))
 
-		// Check for existing (email, app_id) pair
-		var count int64
-		if err := r.DB.Model(&models.User{}).
-			Where("email = ? AND app_id = ?", normalizedEmail, appID).
-			Count(&count).Error; err != nil {
-			result.Errors = append(result.Errors, dto.UserImportRowError{
-				Row:   rowNum,
-				Email: row.Email,
-				Error: "database error checking duplicate",
-			})
+		// Existing organisation identity: add a membership instead of a second user.
+		var existing models.User
+		lookupErr := r.DB.Where("organization_id = ? AND lower(email) = ?", organizationID, normalizedEmail).
+			First(&existing).Error
+		if lookupErr == nil {
+			var membershipCount int64
+			if err := r.DB.Model(&models.UserAppMembership{}).
+				Where("user_id = ? AND app_id = ?", existing.ID, appUUID).
+				Count(&membershipCount).Error; err != nil {
+				result.Errors = append(result.Errors, dto.UserImportRowError{
+					Row: rowNum, Email: row.Email, Error: "database error checking membership",
+				})
+				continue
+			}
+			if membershipCount > 0 {
+				result.Skipped++
+				result.Errors = append(result.Errors, dto.UserImportRowError{
+					Row: rowNum, Email: row.Email, Error: "skipped: user already has access to this application",
+				})
+				continue
+			}
+			if err := r.DB.Create(&models.UserAppMembership{
+				UserID: existing.ID, AppID: appUUID, Source: "admin",
+			}).Error; err != nil {
+				result.Errors = append(result.Errors, dto.UserImportRowError{
+					Row: rowNum, Email: row.Email, Error: "failed to add application access",
+				})
+				continue
+			}
+			result.Imported++
 			continue
 		}
-
-		if count > 0 {
-			result.Skipped++
+		if lookupErr != gorm.ErrRecordNotFound {
 			result.Errors = append(result.Errors, dto.UserImportRowError{
-				Row:   rowNum,
-				Email: row.Email,
-				Error: "skipped: email already exists in this application",
+				Row: rowNum, Email: row.Email, Error: "database error checking existing identity",
 			})
 			continue
 		}
 
 		user := models.User{
 			ID:             uuid.New(),
-			AppID:          appUUID,
 			OrganizationID: organizationID,
 			Email:          normalizedEmail,
 			Name:           strings.TrimSpace(row.Name),

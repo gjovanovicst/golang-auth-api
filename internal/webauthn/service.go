@@ -408,8 +408,8 @@ func (s *Service) FinishPasswordlessLogin(appID uuid.UUID, sessionID string, cre
 			return nil, fmt.Errorf("user not found")
 		}
 
-		// Verify user belongs to this app
-		if usr.AppID != appID {
+		// Verify the user has effective access to this application.
+		if hasAccess, accessErr := s.UserRepo.UserHasAppAccess(uid.String(), appID.String()); accessErr != nil || !hasAccess {
 			return nil, fmt.Errorf("user not found in this application")
 		}
 

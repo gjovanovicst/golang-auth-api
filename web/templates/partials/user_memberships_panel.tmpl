@@ -9,9 +9,9 @@
     <div class="alert alert-danger py-2 small">{{.Error}}</div>
     {{end}}
     <p class="text-muted small">
-        Direct memberships and access inherited from team role grants. These records are
-        enforced by the org-level identity switch; until that switch users are still tied
-        to their original application account.
+        Direct memberships and access inherited from team role grants. Changes take effect
+        immediately: access tokens and sessions for the application are revoked when the
+        last direct or team-derived access is removed.
     </p>
 
     <div class="card border-0 bg-body-tertiary mb-3">

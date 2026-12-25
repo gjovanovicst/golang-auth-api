@@ -172,14 +172,13 @@ func (h *Handler) handleFailedLogin(appID uuid.UUID, email, ipAddress, userAgent
 }
 
 // @Summary Register a new user
-// @Description Register a new user with email and password
+// @Description Registers an organisation identity. A new email creates the identity, the application membership and the existing verification flow. An existing organisation email never creates a second identity or changes the password: it returns the same generic response; if the identity lacks this application, a single-use access confirmation email is sent, and an unverified existing member gets the verification email resent.
 // @Tags Auth
 // @Accept json
 // @Produce json
 // @Param   registration  body      dto.RegisterRequest  true  "User Registration Data"
-// @Success 201 {object}  dto.UserResponse
+// @Success 201 {object}  dto.MessageResponse
 // @Failure 400 {object}  dto.ErrorResponse
-// @Failure 409 {object}  dto.ErrorResponse
 // @Failure 429 {object}  dto.ErrorResponse
 // @Failure 500 {object}  dto.ErrorResponse
 // @Router /register [post]
@@ -601,6 +600,28 @@ func (h *Handler) VerifyEmail(c *gin.Context) {
 	log.LogEmailVerify(appID, userID, ipAddress, userAgent)
 
 	c.JSON(http.StatusOK, gin.H{"message": "Email verified successfully!"})
+}
+
+// @Summary Confirm application access
+// @Description Consumes a single-use, app-bound access confirmation token for an existing organisation identity, verifies the email and adds the application membership.
+// @Tags Auth
+// @Produce json
+// @Param token query string true "Access confirmation token"
+// @Success 200 {object} dto.MessageResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Router /confirm-app-access [get]
+func (h *Handler) ConfirmAppAccess(c *gin.Context) {
+	token := c.Query("token")
+	if token == "" {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Access confirmation token is missing"})
+		return
+	}
+	if _, appErr := h.Service.ConfirmAppAccess(token); appErr != nil {
+		c.JSON(appErr.Code, dto.ErrorResponse{Error: appErr.Message})
+		return
+	}
+	c.JSON(http.StatusOK, dto.MessageResponse{Message: "Application access confirmed. You can now log in."})
 }
 
 // @Summary Resend email verification

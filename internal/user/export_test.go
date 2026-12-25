@@ -16,7 +16,7 @@ func TestBuildProfileExportCarriesNoSecretMaterial(t *testing.T) {
 	now := time.Date(2026, 12, 24, 20, 0, 0, 0, time.UTC)
 	user := &models.User{
 		ID:                  uuid.New(),
-		AppID:               uuid.New(),
+		OrganizationID:      uuid.New(),
 		Email:               "user@example.com",
 		EmailVerified:       true,
 		PasswordHash:        "bcrypt-hash-secret",
@@ -43,11 +43,11 @@ func TestBuildProfileExportCarriesNoSecretMaterial(t *testing.T) {
 		}},
 	}
 
-	roles := []dto.ProfileExportRole{{AppID: user.AppID, AppName: "Default App", Role: "member", AssignedAt: now}}
+	roles := []dto.ProfileExportRole{{AppID: uuid.New(), AppName: "Default App", Role: "member", AssignedAt: now}}
 	passkeys := []dto.ProfileExportPasskey{{Name: "Laptop", Transports: "internal", CreatedAt: now}}
 	sessions := []dto.ProfileExportSession{{IPAddress: "203.0.113.10", UserAgent: "Mozilla/5.0", CreatedAt: now.Format(time.RFC3339), LastActive: now.Format(time.RFC3339)}}
 
-	export := buildProfileExport(user, roles, passkeys, 2, sessions, now)
+	export := buildProfileExport(user, roles, passkeys, nil, nil, 2, sessions, now)
 	raw, err := json.Marshal(export)
 	if err != nil {
 		t.Fatalf("marshal export: %v", err)
@@ -87,15 +87,15 @@ func TestBuildProfileExportCarriesNoSecretMaterial(t *testing.T) {
 }
 
 func TestBuildProfileExportUsesEmptyArrays(t *testing.T) {
-	user := &models.User{ID: uuid.New(), AppID: uuid.New(), Email: "empty@example.com"}
-	export := buildProfileExport(user, nil, nil, 0, nil, time.Now().UTC())
+	user := &models.User{ID: uuid.New(), OrganizationID: uuid.New(), Email: "empty@example.com"}
+	export := buildProfileExport(user, nil, nil, nil, nil, 0, nil, time.Now().UTC())
 
 	raw, err := json.Marshal(export)
 	if err != nil {
 		t.Fatalf("marshal export: %v", err)
 	}
 	jsonText := string(raw)
-	for _, expected := range []string{`"social_accounts":[]`, `"passkeys":[]`, `"roles":[]`, `"sessions":[]`} {
+	for _, expected := range []string{`"social_accounts":[]`, `"passkeys":[]`, `"memberships":[]`, `"team_memberships":[]`, `"roles":[]`, `"sessions":[]`} {
 		if !strings.Contains(jsonText, expected) {
 			t.Fatalf("empty export must use arrays, missing %s: %s", expected, jsonText)
 		}

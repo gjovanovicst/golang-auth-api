@@ -109,6 +109,22 @@ membership. Authentication/token semantics stay application-scoped until that ne
 migration; `users.app_id` is still present and authoritative for existing auth. The
 migration is transactional with a rollback script.
 
+`20261231_org_user_identity.sql` is the **breaking** org-identity switch (maintenance
+window and verified backup required). It normalises emails, merges duplicate users per
+(organisation, normalised email) into the earliest canonical user, merges profile fields
+and verified flags, forces a password reset when password hashes differ (including empty
+vs set), copies 2FA from an enabled duplicate only when the canonical row has none, moves
+social accounts, passkeys, trusted devices, OIDC auth codes, roles and team memberships
+(and memberships) to the canonical user, writes `user_aliases`, enforces a unique
+`(organisation, lower(email))` identity and drops `users.app_id` (the column no longer
+owns identity). Historical activity rows keep their old user ids. Access tokens issued
+before the switch lack `org_id` and are rejected, forcing re-login. **Rollback is not
+possible in SQL** — restore the verified pre-migration backup and deploy the previous
+binary; the rollback script deliberately refuses to run so a partially merged database
+cannot be silently reverted. Existing login/refresh, registration (generic response for an
+existing org email, access confirmation for a new application), password reset, 2FA and
+deletion flows expect this migration to be applied before the v2.0 binary serves traffic.
+
 ## Checking the schema
 
 ```bash

@@ -11,19 +11,36 @@ import (
 // TOTP secrets, recovery codes, refresh/access tokens, passkey credential material or
 // API keys.
 type ProfileExportResponse struct {
-	ExportedAt     time.Time                    `json:"exported_at"`
-	Profile        ProfileExportProfile         `json:"profile"`
-	TwoFA          ProfileExportTwoFA           `json:"two_fa"`
-	SocialAccounts []ProfileExportSocialAccount `json:"social_accounts"`
-	Passkeys       []ProfileExportPasskey       `json:"passkeys"`
-	Roles          []ProfileExportRole          `json:"roles"`
-	Sessions       []ProfileExportSession       `json:"sessions"`
+	ExportedAt      time.Time                     `json:"exported_at"`
+	Profile         ProfileExportProfile          `json:"profile"`
+	TwoFA           ProfileExportTwoFA            `json:"two_fa"`
+	SocialAccounts  []ProfileExportSocialAccount  `json:"social_accounts"`
+	Passkeys        []ProfileExportPasskey        `json:"passkeys"`
+	Memberships     []ProfileExportMembership     `json:"memberships"`
+	TeamMemberships []ProfileExportTeamMembership `json:"team_memberships"`
+	Roles           []ProfileExportRole           `json:"roles"`
+	Sessions        []ProfileExportSession        `json:"sessions"`
+}
+
+// ProfileExportMembership is a direct application membership of the org identity.
+type ProfileExportMembership struct {
+	AppID     uuid.UUID `json:"app_id"`
+	AppName   string    `json:"app_name"`
+	Source    string    `json:"source"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// ProfileExportTeamMembership is an organisation team the identity belongs to.
+type ProfileExportTeamMembership struct {
+	TeamID   uuid.UUID `json:"team_id"`
+	TeamName string    `json:"team_name"`
+	AddedAt  time.Time `json:"added_at"`
 }
 
 // ProfileExportProfile is the account record.
 type ProfileExportProfile struct {
 	ID                  uuid.UUID  `json:"id"`
-	AppID               uuid.UUID  `json:"app_id"`
+	OrganizationID      uuid.UUID  `json:"organization_id"`
 	Email               string     `json:"email"`
 	EmailVerified       bool       `json:"email_verified"`
 	Name                string     `json:"name"`

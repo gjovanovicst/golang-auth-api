@@ -610,6 +610,13 @@ export interface PhoneStatusResponse {
 	"verified"?: boolean;
 }
 
+export interface ProfileExportMembership {
+	"app_id"?: string;
+	"app_name"?: string;
+	"created_at"?: string;
+	"source"?: string;
+}
+
 export interface ProfileExportPasskey {
 	"created_at"?: string;
 	"last_used_at"?: string;
@@ -618,7 +625,6 @@ export interface ProfileExportPasskey {
 }
 
 export interface ProfileExportProfile {
-	"app_id"?: string;
 	"backup_email"?: string;
 	"backup_email_verified"?: boolean;
 	"created_at"?: string;
@@ -630,6 +636,7 @@ export interface ProfileExportProfile {
 	"last_name"?: string;
 	"locale"?: string;
 	"name"?: string;
+	"organization_id"?: string;
 	"password_changed_at"?: string;
 	"phone_number"?: string;
 	"phone_verified"?: boolean;
@@ -639,11 +646,13 @@ export interface ProfileExportProfile {
 
 export interface ProfileExportResponse {
 	"exported_at"?: string;
+	"memberships"?: ProfileExportMembership[];
 	"passkeys"?: ProfileExportPasskey[];
 	"profile"?: ProfileExportProfile;
 	"roles"?: ProfileExportRole[];
 	"sessions"?: ProfileExportSession[];
 	"social_accounts"?: ProfileExportSocialAccount[];
+	"team_memberships"?: ProfileExportTeamMembership[];
 	"two_fa"?: ProfileExportTwoFA;
 }
 
@@ -666,6 +675,12 @@ export interface ProfileExportSocialAccount {
 	"linked_at"?: string;
 	"name"?: string;
 	"provider"?: string;
+}
+
+export interface ProfileExportTeamMembership {
+	"added_at"?: string;
+	"team_id"?: string;
+	"team_name"?: string;
 }
 
 export interface ProfileExportTwoFA {

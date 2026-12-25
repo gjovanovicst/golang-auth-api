@@ -275,6 +275,7 @@ func main() {
 	adminRepo := admin.NewRepository(database.DB)
 	adminHandler := admin.NewHandler(adminRepo, emailService)
 	adminHandler.RBACService = rbacService
+	adminHandler.WebhookService = webhookService
 
 	// Initialize Health & Metrics Handler
 	smtpAddr := health.ResolveSMTPAddr(database.DB)

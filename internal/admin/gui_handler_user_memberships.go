@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 func (h *GUIHandler) renderUserMembershipsPanel(c *gin.Context, userID, errMsg string) {
@@ -71,6 +72,13 @@ func (h *GUIHandler) UserAddMembership(c *gin.Context) {
 		h.renderUserMembershipsPanel(c, userID, "Failed to grant application access")
 		return
 	}
+	if h.WebhookService != nil {
+		if parsedAppID, err := uuid.Parse(appID); err == nil {
+			h.WebhookService.Dispatch(parsedAppID, "user.membership_added", map[string]interface{}{
+				"user_id": userID,
+			})
+		}
+	}
 	h.renderUserMembershipsPanel(c, userID, "")
 }
 
@@ -98,6 +106,13 @@ func (h *GUIHandler) UserRemoveMembership(c *gin.Context) {
 	}
 	if hasAccess, _ := h.Repo.UserHasAppAccess(userID, appID); !hasAccess {
 		invalidateUserAppAccess(h.RBACService, appID, userID)
+	}
+	if h.WebhookService != nil {
+		if parsedAppID, err := uuid.Parse(appID); err == nil {
+			h.WebhookService.Dispatch(parsedAppID, "user.membership_removed", map[string]interface{}{
+				"user_id": userID,
+			})
+		}
 	}
 	h.renderUserMembershipsPanel(c, userID, "")
 }

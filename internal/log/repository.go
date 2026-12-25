@@ -62,9 +62,7 @@ func (r *Repository) ListAllActivityLogs(page, limit int, eventType string, star
 	// Build the base query
 	query := r.DB.Model(&models.ActivityLog{})
 	if organizationID != "" {
-		query = query.Joins("JOIN applications ON applications.id = activity_logs.app_id").
-			Joins("JOIN tenants ON tenants.id = applications.tenant_id").
-			Where("tenants.organization_id = ?", organizationID)
+		query = query.Where("activity_logs.organization_id = ?", organizationID)
 	}
 
 	// Apply event type filter if provided
@@ -136,9 +134,7 @@ func (r *Repository) ExportAllActivityLogs(limit int, eventType string, startDat
 
 	query := r.DB.Model(&models.ActivityLog{})
 	if organizationID != "" {
-		query = query.Joins("JOIN applications ON applications.id = activity_logs.app_id").
-			Joins("JOIN tenants ON tenants.id = applications.tenant_id").
-			Where("tenants.organization_id = ?", organizationID)
+		query = query.Where("activity_logs.organization_id = ?", organizationID)
 	}
 
 	if eventType != "" {

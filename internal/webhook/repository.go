@@ -22,6 +22,16 @@ func NewRepository(db *gorm.DB) *Repository {
 // Endpoint operations
 // ============================================================================
 
+// GetOrganizationIDForApp resolves the organisation of an application for payload
+// metadata. Returns an empty string when the app has no organisation.
+func (r *Repository) GetOrganizationIDForApp(appID string) (string, error) {
+	var organizationID string
+	err := r.db.Raw(`SELECT t.organization_id
+		FROM applications a JOIN tenants t ON t.id = a.tenant_id
+		WHERE a.id = ?`, appID).Scan(&organizationID).Error
+	return organizationID, err
+}
+
 // CreateEndpoint persists a new webhook endpoint.
 func (r *Repository) CreateEndpoint(ep *models.WebhookEndpoint) error {
 	return r.db.Create(ep).Error

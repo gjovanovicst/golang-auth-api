@@ -25,6 +25,7 @@ export interface ActivityLogResponse {
 	"id"?: string;
 	"ip_address"?: string;
 	"is_anomaly"?: boolean;
+	"organization_id"?: string;
 	"severity"?: string;
 	"timestamp"?: string;
 	"user_agent"?: string;

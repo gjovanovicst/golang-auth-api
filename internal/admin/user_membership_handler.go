@@ -139,6 +139,11 @@ func (h *Handler) AddUserMembership(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to grant application access"})
 		return
 	}
+	if h.WebhookService != nil {
+		h.WebhookService.Dispatch(appID, "user.membership_added", map[string]interface{}{
+			"user_id": userID.String(),
+		})
+	}
 	c.JSON(http.StatusCreated, gin.H{"message": "Application access granted"})
 }
 
@@ -176,6 +181,11 @@ func (h *Handler) RemoveUserMembership(c *gin.Context) {
 	}
 	if hasAccess, _ := h.Repo.UserHasAppAccess(userID.String(), appID.String()); !hasAccess {
 		invalidateUserAppAccess(h.RBACService, appID.String(), userID.String())
+	}
+	if h.WebhookService != nil {
+		h.WebhookService.Dispatch(appID, "user.membership_removed", map[string]interface{}{
+			"user_id": userID.String(),
+		})
 	}
 	c.Status(http.StatusNoContent)
 }

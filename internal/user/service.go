@@ -242,6 +242,12 @@ func (s *Service) ConfirmAppAccess(token string) (uuid.UUID, *errors.AppError) {
 	if err := s.Repo.EnsureAppMembership(userID.String(), appID.String(), "invitation"); err != nil {
 		return uuid.UUID{}, errors.NewAppError(errors.ErrInternal, "Failed to add application access")
 	}
+	if s.WebhookService != nil {
+		s.WebhookService.Dispatch(appID, "user.membership_added", map[string]interface{}{
+			"user_id": userID.String(),
+			"email":   user.Email,
+		})
+	}
 	if err := s.Repo.UpdateUserEmailVerified(userID.String(), true); err != nil {
 		log.Printf("Warning: failed to mark email verified after access confirmation for user %s: %v", userID, err)
 	}
@@ -979,6 +985,20 @@ func (s *Service) DeleteUserAccount(appID uuid.UUID, userID string, req dto.Dele
 	// Revoke the organisation identity's sessions and tokens in every application.
 	if err := s.RevokeAllUserTokens(appID.String(), userID); err != nil {
 		log.Printf("Warning: Failed to revoke all user sessions before account deletion: %v\n", err.Message)
+	}
+
+	// Notify every application the identity belonged to before the rows are removed.
+	if s.WebhookService != nil {
+		if appIDs, appErr := s.Repo.GetAppIDsForUser(userID); appErr == nil {
+			for _, appIDStr := range appIDs {
+				if parsedAppID, parseErr := uuid.Parse(appIDStr); parseErr == nil {
+					s.WebhookService.Dispatch(parsedAppID, "user.deleted", map[string]interface{}{
+						"user_id": userID,
+						"email":   user.Email,
+					})
+				}
+			}
+		}
 	}
 
 	// Delete user from database (cascade will delete related records)

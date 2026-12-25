@@ -34,7 +34,7 @@ per IP.
 | **Organizations** | Create, edit and delete organisations, the top-level tenancy boundary (v2.0). Each tenant belongs to one organization; an organization can only be deleted once it owns no tenants. |
 | **Tenants** | Create tenants under an organization and see their owning organization and application count. |
 | **Applications** | Create/edit applications in six tabs: General, Authentication (2FA, passkeys, magic link, SMS, password policy), Security (lockout, delay, CAPTCHA, rate limits), Email (action-link paths, provider bounce webhooks, DSN/ARF mailbox), Branding and Advanced (OIDC provider, audit retention, token TTLs); OAuth providers, frontend URLs |
-| **Users** | Search, inspect, deactivate, unlock, revoke sessions, delete; import/export CSV |
+| **Users** | Search, inspect, deactivate, unlock, revoke sessions, delete; import/export CSV. The list, detail, import/export, trusted devices, social links, passkeys and user sessions are scoped to the active organization. |
 | **Roles / Permissions / User Roles** | RBAC per application |
 | **Email Servers** | SMTP configurations (global or per app), test sends, the sender-domain check (SPF/DKIM/DMARC) and the per-app [suppression list](21-email.md) |
 | **Email Types / Templates** | The template registry, the editor with variable hints and live preview |
@@ -61,26 +61,33 @@ account becomes a super-admin; the **Organizations** page and the admin API
 without an explicit organization in the admin API (`organization_id`) uses the default
 organization. An organization can only be deleted when it owns no tenants.
 
-The **Tenants** and **Applications** pages have an **Organization** selector. The selected
-organization is remembered in the `gui_active_org` cookie (falling back to the default
-organization when it is stale or unknown), the pages and forms are filtered by it, and a
-tenant or application of another organization answers 404 even when its URL is opened
-directly. New tenants and applications are created in the active organization. The
-organization action on the Organizations page switches the active organization and opens
-its tenants.
+The **Tenants**, **Applications** and **Users** pages have an **Organization** selector.
+The selected organization is remembered in the `gui_active_org` cookie (falling back to
+the default organization when it is stale or unknown), the pages, filters and forms are
+scoped by it, and a tenant, application or user of another organization answers 404 even
+when its URL is opened directly. New tenants and applications are created in the active
+organization. The organization action on the Organizations page switches the active
+organization and opens its tenants.
+
+The Users page scopes the list and app filter to the active organization's applications,
+and its detail view, activate/deactivate, unlock, import, export, trusted-device, social
+account, passkey and user-session actions reject users from another organization. Import
+targets must be applications of the active organization.
 
 The admin API applies the same scope when the optional `X-Organization-ID` header is sent:
-`GET/POST /admin/tenants`, `POST /admin/apps` and `GET /admin/apps/{id}` honour it, a
-tenant created under the header inherits that organization, an `organization_id` in the
-request body that conflicts with the header is rejected, and a cross-organization app or
-tenant answers 404/400. `ADMIN_ACTION` audit entries carry `organization_id` when the
-request has an active organization.
+`GET/POST /admin/tenants`, `POST /admin/apps`, `GET /admin/apps/{id}`,
+`GET /admin/users/export`, `POST /admin/users/import` and the trusted-device endpoints
+honour it, a tenant created under the header inherits that organization, an
+`organization_id` in the request body that conflicts with the header is rejected, and a
+cross-organization app, tenant or user answers 404/400. `ADMIN_ACTION` audit entries carry
+`organization_id` when the request has an active organization.
 
-This is an incremental step: the other admin pages (users, roles, email, webhooks, OIDC,
-API keys, IP rules, logs, settings) still show their global data, and **admin accounts are
-all super-admins**; org-scoped admin accounts, teams, org-level user identities and SCIM
-follow later in v2.0 (manually demoted admin accounts only reach logout and My Account
-until the remaining surfaces are scoped). The full design is in the
+This is an incremental step: the other admin pages (roles, permissions, email, webhooks,
+OIDC, API keys, IP rules, logs, sessions, settings, dashboard) still show their global
+data, and **admin accounts are all super-admins**; org-scoped admin accounts, teams,
+org-level user identities and SCIM follow later in v2.0 (manually demoted admin accounts
+only reach logout and My Account until the remaining surfaces are scoped). The full design
+is in the
 [v2.0 tenancy design](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/design/v2-tenancy.md).
 
 Two pages are reachable from the email area rather than the sidebar:

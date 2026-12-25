@@ -46,6 +46,13 @@
     </div>
 </div>
 
+<!-- Active organization selector (sets gui_active_org) -->
+<div id="org-switcher"
+     hx-get="/gui/org-switcher"
+     hx-trigger="load"
+     hx-target="this"
+     hx-swap="innerHTML"></div>
+
 <!-- User detail panel (populated by HTMX when viewing a user) -->
 <div id="user-detail-container" class="mb-3"></div>
 

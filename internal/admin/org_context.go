@@ -62,3 +62,32 @@ func (h *GUIHandler) appInActiveOrganization(c *gin.Context, appID string) bool 
 	belongs, err := h.Repo.AppBelongsToOrganization(appID, guiActiveOrganizationID(c))
 	return err == nil && belongs
 }
+
+// userInActiveOrganization reports whether a user's application belongs to the active
+// GUI organization.
+func (h *GUIHandler) userInActiveOrganization(c *gin.Context, userID string) bool {
+	belongs, err := h.Repo.UserBelongsToOrganization(userID, guiActiveOrganizationID(c))
+	return err == nil && belongs
+}
+
+// userInActiveOrganization reports whether a user's application belongs to the active
+// admin API organization. Without X-Organization-ID (global super-admin scope) it is true.
+func (h *Handler) userInActiveOrganization(c *gin.Context, userID string) bool {
+	organizationID := activeOrganizationIDString(c)
+	if organizationID == "" {
+		return true
+	}
+	belongs, err := h.Repo.UserBelongsToOrganization(userID, organizationID)
+	return err == nil && belongs
+}
+
+// appInActiveOrganization reports whether an application belongs to the active admin API
+// organization. Without X-Organization-ID (global super-admin scope) it is true.
+func (h *Handler) appInActiveOrganization(c *gin.Context, appID string) bool {
+	organizationID := activeOrganizationIDString(c)
+	if organizationID == "" {
+		return true
+	}
+	belongs, err := h.Repo.AppBelongsToOrganization(appID, organizationID)
+	return err == nil && belongs
+}

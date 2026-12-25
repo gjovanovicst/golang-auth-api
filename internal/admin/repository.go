@@ -782,6 +782,22 @@ func (r *Repository) ListAllAppsWithTenantName() ([]AppWithTenant, error) {
 	return items, nil
 }
 
+// ListAppsWithTenantNameByOrganization returns the applications of one organization with
+// their tenant name, for scoped dropdowns and filters.
+func (r *Repository) ListAppsWithTenantNameByOrganization(organizationID string) ([]AppWithTenant, error) {
+	var items []AppWithTenant
+	err := r.DB.Model(&models.Application{}).
+		Select("applications.id, applications.name, tenants.name as tenant_name").
+		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("tenants.organization_id = ?", organizationID).
+		Order("tenants.name asc, applications.name asc").
+		Scan(&items).Error
+	if err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 // ============================================================
 // User Operations (Admin GUI - read + toggle only)
 // ============================================================
@@ -841,8 +857,9 @@ type UserStatusCounts struct {
 }
 
 // ListUsersWithDetails returns a paginated list of users with app/tenant info and social account counts.
-// Supports optional filtering by appID and text search on email/name.
-func (r *Repository) ListUsersWithDetails(page, pageSize int, appID, search string) ([]UserListItem, int64, error) {
+// Supports optional filtering by appID and text search on email/name. When organizationID
+// is non-empty, only users whose application belongs to that organization are returned.
+func (r *Repository) ListUsersWithDetails(page, pageSize int, appID, search, organizationID string) ([]UserListItem, int64, error) {
 	var items []UserListItem
 	var total int64
 
@@ -851,6 +868,9 @@ func (r *Repository) ListUsersWithDetails(page, pageSize int, appID, search stri
 		q = q.Joins("LEFT JOIN applications ON applications.id = users.app_id").
 			Joins("LEFT JOIN tenants ON tenants.id = applications.tenant_id").
 			Joins("LEFT JOIN (SELECT user_id, COUNT(*) as count FROM social_accounts GROUP BY user_id) sa_count ON sa_count.user_id = users.id")
+		if organizationID != "" {
+			q = q.Where("tenants.organization_id = ?", organizationID)
+		}
 		if appID != "" {
 			q = q.Where("users.app_id = ?", appID)
 		}
@@ -964,6 +984,21 @@ func (r *Repository) UnlockUser(id string) (email string, appID string, err erro
 	}
 
 	return user.Email, user.AppID.String(), nil
+}
+
+// UserBelongsToOrganization reports whether a user's application belongs to the
+// organization.
+func (r *Repository) UserBelongsToOrganization(userID, organizationID string) (bool, error) {
+	var count int64
+	err := r.DB.Model(&models.User{}).
+		Joins("JOIN applications ON applications.id = users.app_id").
+		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("users.id = ? AND tenants.organization_id = ?", userID, organizationID).
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
 }
 
 // CountUsersByStatus returns the count of active and inactive users.
@@ -1515,13 +1550,18 @@ type UserExportItem struct {
 }
 
 // ExportUsers returns up to ExportUsersMaxRows user rows, applying optional
-// filters for appID and a text search on email/name.
+// filters for appID, a text search on email/name and an organization scope.
 // It fetches ExportUsersMaxRows+1 internally so the caller can detect truncation.
-func (r *Repository) ExportUsers(appID, search string) ([]UserExportItem, bool, error) {
+func (r *Repository) ExportUsers(appID, search, organizationID string) ([]UserExportItem, bool, error) {
 	var items []UserExportItem
 
 	applyFilters := func(q *gorm.DB) *gorm.DB {
 		q = q.Joins("LEFT JOIN (SELECT user_id, STRING_AGG(provider, ',') AS providers FROM social_accounts GROUP BY user_id) sa ON sa.user_id = users.id")
+		if organizationID != "" {
+			q = q.Joins("LEFT JOIN applications ON applications.id = users.app_id").
+				Joins("LEFT JOIN tenants ON tenants.id = applications.tenant_id").
+				Where("tenants.organization_id = ?", organizationID)
+		}
 		if appID != "" {
 			q = q.Where("users.app_id = ?", appID)
 		}

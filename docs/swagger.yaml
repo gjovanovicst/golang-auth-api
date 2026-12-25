@@ -5490,6 +5490,10 @@ paths:
         name: id
         required: true
         type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -5520,6 +5524,10 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json
@@ -5559,6 +5567,10 @@ paths:
         in: path
         name: device_id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json
@@ -5607,6 +5619,10 @@ paths:
         in: query
         name: search
         type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       - text/csv
@@ -5647,6 +5663,10 @@ paths:
         in: query
         name: app_id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       - description: CSV or JSON file to import
         in: formData

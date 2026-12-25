@@ -5064,6 +5064,12 @@ const docTemplate = `{
                         "description": "Filter by email or name (case-insensitive)",
                         "name": "search",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -5119,6 +5125,12 @@ const docTemplate = `{
                         "name": "app_id",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     },
                     {
                         "type": "file",
@@ -5178,6 +5190,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -5228,6 +5246,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -5284,6 +5308,12 @@ const docTemplate = `{
                         "name": "device_id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {

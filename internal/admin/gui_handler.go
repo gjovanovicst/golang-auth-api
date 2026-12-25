@@ -1936,7 +1936,7 @@ func getAdminID(c *gin.Context) string {
 
 // UserPage renders the user management page with app filter dropdown
 func (h *GUIHandler) UserPage(c *gin.Context) {
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		c.HTML(http.StatusInternalServerError, "users", gin.H{
 			"ActivePage": "users",
@@ -1966,7 +1966,7 @@ func (h *GUIHandler) UserList(c *gin.Context) {
 	appID := c.Query("app_id")
 	search := c.Query("search")
 
-	users, total, err := h.Repo.ListUsersWithDetails(page, pageSize, appID, search)
+	users, total, err := h.Repo.ListUsersWithDetails(page, pageSize, appID, search, guiActiveOrganizationID(c))
 	if err != nil {
 		c.HTML(http.StatusInternalServerError, "user_list", gin.H{
 			"Users": nil,
@@ -1990,6 +1990,12 @@ func (h *GUIHandler) UserList(c *gin.Context) {
 // UserDetail returns the user detail partial (HTMX fragment)
 func (h *GUIHandler) UserDetail(c *gin.Context) {
 	id := c.Param("id")
+	if !h.userInActiveOrganization(c, id) {
+		c.HTML(http.StatusNotFound, "user_detail", gin.H{
+			"Error": "User not found",
+		})
+		return
+	}
 
 	detail, err := h.Repo.GetUserDetailByID(id)
 	if err != nil {
@@ -2016,6 +2022,16 @@ func (h *GUIHandler) UserDetail(c *gin.Context) {
 // UserRevokeTrustedDevice revokes a single trusted device for a user (admin action).
 // DELETE /gui/users/:id/trusted-devices/:device_id
 func (h *GUIHandler) UserRevokeTrustedDevice(c *gin.Context) {
+	userIDStr := c.Param("id")
+	if !h.userInActiveOrganization(c, userIDStr) {
+		c.String(http.StatusNotFound, "User not found")
+		return
+	}
+	userUUID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		c.String(http.StatusBadRequest, "Invalid user ID.")
+		return
+	}
 	deviceIDStr := c.Param("device_id")
 	if h.TrustedDeviceRepo == nil {
 		c.String(http.StatusServiceUnavailable, "Trusted device feature is disabled.")
@@ -2024,6 +2040,11 @@ func (h *GUIHandler) UserRevokeTrustedDevice(c *gin.Context) {
 	deviceID, err := uuid.Parse(deviceIDStr)
 	if err != nil {
 		c.String(http.StatusBadRequest, "Invalid device ID.")
+		return
+	}
+	device, err := h.TrustedDeviceRepo.FindByID(deviceID)
+	if err != nil || device == nil || device.UserID != userUUID {
+		c.String(http.StatusNotFound, "Trusted device not found.")
 		return
 	}
 	if err := h.TrustedDeviceRepo.DeleteByID(deviceID); err != nil {
@@ -2037,6 +2058,10 @@ func (h *GUIHandler) UserRevokeTrustedDevice(c *gin.Context) {
 // DELETE /gui/users/:id/trusted-devices
 func (h *GUIHandler) UserRevokeAllTrustedDevices(c *gin.Context) {
 	id := c.Param("id")
+	if !h.userInActiveOrganization(c, id) {
+		c.String(http.StatusNotFound, "User not found")
+		return
+	}
 	if h.TrustedDeviceRepo == nil {
 		c.String(http.StatusServiceUnavailable, "Trusted device feature is disabled.")
 		return
@@ -2063,6 +2088,10 @@ func (h *GUIHandler) UserRevokeAllTrustedDevices(c *gin.Context) {
 // UserToggleActive toggles a user's IsActive flag and revokes tokens on deactivation (HTMX fragment)
 func (h *GUIHandler) UserToggleActive(c *gin.Context) {
 	id := c.Param("id")
+	if !h.userInActiveOrganization(c, id) {
+		c.String(http.StatusNotFound, "User not found")
+		return
+	}
 
 	newActive, appID, err := h.Repo.ToggleUserActive(id)
 	if err != nil {
@@ -2127,6 +2156,10 @@ func (h *GUIHandler) UserToggleActive(c *gin.Context) {
 // PUT /gui/users/:id/unlock
 func (h *GUIHandler) UserUnlock(c *gin.Context) {
 	id := c.Param("id")
+	if !h.userInActiveOrganization(c, id) {
+		c.String(http.StatusNotFound, "User not found")
+		return
+	}
 
 	userEmail, appIDStr, err := h.Repo.UnlockUser(id)
 	if err != nil {
@@ -5422,7 +5455,7 @@ func (h *GUIHandler) UserRoleSearchUsers(c *gin.Context) {
 		return
 	}
 
-	users, _, err := h.Repo.ListUsersWithDetails(1, 10, appID, q)
+	users, _, err := h.Repo.ListUsersWithDetails(1, 10, appID, q, "")
 	if err != nil {
 		c.String(http.StatusOK, `<div class="list-group-item text-danger small">Error searching users.</div>`)
 		return
@@ -5513,7 +5546,7 @@ func (h *GUIHandler) UserRoleFormCancel(c *gin.Context) {
 func (h *GUIHandler) SocialAccountUnlinkConfirm(c *gin.Context) {
 	id := c.Param("id")
 	sa, err := h.Repo.GetSocialAccountByID(id)
-	if err != nil {
+	if err != nil || !h.userInActiveOrganization(c, sa.UserID.String()) {
 		c.String(http.StatusNotFound,
 			`<div class="modal-body"><div class="alert alert-danger">Social account not found.</div></div>`)
 		return
@@ -5556,7 +5589,7 @@ func (h *GUIHandler) SocialAccountUnlinkConfirm(c *gin.Context) {
 func (h *GUIHandler) SocialAccountUnlink(c *gin.Context) {
 	id := c.Param("id")
 	sa, err := h.Repo.GetSocialAccountByID(id)
-	if err != nil {
+	if err != nil || !h.userInActiveOrganization(c, sa.UserID.String()) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger">Social account not found.</div>`)
 		return
@@ -5621,6 +5654,11 @@ func (h *GUIHandler) PasskeyDeleteConfirm(c *gin.Context) {
 			`<div class="modal-body"><div class="alert alert-danger">This passkey is not associated with a regular user.</div></div>`)
 		return
 	}
+	if !h.userInActiveOrganization(c, cred.UserID.String()) {
+		c.String(http.StatusNotFound,
+			`<div class="modal-body"><div class="alert alert-danger">Passkey not found.</div></div>`)
+		return
+	}
 
 	detail, err := h.Repo.GetUserDetailByID(cred.UserID.String())
 	if err != nil {
@@ -5655,6 +5693,11 @@ func (h *GUIHandler) PasskeyDelete(c *gin.Context) {
 	if cred.UserID == nil {
 		c.String(http.StatusBadRequest,
 			`<div class="alert alert-danger">This passkey is not associated with a regular user.</div>`)
+		return
+	}
+	if !h.userInActiveOrganization(c, cred.UserID.String()) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger">Passkey not found.</div>`)
 		return
 	}
 
@@ -6373,7 +6416,15 @@ func (h *GUIHandler) revokeSessionsInPeerApps(appID, userID string, accessTokenT
 // GET /gui/users/:id/sessions
 func (h *GUIHandler) UserSessions(c *gin.Context) {
 	userID := c.Param("id")
+	if !h.userInActiveOrganization(c, userID) {
+		c.HTML(http.StatusNotFound, "user_sessions", gin.H{"Sessions": nil})
+		return
+	}
 	appID := c.Query("app_id")
+	if appID != "" && !h.appInActiveOrganization(c, appID) {
+		c.HTML(http.StatusNotFound, "user_sessions", gin.H{"Sessions": nil})
+		return
+	}
 
 	if appID == "" {
 		// Look up the user's app_id
@@ -7387,7 +7438,7 @@ func (h *GUIHandler) UserExport(c *gin.Context) {
 	appID := c.Query("app_id")
 	search := c.Query("search")
 
-	items, truncated, err := h.Repo.ExportUsers(appID, search)
+	items, truncated, err := h.Repo.ExportUsers(appID, search, guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError, "Failed to export users")
 		return
@@ -7436,6 +7487,9 @@ func (h *GUIHandler) UserExport(c *gin.Context) {
 // GET /gui/users/import/modal
 func (h *GUIHandler) UserImportModal(c *gin.Context) {
 	appID := c.Query("app_id")
+	if appID != "" && !h.appInActiveOrganization(c, appID) {
+		appID = ""
+	}
 	csrfToken, _ := c.Get(web.CSRFTokenKey)
 	c.HTML(http.StatusOK, "user_import_modal", gin.H{
 		"AppID":     appID,
@@ -7458,6 +7512,10 @@ func (h *GUIHandler) UserImport(c *gin.Context) {
 	appID := strings.TrimSpace(c.PostForm("app_id"))
 	if appID == "" {
 		renderErr("Application ID is required. Select an application before importing.")
+		return
+	}
+	if !h.appInActiveOrganization(c, appID) {
+		renderErr("Application not found in the active organization.")
 		return
 	}
 

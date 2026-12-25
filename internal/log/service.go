@@ -315,6 +315,16 @@ func (s *Service) processLogEntry(entry LogEntry) {
 		ExpiresAt: &expiresAt,
 		IsAnomaly: entry.IsAnomaly,
 	}
+	if entry.AppID != uuid.Nil {
+		var organizationIDStr string
+		if err := s.db.Raw(`SELECT t.organization_id
+			FROM applications a JOIN tenants t ON t.id = a.tenant_id
+			WHERE a.id = ?`, entry.AppID).Scan(&organizationIDStr).Error; err == nil && organizationIDStr != "" {
+			if organizationID, parseErr := uuid.Parse(organizationIDStr); parseErr == nil {
+				activityLog.OrganizationID = &organizationID
+			}
+		}
+	}
 
 	var lastErr error
 	for attempt := 1; attempt <= maxRetries; attempt++ {

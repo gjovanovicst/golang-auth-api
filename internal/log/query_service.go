@@ -214,15 +214,20 @@ func (s *QueryService) convertToResponse(log models.ActivityLog) dto.ActivityLog
 		details = map[string]interface{}{}
 	}
 
+	organizationID := ""
+	if log.OrganizationID != nil {
+		organizationID = log.OrganizationID.String()
+	}
 	return dto.ActivityLogResponse{
-		ID:        log.ID.String(),
-		UserID:    log.UserID.String(),
-		EventType: log.EventType,
-		Timestamp: log.Timestamp.Format(time.RFC3339),
-		IPAddress: log.IPAddress,
-		UserAgent: log.UserAgent,
-		Details:   details,
-		IsAnomaly: log.IsAnomaly,
-		Severity:  log.Severity,
+		ID:             log.ID.String(),
+		UserID:         log.UserID.String(),
+		OrganizationID: organizationID,
+		EventType:      log.EventType,
+		Timestamp:      log.Timestamp.Format(time.RFC3339),
+		IPAddress:      log.IPAddress,
+		UserAgent:      log.UserAgent,
+		Details:        details,
+		IsAnomaly:      log.IsAnomaly,
+		Severity:       log.Severity,
 	}
 }

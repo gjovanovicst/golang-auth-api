@@ -46,6 +46,8 @@ definitions:
       is_anomaly:
         example: false
         type: boolean
+      organization_id:
+        type: string
       severity:
         example: INFORMATIONAL
         type: string

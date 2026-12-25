@@ -464,6 +464,7 @@ func (s *Service) auditRedelivery(ep models.WebhookEndpoint, source, attempt mod
 type Payload struct {
 	EventType string          `json:"event_type"`
 	AppID     string          `json:"app_id"`
+	OrgID     string          `json:"org_id,omitempty"`
 	Timestamp string          `json:"timestamp"`
 	Data      json.RawMessage `json:"data"`
 }
@@ -488,9 +489,11 @@ func (s *Service) Dispatch(appID uuid.UUID, eventType string, data interface{}) 
 		return
 	}
 
+	orgID, _ := s.repo.GetOrganizationIDForApp(appID.String())
 	payload := Payload{
 		EventType: eventType,
 		AppID:     appID.String(),
+		OrgID:     orgID,
 		Timestamp: time.Now().UTC().Format(time.RFC3339),
 		Data:      dataJSON,
 	}

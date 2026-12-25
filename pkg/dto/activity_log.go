@@ -2,15 +2,16 @@ package dto
 
 // ActivityLogResponse represents a single activity log entry in API responses
 type ActivityLogResponse struct {
-	ID        string      `json:"id"`
-	UserID    string      `json:"user_id"`
-	EventType string      `json:"event_type"`
-	Timestamp string      `json:"timestamp"`
-	IPAddress string      `json:"ip_address"`
-	UserAgent string      `json:"user_agent"`
-	Details   interface{} `json:"details" swaggertype:"object"`
-	IsAnomaly bool        `json:"is_anomaly" example:"false"`
-	Severity  string      `json:"severity" example:"INFORMATIONAL"`
+	ID             string      `json:"id"`
+	UserID         string      `json:"user_id"`
+	OrganizationID string      `json:"organization_id,omitempty"`
+	EventType      string      `json:"event_type"`
+	Timestamp      string      `json:"timestamp"`
+	IPAddress      string      `json:"ip_address"`
+	UserAgent      string      `json:"user_agent"`
+	Details        interface{} `json:"details" swaggertype:"object"`
+	IsAnomaly      bool        `json:"is_anomaly" example:"false"`
+	Severity       string      `json:"severity" example:"INFORMATIONAL"`
 }
 
 // ActivityLogListRequest represents query parameters for listing activity logs

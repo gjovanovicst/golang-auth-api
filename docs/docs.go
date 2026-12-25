@@ -10533,6 +10533,9 @@ const docTemplate = `{
                     "type": "boolean",
                     "example": false
                 },
+                "organization_id": {
+                    "type": "string"
+                },
                 "severity": {
                     "type": "string",
                     "example": "INFORMATIONAL"

@@ -125,6 +125,18 @@ cannot be silently reverted. Existing login/refresh, registration (generic respo
 existing org email, access confirmation for a new application), password reset, 2FA and
 deletion flows expect this migration to be applied before the v2.0 binary serves traffic.
 
+`20261232_add_activity_log_org.sql` adds nullable `activity_logs.organization_id`,
+backfills it from app → tenant → organisation and indexes it (FK to organizations with
+`ON DELETE SET NULL`). New activity logs written by the log service are stamped with their
+application's organisation; organisation-scoped log queries use this column. It has a
+rollback script.
+
+`20261233_seed_app_access_email_type.sql` registers the system email type
+`app_access_confirmation` and seeds its global default template so the new single-use
+application access confirmation email is manageable in the email admin UI (the email
+service keeps a hardcoded fallback template). It has a rollback script that removes the
+templates and the email type.
+
 ## Checking the schema
 
 ```bash

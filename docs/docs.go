@@ -8144,6 +8144,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/confirm-app-access": {
+            "get": {
+                "description": "Consumes a single-use, app-bound access confirmation token for an existing organisation identity, verifies the email and adds the application membership.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Confirm application access",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Access confirmation token",
+                        "name": "token",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.MessageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/forgot-password": {
             "post": {
                 "description": "Initiate password reset process",
@@ -9549,7 +9590,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the caller's own data as a JSON attachment: profile, 2FA status, linked social accounts, passkey metadata, role assignments and active-session metadata. Secrets (password hashes, TOTP secrets, recovery codes, tokens, passkey credential material) are never included.",
+                "description": "Returns the caller's own organisation-level data as a JSON attachment: profile, organisation id, 2FA status, linked social accounts, passkey metadata, direct memberships, team memberships, role assignments (including team-derived roles) and active-session/trusted-device metadata across the organisation's applications. Secrets (password hashes, TOTP secrets, recovery codes, tokens, passkey credential material) are never included.",
                 "produces": [
                     "application/json"
                 ],
@@ -9866,7 +9907,7 @@ const docTemplate = `{
         },
         "/register": {
             "post": {
-                "description": "Register a new user with email and password",
+                "description": "Registers an organisation identity. A new email creates the identity, the application membership and the existing verification flow. An existing organisation email never creates a second identity or changes the password: it returns the same generic response; if the identity lacks this application, a single-use access confirmation email is sent, and an unverified existing member gets the verification email resent.",
                 "consumes": [
                     "application/json"
                 ],
@@ -9892,17 +9933,11 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/dto.UserResponse"
+                            "$ref": "#/definitions/dto.MessageResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -12303,6 +12338,23 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.ProfileExportMembership": {
+            "type": "object",
+            "properties": {
+                "app_id": {
+                    "type": "string"
+                },
+                "app_name": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.ProfileExportPasskey": {
             "type": "object",
             "properties": {
@@ -12323,9 +12375,6 @@ const docTemplate = `{
         "dto.ProfileExportProfile": {
             "type": "object",
             "properties": {
-                "app_id": {
-                    "type": "string"
-                },
                 "backup_email": {
                     "type": "string"
                 },
@@ -12359,6 +12408,9 @@ const docTemplate = `{
                 "name": {
                     "type": "string"
                 },
+                "organization_id": {
+                    "type": "string"
+                },
                 "password_changed_at": {
                     "type": "string"
                 },
@@ -12381,6 +12433,12 @@ const docTemplate = `{
             "properties": {
                 "exported_at": {
                     "type": "string"
+                },
+                "memberships": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.ProfileExportMembership"
+                    }
                 },
                 "passkeys": {
                     "type": "array",
@@ -12407,6 +12465,12 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/dto.ProfileExportSocialAccount"
+                    }
+                },
+                "team_memberships": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.ProfileExportTeamMembership"
                     }
                 },
                 "two_fa": {
@@ -12461,6 +12525,20 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "provider": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.ProfileExportTeamMembership": {
+            "type": "object",
+            "properties": {
+                "added_at": {
+                    "type": "string"
+                },
+                "team_id": {
+                    "type": "string"
+                },
+                "team_name": {
                     "type": "string"
                 }
             }

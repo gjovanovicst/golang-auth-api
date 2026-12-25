@@ -129,16 +129,32 @@ func (r *Repository) DeleteTeam(id string) error {
 	})
 }
 
-// ListTeamMembers returns the members of a team with their user/application labels.
+// ListTeamMembers returns the members of a team with their user and accessible
+// application labels.
 func (r *Repository) ListTeamMembers(teamID string) ([]TeamMemberItem, error) {
 	var items []TeamMemberItem
 	err := r.DB.Table("team_members").
-		Select(`team_members.user_id, users.email, users.name, users.app_id,
-			applications.name AS app_name, team_members.added_at`).
+		Select(`team_members.user_id, users.email, users.name,
+			COALESCE((SELECT access.app_id FROM (
+				SELECT m.app_id FROM user_app_memberships m WHERE m.user_id = users.id
+				UNION
+				SELECT tr.app_id FROM team_members tm2
+				JOIN team_roles tr ON tr.team_id = tm2.team_id
+				WHERE tm2.user_id = users.id
+			) access LIMIT 1), '00000000-0000-0000-0000-000000000000'::uuid) AS app_id,
+			COALESCE((SELECT string_agg(DISTINCT a.name, ', ' ORDER BY a.name)
+				FROM (
+					SELECT m.app_id FROM user_app_memberships m WHERE m.user_id = users.id
+					UNION
+					SELECT tr.app_id FROM team_members tm2
+					JOIN team_roles tr ON tr.team_id = tm2.team_id
+					WHERE tm2.user_id = users.id
+				) access
+				JOIN applications a ON a.id = access.app_id), '') AS app_name,
+			team_members.added_at`).
 		Joins("JOIN users ON users.id = team_members.user_id").
-		Joins("LEFT JOIN applications ON applications.id = users.app_id").
 		Where("team_members.team_id = ?", teamID).
-		Order("users.email ASC, applications.name ASC").
+		Order("users.email ASC").
 		Scan(&items).Error
 	return items, err
 }
@@ -223,20 +239,21 @@ func (r *Repository) ListTeamRoleAppIDs(teamID string) ([]string, error) {
 	return ids, nil
 }
 
-// ListOrganizationUsers returns users of the organization's applications for team member
-// selection. The current model has one user row per application; the org-level identity
-// migration will collapse those rows.
+// ListOrganizationUsers returns users of the organization for team member selection.
 func (r *Repository) ListOrganizationUsers(organizationID string, limit int) ([]OrganizationUserOption, error) {
 	if limit <= 0 || limit > 1000 {
 		limit = 500
 	}
 	var items []OrganizationUserOption
 	err := r.DB.Table("users").
-		Select("users.id, users.email, users.name, users.app_id, applications.name AS app_name").
-		Joins("JOIN applications ON applications.id = users.app_id").
-		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
-		Where("tenants.organization_id = ?", organizationID).
-		Order("users.email ASC, applications.name ASC").
+		Select(`users.id, users.email, users.name,
+			COALESCE((SELECT m.app_id FROM user_app_memberships m WHERE m.user_id = users.id ORDER BY m.app_id LIMIT 1),
+				'00000000-0000-0000-0000-000000000000'::uuid) AS app_id,
+			COALESCE((SELECT string_agg(DISTINCT a.name, ', ' ORDER BY a.name)
+				FROM user_app_memberships m JOIN applications a ON a.id = m.app_id
+				WHERE m.user_id = users.id), '') AS app_name`).
+		Where("users.organization_id = ?", organizationID).
+		Order("users.email ASC").
 		Limit(limit).
 		Scan(&items).Error
 	return items, err

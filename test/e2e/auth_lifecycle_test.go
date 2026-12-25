@@ -231,17 +231,13 @@ func TestAuthLifecycle(t *testing.T) {
 		}
 	})
 
-	t.Run("logout", func(t *testing.T) {
-		res := c.call(t, http.MethodPost, "/logout", map[string]any{
-			"access_token":  firstAccess,
-			"refresh_token": firstRefresh,
-		}, firstAccess)
-		c.expect(t, res, http.StatusOK, "logout")
-	})
-
-	t.Run("blacklisted token is rejected", func(t *testing.T) {
+	t.Run("2FA change revokes existing sessions across apps", func(t *testing.T) {
 		res := c.call(t, http.MethodGet, "/profile", nil, firstAccess)
-		c.expect(t, res, http.StatusUnauthorized, "profile with a blacklisted token")
+		c.expect(t, res, http.StatusUnauthorized, "profile after enabling 2FA")
+		res = c.call(t, http.MethodPost, "/refresh-token", map[string]any{"refresh_token": firstRefresh}, "")
+		if res.status != http.StatusUnauthorized && res.status != http.StatusBadRequest {
+			t.Fatalf("refresh after enabling 2FA: expected 401, got %d: %s", res.status, truncate(res.raw))
+		}
 	})
 
 	var secondAccess, secondRefresh string
@@ -402,7 +398,7 @@ func lookupUserID(t *testing.T, db *gorm.DB, email string) string {
 	t.Helper()
 
 	var id string
-	err := db.Raw(`SELECT id::text FROM users WHERE email = ? AND app_id = ?`, email, defaultAppID).Scan(&id).Error
+	err := db.Raw(`SELECT id::text FROM users WHERE email = ? AND organization_id = ?`, email, defaultOrganizationID).Scan(&id).Error
 	if err != nil || id == "" {
 		t.Fatalf("user %s not found after registration: %v", email, err)
 	}

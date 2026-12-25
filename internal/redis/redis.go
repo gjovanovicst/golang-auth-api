@@ -128,6 +128,35 @@ func DeletePasswordResetToken(appID, token string) error {
 
 // Magic Link related functions
 
+// App access confirmation tokens (v2.0 org identity).
+
+// SetAppAccessToken stores a short-lived token that confirms email ownership and grants
+// access to one application for an existing organisation user.
+func SetAppAccessToken(appID, userID, token string, expiration time.Duration) error {
+	key := fmt.Sprintf("app_access:%s", token)
+	return Rdb.Set(ctx, key, appID+":"+userID, expiration).Err()
+}
+
+// GetAppAccessToken retrieves the application and user bound to an access confirmation
+// token.
+func GetAppAccessToken(token string) (appID, userID string, err error) {
+	key := fmt.Sprintf("app_access:%s", token)
+	value, err := Rdb.Get(ctx, key).Result()
+	if err != nil {
+		return "", "", err
+	}
+	parts := strings.SplitN(value, ":", 2)
+	if len(parts) != 2 {
+		return "", "", fmt.Errorf("invalid app access token")
+	}
+	return parts[0], parts[1], nil
+}
+
+// DeleteAppAccessToken removes a consumed or invalidated access confirmation token.
+func DeleteAppAccessToken(token string) error {
+	return Rdb.Del(ctx, fmt.Sprintf("app_access:%s", token)).Err()
+}
+
 // SetMagicLinkToken stores a magic link token and a reverse lookup key (userID → token).
 // The reverse lookup allows invalidating old tokens when a new one is issued.
 func SetMagicLinkToken(appID, userID, token string, expiration time.Duration) error {

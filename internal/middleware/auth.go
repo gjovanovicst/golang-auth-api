@@ -9,8 +9,22 @@ import (
 	"github.com/gjovanovicst/auth_api/pkg/jwt"
 )
 
-// AuthMiddleware authenticates requests using JWT
+// UserAccessChecker verifies that the user is active, belongs to the token organisation
+// and still has effective access to the application. *user.Repository implements it.
+type UserAccessChecker interface {
+	CheckUserAppAccess(userID, appID, organizationID string) (bool, error)
+}
+
+// AuthMiddleware authenticates requests using JWT. It is kept for tests and for callers
+// that do not wire a database access checker; production routes use
+// AuthMiddlewareWithAccessCheck.
 func AuthMiddleware() gin.HandlerFunc {
+	return AuthMiddlewareWithAccessCheck(nil)
+}
+
+// AuthMiddlewareWithAccessCheck authenticates requests using JWT and enforces org/app
+// agreement plus current membership/team access on every request.
+func AuthMiddlewareWithAccessCheck(accessChecker UserAccessChecker) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
@@ -34,6 +48,12 @@ func AuthMiddleware() gin.HandlerFunc {
 		// Empty TokenType is allowed for backward compatibility with pre-existing tokens.
 		if claims.TokenType != "" && claims.TokenType != jwt.TokenTypeAccess {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Invalid token type"})
+			return
+		}
+
+		// Tokens issued before the org identity switch carry no org_id and must re-login.
+		if accessChecker != nil && claims.OrgID == "" {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Session expired, please log in again"})
 			return
 		}
 
@@ -80,8 +100,21 @@ func AuthMiddleware() gin.HandlerFunc {
 			return
 		}
 
+		if accessChecker != nil {
+			hasAccess, checkErr := accessChecker.CheckUserAppAccess(claims.UserID, claims.AppID, claims.OrgID)
+			if checkErr != nil {
+				c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "Access validation error"})
+				return
+			}
+			if !hasAccess {
+				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Access to this application has been revoked"})
+				return
+			}
+		}
+
 		c.Set("userID", claims.UserID)
 		c.Set("appID", claims.AppID)
+		c.Set("orgID", claims.OrgID)
 		c.Set("roles", claims.Roles)
 		if claims.SessionID != "" {
 			c.Set("sessionID", claims.SessionID)

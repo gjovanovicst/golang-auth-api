@@ -4,16 +4,17 @@ import "github.com/gjovanovicst/auth_api/pkg/models"
 
 // Email type code constants
 const (
-	TypeEmailVerification  = "email_verification"
-	TypePasswordReset      = "password_reset"
-	TypeTwoFACode          = "two_fa_code"
-	TypeWelcome            = "welcome"
-	TypeAccountDeactivated = "account_deactivated"
-	TypePasswordChanged    = "password_changed"
-	TypeMagicLink          = "magic_link"
-	TypeNewDeviceLogin     = "new_device_login"
-	TypeSuspiciousActivity = "suspicious_activity"
-	TypeApiKeyExpiringSoon = "api_key_expiring_soon" // #nosec G101 -- email type code string, not a credential
+	TypeEmailVerification     = "email_verification"
+	TypePasswordReset         = "password_reset"
+	TypeTwoFACode             = "two_fa_code"
+	TypeWelcome               = "welcome"
+	TypeAccountDeactivated    = "account_deactivated"
+	TypePasswordChanged       = "password_changed"
+	TypeMagicLink             = "magic_link"
+	TypeNewDeviceLogin        = "new_device_login"
+	TypeSuspiciousActivity    = "suspicious_activity"
+	TypeApiKeyExpiringSoon    = "api_key_expiring_soon" // #nosec G101 -- email type code string, not a credential
+	TypeAppAccessConfirmation = "app_access_confirmation"
 )
 
 // Template variable names used across email types
@@ -45,6 +46,7 @@ const (
 	VarApiKeyExpiresAt   = "api_key_expires_at" // #nosec G101 -- template variable name string, not a credential
 	VarDaysUntilExpiry   = "days_until_expiry"
 	VarBackupEmail       = "backup_email"
+	VarAccessLink        = "access_link"
 )
 
 // WellKnownVariables is the registry of all variables the system can auto-resolve.
@@ -89,6 +91,7 @@ var WellKnownVariables = []models.EmailTypeVariable{
 
 	// Backup email verification
 	{Name: VarBackupEmail, Description: "Backup email address being verified", Source: models.VarSourceExplicit},
+	{Name: VarAccessLink, Description: "Application access confirmation URL", Source: models.VarSourceExplicit},
 }
 
 // SMTPConfig holds the resolved SMTP configuration for sending emails.

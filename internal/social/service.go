@@ -128,12 +128,16 @@ func (s *Service) CreateSessionOrTokens(appID, userID, ip, userAgent string) (ac
 	}
 
 	// Legacy fallback
+	orgID := ""
+	if resolved, resolveErr := s.UserRepo.GetOrganizationIDForApp(appID); resolveErr == nil {
+		orgID = resolved.String()
+	}
 	var err error
-	accessToken, err = jwt.GenerateAccessToken(appID, userID, "", roles, accessTTL)
+	accessToken, err = jwt.GenerateAccessToken(appID, userID, "", orgID, roles, accessTTL)
 	if err != nil {
 		return "", "", errors.NewAppError(errors.ErrInternal, "Failed to generate access token")
 	}
-	refreshToken, err = jwt.GenerateRefreshToken(appID, userID, "", roles, refreshTTL)
+	refreshToken, err = jwt.GenerateRefreshToken(appID, userID, "", orgID, roles, refreshTTL)
 	if err != nil {
 		return "", "", errors.NewAppError(errors.ErrInternal, "Failed to generate refresh token")
 	}
@@ -236,8 +240,11 @@ func (s *Service) HandleGoogleCallback(appID uuid.UUID, googleAccessToken string
 	// Social account not found — check if a user with this email already exists.
 	// If yes, we must not silently merge: issue a merge token so the frontend can
 	// prompt the user to confirm ownership before linking the social account.
-	existingUser, err := s.UserRepo.GetUserByEmail(appID.String(), googleUser.Email)
+	existingUser, err := s.UserRepo.GetOrganizationUserByEmail(appID.String(), googleUser.Email)
 	if err == nil {
+		if hasAccess, _ := s.UserRepo.UserHasAppAccess(existingUser.ID.String(), appID.String()); !hasAccess {
+			return nil, errors.NewAppError(errors.ErrUnauthorized, "Invalid credentials")
+		}
 		if !existingUser.IsActive {
 			return nil, errors.NewAppError(errors.ErrForbidden, "Account is deactivated. Please contact your administrator.")
 		}
@@ -255,7 +262,6 @@ func (s *Service) HandleGoogleCallback(appID uuid.UUID, googleAccessToken string
 
 	// No existing user or social account — create new user and social account.
 	newUser := &models.User{
-		AppID:          appID,
 		Email:          googleUser.Email,
 		EmailVerified:  googleUser.VerifiedEmail,
 		Name:           googleUser.Name,
@@ -265,7 +271,7 @@ func (s *Service) HandleGoogleCallback(appID uuid.UUID, googleAccessToken string
 		Locale:         googleUser.Locale,
 		// PasswordHash is not set for social logins
 	}
-	if err := s.UserRepo.CreateUser(newUser); err != nil {
+	if err := s.UserRepo.CreateUser(newUser, appID); err != nil {
 		return nil, errors.NewAppError(errors.ErrInternal, "Failed to create new user")
 	}
 
@@ -274,7 +280,6 @@ func (s *Service) HandleGoogleCallback(appID uuid.UUID, googleAccessToken string
 
 	rawDataJSON, _ := json.Marshal(googleUser)
 	newSocialAccount := &models.SocialAccount{
-		AppID:          appID,
 		UserID:         newUser.ID,
 		Provider:       "google",
 		ProviderUserID: googleUser.ID,
@@ -390,8 +395,11 @@ func (s *Service) HandleFacebookCallback(appID uuid.UUID, facebookAccessToken st
 
 	// Social account not found — check if a user with this email already exists.
 	// If yes, issue a merge token instead of silently auto-linking.
-	existingUser, err := s.UserRepo.GetUserByEmail(appID.String(), facebookUser.Email)
+	existingUser, err := s.UserRepo.GetOrganizationUserByEmail(appID.String(), facebookUser.Email)
 	if err == nil {
+		if hasAccess, _ := s.UserRepo.UserHasAppAccess(existingUser.ID.String(), appID.String()); !hasAccess {
+			return nil, errors.NewAppError(errors.ErrUnauthorized, "Invalid credentials")
+		}
 		if !existingUser.IsActive {
 			return nil, errors.NewAppError(errors.ErrForbidden, "Account is deactivated. Please contact your administrator.")
 		}
@@ -409,7 +417,6 @@ func (s *Service) HandleFacebookCallback(appID uuid.UUID, facebookAccessToken st
 
 	// No existing user or social account — create new user and social account.
 	newUser := &models.User{
-		AppID:          appID,
 		Email:          facebookUser.Email,
 		EmailVerified:  true, // Assuming email from Facebook is verified
 		Name:           facebookUser.Name,
@@ -418,7 +425,7 @@ func (s *Service) HandleFacebookCallback(appID uuid.UUID, facebookAccessToken st
 		ProfilePicture: facebookUser.Picture.Data.URL,
 		Locale:         facebookUser.Locale,
 	}
-	if err := s.UserRepo.CreateUser(newUser); err != nil {
+	if err := s.UserRepo.CreateUser(newUser, appID); err != nil {
 		return nil, errors.NewAppError(errors.ErrInternal, "Failed to create new user")
 	}
 
@@ -427,7 +434,6 @@ func (s *Service) HandleFacebookCallback(appID uuid.UUID, facebookAccessToken st
 
 	rawDataJSON, _ := json.Marshal(facebookUser)
 	newSocialAccount := &models.SocialAccount{
-		AppID:          appID,
 		UserID:         newUser.ID,
 		Provider:       "facebook",
 		ProviderUserID: facebookUser.ID,
@@ -574,8 +580,11 @@ func (s *Service) HandleGithubCallback(appID uuid.UUID, githubAccessToken string
 
 	// Social account not found — check if a user with this email already exists.
 	// If yes, issue a merge token instead of silently auto-linking.
-	existingUser, err := s.UserRepo.GetUserByEmail(appID.String(), githubUser.Email)
+	existingUser, err := s.UserRepo.GetOrganizationUserByEmail(appID.String(), githubUser.Email)
 	if err == nil {
+		if hasAccess, _ := s.UserRepo.UserHasAppAccess(existingUser.ID.String(), appID.String()); !hasAccess {
+			return nil, errors.NewAppError(errors.ErrUnauthorized, "Invalid credentials")
+		}
 		if !existingUser.IsActive {
 			return nil, errors.NewAppError(errors.ErrForbidden, "Account is deactivated. Please contact your administrator.")
 		}
@@ -593,13 +602,12 @@ func (s *Service) HandleGithubCallback(appID uuid.UUID, githubAccessToken string
 
 	// No existing user or social account — create new user and social account.
 	newUser := &models.User{
-		AppID:          appID,
 		Email:          githubUser.Email,
 		EmailVerified:  true, // Assuming email from GitHub is verified if primary and verified
 		Name:           githubUser.Name,
 		ProfilePicture: githubUser.AvatarURL,
 	}
-	if err := s.UserRepo.CreateUser(newUser); err != nil {
+	if err := s.UserRepo.CreateUser(newUser, appID); err != nil {
 		return nil, errors.NewAppError(errors.ErrInternal, "Failed to create new user")
 	}
 
@@ -608,7 +616,6 @@ func (s *Service) HandleGithubCallback(appID uuid.UUID, githubAccessToken string
 
 	rawDataJSON, _ := json.Marshal(githubUser)
 	newSocialAccount := &models.SocialAccount{
-		AppID:          appID,
 		UserID:         newUser.ID,
 		Provider:       "github",
 		ProviderUserID: strconv.FormatInt(githubUser.ID, 10),
@@ -732,7 +739,6 @@ func (s *Service) HandleGoogleLinkCallback(appID uuid.UUID, userID string, googl
 	rawDataJSON, _ := json.Marshal(googleUser)
 	parsedUserID, _ := uuid.Parse(userID)
 	newLinkAccount := &models.SocialAccount{
-		AppID:          appID,
 		UserID:         parsedUserID,
 		Provider:       "google",
 		ProviderUserID: googleUser.ID,
@@ -805,7 +811,6 @@ func (s *Service) HandleFacebookLinkCallback(appID uuid.UUID, userID string, fac
 	rawDataJSON, _ := json.Marshal(facebookUser)
 	parsedUserID, _ := uuid.Parse(userID)
 	newLinkAccount := &models.SocialAccount{
-		AppID:          appID,
 		UserID:         parsedUserID,
 		Provider:       "facebook",
 		ProviderUserID: facebookUser.ID,
@@ -916,7 +921,6 @@ func (s *Service) HandleGithubLinkCallback(appID uuid.UUID, userID string, githu
 	rawDataJSON, _ := json.Marshal(githubUser)
 	parsedUserID, _ := uuid.Parse(userID)
 	newLinkAccount := &models.SocialAccount{
-		AppID:          appID,
 		UserID:         parsedUserID,
 		Provider:       "github",
 		ProviderUserID: providerUserID,

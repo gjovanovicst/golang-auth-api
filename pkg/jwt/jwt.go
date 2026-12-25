@@ -50,6 +50,7 @@ func loadSecret() {
 type Claims struct {
 	UserID    string   `json:"user_id"`
 	AppID     string   `json:"app_id"`
+	OrgID     string   `json:"org_id"`               // Organisation of the app/user identity (v2.0)
 	SessionID string   `json:"session_id,omitempty"` // Session identifier for multi-device session management
 	TokenType string   `json:"token_type,omitempty"` // "access" or "refresh"; empty for legacy tokens
 	Roles     []string `json:"roles,omitempty"`      // User's role names in the application
@@ -68,7 +69,7 @@ func DefaultRefreshTokenTTL() time.Duration {
 
 // GenerateAccessToken generates a new access token with an explicit TTL.
 // Pass 0 (or DefaultAccessTokenTTL()) to use the global configured value.
-func GenerateAccessToken(appID, userID, sessionID string, roles []string, ttl time.Duration) (string, error) {
+func GenerateAccessToken(appID, userID, sessionID, orgID string, roles []string, ttl time.Duration) (string, error) {
 	loadSecret()
 	if ttl <= 0 {
 		ttl = DefaultAccessTokenTTL()
@@ -77,6 +78,7 @@ func GenerateAccessToken(appID, userID, sessionID string, roles []string, ttl ti
 	claims := &Claims{
 		UserID:    userID,
 		AppID:     appID,
+		OrgID:     orgID,
 		SessionID: sessionID,
 		TokenType: TokenTypeAccess,
 		Roles:     roles,
@@ -91,7 +93,7 @@ func GenerateAccessToken(appID, userID, sessionID string, roles []string, ttl ti
 
 // GenerateRefreshToken generates a new refresh token with an explicit TTL.
 // Pass 0 (or DefaultRefreshTokenTTL()) to use the global configured value.
-func GenerateRefreshToken(appID, userID, sessionID string, roles []string, ttl time.Duration) (string, error) {
+func GenerateRefreshToken(appID, userID, sessionID, orgID string, roles []string, ttl time.Duration) (string, error) {
 	loadSecret()
 	if ttl <= 0 {
 		ttl = DefaultRefreshTokenTTL()
@@ -100,6 +102,7 @@ func GenerateRefreshToken(appID, userID, sessionID string, roles []string, ttl t
 	claims := &Claims{
 		UserID:    userID,
 		AppID:     appID,
+		OrgID:     orgID,
 		SessionID: sessionID,
 		TokenType: TokenTypeRefresh,
 		Roles:     roles,

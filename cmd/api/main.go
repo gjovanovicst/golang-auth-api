@@ -174,6 +174,14 @@ func main() {
 	userService.LookupRoles = rbacService.GetUserRoleNames
 	userService.AssignDefaultRole = rbacService.AssignDefaultRole
 	sessionService := session.NewService()
+	sessionService.ResolveOrgID = func(appID string) (string, error) {
+		orgID, err := userRepo.GetOrganizationIDForApp(appID)
+		if err != nil {
+			return "", err
+		}
+		return orgID.String(), nil
+	}
+	sessionService.CheckAccess = userRepo.CheckUserAppAccess
 	userService.SessionService = sessionService
 	socialService := social.NewService(userRepo, socialRepo)
 	socialService.LookupRoles = rbacService.GetUserRoleNames
@@ -433,6 +441,7 @@ func main() {
 		public.POST("/forgot-password", middleware.APIForgotPasswordRateLimit(), userHandler.ForgotPassword)
 		public.POST("/reset-password", middleware.APIResetPasswordRateLimit(), userHandler.ResetPassword)
 		public.GET("/verify-email", userHandler.VerifyEmail)
+		public.GET("/confirm-app-access", userHandler.ConfirmAppAccess)
 		public.POST("/resend-verification", middleware.APIResendVerificationRateLimit(), userHandler.ResendVerification)
 		// 2FA login verification (public because it needs temp token)
 		public.POST("/2fa/login-verify", middleware.API2FAVerifyRateLimit(), twofaHandler.VerifyLogin)
@@ -500,7 +509,7 @@ func main() {
 
 	// Account linking initiation routes (require JWT authentication)
 	authLink := r.Group("/auth")
-	authLink.Use(middleware.AuthMiddleware())
+	authLink.Use(middleware.AuthMiddlewareWithAccessCheck(userRepo))
 	{
 		authLink.GET("/google/link", socialHandler.GoogleLink)
 		authLink.GET("/facebook/link", socialHandler.FacebookLink)
@@ -509,7 +518,7 @@ func main() {
 
 	// Protected routes (require JWT authentication)
 	protected := r.Group("/")
-	protected.Use(middleware.AuthMiddleware())
+	protected.Use(middleware.AuthMiddlewareWithAccessCheck(userRepo))
 	{
 		// User profile routes (require user:read / user:write / user:delete)
 		protected.GET("/profile", middleware.AuthorizePermission(rbacService, "user", "read"), userHandler.GetProfile)
@@ -586,7 +595,7 @@ func main() {
 	}
 	// Protected token issuance endpoint — requires JWT auth.
 	ssoProtected := r.Group("/sso")
-	ssoProtected.Use(middleware.AuthMiddleware())
+	ssoProtected.Use(middleware.AuthMiddlewareWithAccessCheck(userRepo))
 	{
 		ssoProtected.POST("/token", middleware.APISSORateLimit(), ssoHandler.IssueToken)
 	}

@@ -588,13 +588,13 @@ func extractUserAndApp(c *gin.Context) (uuid.UUID, uuid.UUID, error) {
 }
 
 // generateTokensForUser generates access and refresh tokens for a user (legacy, no session).
-func generateTokensForUser(appID string, userID string, roles []string, accessTTL, refreshTTL time.Duration) (string, string, error) {
-	accessToken, err := jwt.GenerateAccessToken(appID, userID, "", roles, accessTTL)
+func generateTokensForUser(appID, userID, orgID string, roles []string, accessTTL, refreshTTL time.Duration) (string, string, error) {
+	accessToken, err := jwt.GenerateAccessToken(appID, userID, "", orgID, roles, accessTTL)
 	if err != nil {
 		return "", "", err
 	}
 
-	refreshToken, err := jwt.GenerateRefreshToken(appID, userID, "", roles, refreshTTL)
+	refreshToken, err := jwt.GenerateRefreshToken(appID, userID, "", orgID, roles, refreshTTL)
 	if err != nil {
 		return "", "", err
 	}
@@ -627,7 +627,21 @@ func (h *Handler) createSessionOrTokens(appID, userID, ip, userAgent string, rol
 		}
 		return accessToken, refreshToken, nil
 	}
-	return generateTokensForUser(appID, userID, roles, accessTTL, refreshTTL)
+	return generateTokensForUser(appID, userID, h.orgIDForApp(appID), roles, accessTTL, refreshTTL)
+}
+
+// orgIDForApp resolves the organisation for an application, or empty when unavailable.
+func (h *Handler) orgIDForApp(appID string) string {
+	if h.DB == nil {
+		return ""
+	}
+	var organizationID string
+	if err := h.DB.Raw(`SELECT t.organization_id
+		FROM applications a JOIN tenants t ON t.id = a.tenant_id
+		WHERE a.id = ?`, appID).Scan(&organizationID).Error; err != nil {
+		return ""
+	}
+	return organizationID
 }
 
 // clearTempSession clears the temporary 2FA session.

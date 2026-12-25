@@ -18,30 +18,47 @@ This document tracks all breaking changes in the Authentication API, providing c
 
 ## Planned for v2.0 — Organisation-scoped identity
 
-The v2.0 tenancy change is announced here ahead of the release, per the roadmap rule that
-breaking changes are announced a minor version ahead. The full design is in
-[design/v2-tenancy.md](design/v2-tenancy.md); the implementation and the complete migration
-steps land with [#88](https://github.com/gjovanovicst/golang-auth-api/issues/88) and the
-v2.0.0 release notes.
+## Implemented for v2.0 — Organisation-scoped identity
 
-Highlights of what will break:
+The v2.0 tenancy change is implemented with [#88](https://github.com/gjovanovicst/golang-auth-api/issues/88). The full design is in
+[design/v2-tenancy.md](design/v2-tenancy.md); apply migrations `20261227` through `20261231`
+in order (the full upgrade steps are in the deployment migration guide and the v2.0.0
+release notes).
+
+What breaks:
 
 - **Users become organisation-level.** Email is unique per organisation instead of per
   application; existing accounts with the same email inside an organisation are merged and
   the remaining user IDs are preserved while merged IDs are aliased. Registering an
-  existing organisation email in another application no longer creates a second account.
+  existing organisation email in another application no longer creates a second account and
+  no longer returns 409; it returns the same generic 201 response. If the identity lacks
+  the application, a single-use access confirmation email is sent; confirming it adds the
+  membership and verifies the email. An existing member's unverified email gets the
+  verification email resent. The password is never changed by registration.
 - **All user sessions and refresh tokens are invalidated** by the migration; users must
-  re-login and access tokens will carry an `org_id` claim. `app_id` stays the runtime/
-  authorisation context (a membership is required), and it no longer owns identity.
-  Profile-level operations (`/profile`, 2FA, password, data export, account deletion) act
-  on the organisation identity; passkeys, social links, trusted devices and sessions stay
-  app-scoped.
-- **Admins become org-scoped.** Existing admin accounts become super-admins; new org
-  admins belong to one or more organisations. Admin GUI and admin API operations resolve
-  through an organisation context; admin API keys gain an optional organisation scope.
-- **Migration requires a maintenance window.** One organisation is created per existing
-  tenant (tenant and application IDs are preserved). Rollback after v2.0 writes is
-  restore-from-backup plus the previous binary.
+  re-login and access tokens carry an `org_id` claim. Tokens without `org_id` are rejected.
+  `app_id` stays the runtime/authorisation context and requires a direct membership or a
+  team role grant; it no longer owns identity (`users.app_id` is dropped).
+- **Login/refresh require current app access.** A correct password without membership is
+  the same generic invalid-credentials response. Removing the last direct/team access
+  rejects existing access tokens and refresh tokens for that application.
+- **Profile-level operations** (`/profile`, 2FA, password, data export, account deletion)
+  act on the organisation identity; password/2FA changes revoke the identity's sessions in
+  all applications. Passkeys, social links, trusted devices and sessions stay app-scoped.
+  Account deletion removes the organisation identity; removing an application membership is
+  the admin action for revoking access without deleting other app access. Data export now
+  contains `organization_id`, memberships, team memberships, team-derived roles and
+  sessions/trusted devices across accessible applications.
+- **Admins are org-scoped.** Existing admin accounts are super-admins; new org admins belong
+  to one or more organisations. Admin GUI and admin API operations resolve through an
+  organisation context; admin API keys have an optional organisation scope. User listing
+  for an application is the union of direct and team-derived members; user import adds a
+  membership for an existing organisation identity.
+- **Migration requires a maintenance window.** Take a verified backup first. `20261231`
+  merges duplicate users, forces a password reset when merged password hashes differ,
+  copies 2FA rules, remaps user references and drops `users.app_id`. Rollback is
+  restore-from-backup plus the previous binary; the SQL rollback script deliberately
+  refuses to run because merged user rows cannot be reconstructed safely.
 
 A `/v2` path is not introduced; the changes are data/authorisation semantics and additive
 token claims, documented here and in the upgrade guide.

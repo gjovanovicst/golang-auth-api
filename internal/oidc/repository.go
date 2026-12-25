@@ -34,6 +34,17 @@ func (r *Repository) AppBelongsToOrganization(appID, organizationID string) (boo
 
 // ─── Application ───────────────────────────────────────────────────────────────
 
+// GetOrganizationIDForApp resolves the organisation via app -> tenant.
+func (r *Repository) GetOrganizationIDForApp(appID string) (string, error) {
+	var organizationIDStr string
+	if err := r.DB.Raw(`SELECT t.organization_id
+		FROM applications a JOIN tenants t ON t.id = a.tenant_id
+		WHERE a.id = ?`, appID).Scan(&organizationIDStr).Error; err != nil {
+		return "", err
+	}
+	return organizationIDStr, nil
+}
+
 // GetApplication fetches an Application by UUID.
 func (r *Repository) GetApplication(appID uuid.UUID) (*models.Application, error) {
 	var app models.Application
@@ -150,9 +161,45 @@ func (r *Repository) GetUserByID(id string) (*models.User, error) {
 	return &u, err
 }
 
-// GetUserByEmail fetches a User by appID + email.
+// GetUserByEmail resolves an organisation identity in the app's organisation and requires
+// effective application access.
 func (r *Repository) GetUserByEmail(appID, email string) (*models.User, error) {
+	var organizationIDStr string
+	if err := r.DB.Raw(`SELECT t.organization_id
+		FROM applications a JOIN tenants t ON t.id = a.tenant_id
+		WHERE a.id = ?`, appID).Scan(&organizationIDStr).Error; err != nil {
+		return nil, err
+	}
 	var u models.User
-	err := r.DB.Where("app_id = ? AND email = ?", appID, email).First(&u).Error
-	return &u, err
+	if err := r.DB.Where("organization_id = ? AND lower(email) = lower(?)", organizationIDStr, email).
+		First(&u).Error; err != nil {
+		return &u, err
+	}
+	hasAccess, err := r.UserHasAppAccess(u.ID.String(), appID)
+	if err != nil {
+		return &u, err
+	}
+	if !hasAccess {
+		return &u, gorm.ErrRecordNotFound
+	}
+	return &u, nil
+}
+
+// UserHasAppAccess reports whether a user has direct membership or team-derived access.
+func (r *Repository) UserHasAppAccess(userID, appID string) (bool, error) {
+	var direct int64
+	if err := r.DB.Model(&models.UserAppMembership{}).
+		Where("user_id = ? AND app_id = ?", userID, appID).Count(&direct).Error; err != nil {
+		return false, err
+	}
+	if direct > 0 {
+		return true, nil
+	}
+	var team int64
+	err := r.DB.Table("team_members").
+		Joins("JOIN team_roles ON team_roles.team_id = team_members.team_id").
+		Joins("JOIN roles ON roles.id = team_roles.role_id AND roles.app_id = team_roles.app_id").
+		Where("team_members.user_id = ? AND team_roles.app_id = ?", userID, appID).
+		Count(&team).Error
+	return team > 0, err
 }

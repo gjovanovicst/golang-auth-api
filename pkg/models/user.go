@@ -10,9 +10,8 @@ import (
 // User represents the core user entity in our system
 type User struct {
 	ID                 uuid.UUID      `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
-	AppID              uuid.UUID      `gorm:"type:uuid;not null;default:'00000000-0000-0000-0000-000000000001';index;uniqueIndex:idx_email_app_id" json:"app_id"`
-	OrganizationID     uuid.UUID      `gorm:"type:uuid;index" json:"organization_id"` // v2.0 org-level identity (backfilled; auth switch follows)
-	Email              string         `gorm:"uniqueIndex:idx_email_app_id;not null" json:"email"`
+	OrganizationID     uuid.UUID      `gorm:"type:uuid;not null;index" json:"organization_id"` // v2.0 org-level identity
+	Email              string         `gorm:"not null;index" json:"email"`
 	PasswordHash       string         `gorm:"" json:"-"` // Stored hashed, not exposed via JSON - not required for social logins
 	EmailVerified      bool           `gorm:"default:false" json:"email_verified"`
 	IsActive           bool           `gorm:"default:true" json:"is_active"`

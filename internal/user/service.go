@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 	"math/big"
+	"net/url"
+	"strings"
 	"time"
 
 	emailpkg "github.com/gjovanovicst/auth_api/internal/email"
@@ -100,10 +102,35 @@ type LoginResult struct {
 }
 
 func (s *Service) RegisterUser(appID uuid.UUID, email, password string) (uuid.UUID, *errors.AppError) {
-	// Check if user already exists
-	_, err := s.Repo.GetUserByEmail(appID.String(), email)
-	if err == nil { // User found, meaning email is already registered
-		return uuid.UUID{}, errors.NewAppError(errors.ErrConflict, "Email already registered")
+	email = strings.ToLower(strings.TrimSpace(email))
+
+	// Resolve the organisation identity first. Registration never creates a second
+	// identity for an email that already exists in the organisation.
+	existing, err := s.Repo.GetOrganizationUserByEmail(appID.String(), email)
+	if err == nil && existing != nil {
+		hasAccess, accessErr := s.Repo.UserHasAppAccess(existing.ID.String(), appID.String())
+		if accessErr != nil {
+			log.Printf("Warning: failed to resolve app access for existing org user %s: %v", existing.ID, accessErr)
+		}
+		if hasAccess {
+			if !existing.EmailVerified {
+				_ = s.ResendVerificationEmail(appID, email)
+			}
+			// Generic response: no account enumeration and no second identity.
+			return existing.ID, nil
+		}
+		// Existing identity without app access: send a confirmation link that proves
+		// inbox ownership and adds the membership. Never change the password.
+		if s.EmailService != nil {
+			if sendErr := s.sendAppAccessConfirmation(appID, existing); sendErr != nil {
+				log.Printf("Warning: failed to send app access confirmation to %s: %v", existing.Email, sendErr)
+			}
+		}
+		return existing.ID, nil
+	}
+	if err != nil && err != gorm.ErrRecordNotFound {
+		log.Printf("Warning: failed to look up organisation identity for registration: %v", err)
+		return uuid.UUID{}, errors.NewAppError(errors.ErrInternal, "Failed to check email")
 	}
 
 	// Load app for password policy
@@ -130,7 +157,6 @@ func (s *Service) RegisterUser(appID uuid.UUID, email, password string) (uuid.UU
 
 	// Build initial password history (one entry: the new hash)
 	newUser := &models.User{
-		AppID:         appID,
 		Email:         email,
 		PasswordHash:  string(hashedPassword),
 		EmailVerified: false,
@@ -139,7 +165,11 @@ func (s *Service) RegisterUser(appID uuid.UUID, email, password string) (uuid.UU
 	newUser.PasswordChangedAt = &now
 	AppendPasswordHistory(newUser, string(hashedPassword), app.PwHistoryCount)
 
-	if err := s.Repo.CreateUser(newUser); err != nil {
+	if err := s.Repo.CreateUser(newUser, appID); err != nil {
+		// A concurrent registration can win the unique (organisation, email) race.
+		if concurrent, lookupErr := s.Repo.GetOrganizationUserByEmail(appID.String(), email); lookupErr == nil && concurrent != nil {
+			return concurrent.ID, nil
+		}
 		return uuid.UUID{}, errors.NewAppError(errors.ErrInternal, "Failed to create user")
 	}
 
@@ -172,6 +202,53 @@ func (s *Service) RegisterUser(appID uuid.UUID, email, password string) (uuid.UU
 	}
 
 	return user.ID, nil
+}
+
+// sendAppAccessConfirmation stores a single-use, app-bound token and emails the link to
+// the existing organisation identity.
+func (s *Service) sendAppAccessConfirmation(appID uuid.UUID, user *models.User) error {
+	token := uuid.NewString()
+	if err := redis.SetAppAccessToken(appID.String(), user.ID.String(), token, time.Hour); err != nil {
+		return err
+	}
+	var app models.Application
+	_ = s.DB.Select("frontend_url").First(&app, "id = ?", appID).Error
+	link := fmt.Sprintf("%s/confirm-app-access?token=%s&email=%s",
+		util.ResolveFrontendURL(app.FrontendURL), token, url.QueryEscape(user.Email))
+	return s.EmailService.SendAppAccessConfirmationEmail(appID, user.Email, link, &user.ID)
+}
+
+// ConfirmAppAccess consumes an access confirmation token, verifies inbox ownership by
+// setting email_verified, and adds the direct application membership.
+func (s *Service) ConfirmAppAccess(token string) (uuid.UUID, *errors.AppError) {
+	appIDStr, userIDStr, err := redis.GetAppAccessToken(token)
+	if err != nil {
+		return uuid.UUID{}, errors.NewAppError(errors.ErrUnauthorized, "Invalid or expired access confirmation token")
+	}
+	appID, appErr := uuid.Parse(appIDStr)
+	userID, userErr := uuid.Parse(userIDStr)
+	if appErr != nil || userErr != nil {
+		_ = redis.DeleteAppAccessToken(token)
+		return uuid.UUID{}, errors.NewAppError(errors.ErrUnauthorized, "Invalid or expired access confirmation token")
+	}
+	organizationID, orgErr := s.Repo.GetOrganizationIDForApp(appID.String())
+	if orgErr != nil {
+		return uuid.UUID{}, errors.NewAppError(errors.ErrUnauthorized, "Invalid or expired access confirmation token")
+	}
+	user, userLookupErr := s.Repo.GetUserByID(userID.String())
+	if userLookupErr != nil || user.OrganizationID != organizationID {
+		return uuid.UUID{}, errors.NewAppError(errors.ErrUnauthorized, "Invalid or expired access confirmation token")
+	}
+	if err := s.Repo.EnsureAppMembership(userID.String(), appID.String(), "invitation"); err != nil {
+		return uuid.UUID{}, errors.NewAppError(errors.ErrInternal, "Failed to add application access")
+	}
+	if err := s.Repo.UpdateUserEmailVerified(userID.String(), true); err != nil {
+		log.Printf("Warning: failed to mark email verified after access confirmation for user %s: %v", userID, err)
+	}
+	if err := redis.DeleteAppAccessToken(token); err != nil {
+		log.Printf("Warning: failed to delete consumed app access token: %v", err)
+	}
+	return userID, nil
 }
 
 func (s *Service) LoginUser(appID uuid.UUID, email, password, ip, userAgent string) (*LoginResult, *errors.AppError) {
@@ -392,11 +469,17 @@ func (s *Service) RefreshUserToken(refreshToken string, accessTTL, refreshTTL ti
 
 	// Generate new access and refresh tokens (re-fetch roles for freshness)
 	roles := s.getUserRoles(claims.AppID, claims.UserID)
-	newAccessToken, err := jwt.GenerateAccessToken(claims.AppID, claims.UserID, claims.SessionID, roles, accessTTL)
+	orgID := claims.OrgID
+	if orgID == "" {
+		if resolved, resolveErr := s.Repo.GetOrganizationIDForApp(claims.AppID); resolveErr == nil {
+			orgID = resolved.String()
+		}
+	}
+	newAccessToken, err := jwt.GenerateAccessToken(claims.AppID, claims.UserID, claims.SessionID, orgID, roles, accessTTL)
 	if err != nil {
 		return "", "", "", errors.NewAppError(errors.ErrInternal, "Failed to generate new access token")
 	}
-	newRefreshToken, err := jwt.GenerateRefreshToken(claims.AppID, claims.UserID, claims.SessionID, roles, refreshTTL)
+	newRefreshToken, err := jwt.GenerateRefreshToken(claims.AppID, claims.UserID, claims.SessionID, orgID, roles, refreshTTL)
 	if err != nil {
 		return "", "", "", errors.NewAppError(errors.ErrInternal, "Failed to generate new refresh token")
 	}
@@ -471,12 +554,16 @@ func (s *Service) createSession(appID, userID, ip, userAgent string, app *models
 	}
 
 	// Legacy fallback: generate tokens without session tracking
+	orgID := ""
+	if resolved, resolveErr := s.Repo.GetOrganizationIDForApp(appID); resolveErr == nil {
+		orgID = resolved.String()
+	}
 	var err error
-	accessToken, err = jwt.GenerateAccessToken(appID, userID, "", roles, accessTTL)
+	accessToken, err = jwt.GenerateAccessToken(appID, userID, "", orgID, roles, accessTTL)
 	if err != nil {
 		return "", "", "", errors.NewAppError(errors.ErrInternal, "Failed to generate access token")
 	}
-	refreshToken, err = jwt.GenerateRefreshToken(appID, userID, "", roles, refreshTTL)
+	refreshToken, err = jwt.GenerateRefreshToken(appID, userID, "", orgID, roles, refreshTTL)
 	if err != nil {
 		return "", "", "", errors.NewAppError(errors.ErrInternal, "Failed to generate refresh token")
 	}
@@ -657,22 +744,30 @@ func (s *Service) ConfirmPasswordReset(appID uuid.UUID, token, newPassword strin
 	return userUUID, nil
 }
 
-// RevokeAllUserTokens revokes all access and refresh tokens for a user
-// This is used for security events like password changes, account compromise, etc.
+// RevokeAllUserTokens revokes all access and refresh tokens and sessions for a user
+// across every application of their organisation identity. This is used for security
+// events like password changes, account compromise, etc.
 func (s *Service) RevokeAllUserTokens(appID, userID string) *errors.AppError {
-	// Revoke the current refresh token (if any)
-	currentRefreshToken, err := redis.GetRefreshToken(appID, userID)
-	if err == nil && currentRefreshToken != "" {
-		if err := redis.RevokeRefreshToken(appID, userID, currentRefreshToken); err != nil {
-			log.Printf("Warning: Failed to revoke refresh token for user %s: %v\n", userID, err)
-		}
+	appIDs, err := s.Repo.GetAppIDsForUser(userID)
+	if err != nil || len(appIDs) == 0 {
+		appIDs = []string{appID}
 	}
 
-	// Blacklist all tokens for this user for the maximum possible token lifetime
-	// Use the longer of access token or refresh token expiration time
 	maxTokenLifetime := time.Hour * time.Duration(24*30) // 30 days should cover most token lifetimes
-	if err := redis.BlacklistAllUserTokens(appID, userID, maxTokenLifetime); err != nil {
-		return errors.NewAppError(errors.ErrInternal, "Failed to blacklist user tokens")
+	for _, id := range appIDs {
+		// Revoke the current refresh token (if any)
+		currentRefreshToken, err := redis.GetRefreshToken(id, userID)
+		if err == nil && currentRefreshToken != "" {
+			if err := redis.RevokeRefreshToken(id, userID, currentRefreshToken); err != nil {
+				log.Printf("Warning: Failed to revoke refresh token for user %s in app %s: %v\n", userID, id, err)
+			}
+		}
+		if err := redis.DeleteAllUserSessions(id, userID, ""); err != nil {
+			log.Printf("Warning: Failed to revoke sessions for user %s in app %s: %v\n", userID, id, err)
+		}
+		if err := redis.BlacklistAllUserTokens(id, userID, maxTokenLifetime); err != nil {
+			return errors.NewAppError(errors.ErrInternal, "Failed to blacklist user tokens")
+		}
 	}
 
 	return nil
@@ -725,14 +820,15 @@ func (s *Service) UpdateUserEmail(appID uuid.UUID, userID string, req dto.Update
 		return errors.NewAppError(errors.ErrUnauthorized, "Invalid password")
 	}
 
-	// Check if new email is already in use
-	existingUser, err := s.Repo.GetUserByEmail(appID.String(), req.Email)
+	// Check if new email is already in use within the organisation.
+	newEmail := strings.ToLower(strings.TrimSpace(req.Email))
+	existingUser, err := s.Repo.GetOrganizationUserByEmail(appID.String(), newEmail)
 	if err == nil && existingUser.ID != user.ID {
 		return errors.NewAppError(errors.ErrConflict, "Email already in use")
 	}
 
 	// Update email and set email_verified to false
-	if err := s.Repo.UpdateUserEmail(userID, req.Email); err != nil {
+	if err := s.Repo.UpdateUserEmail(userID, newEmail); err != nil {
 		return errors.NewAppError(errors.ErrInternal, "Failed to update email")
 	}
 
@@ -742,7 +838,7 @@ func (s *Service) UpdateUserEmail(appID uuid.UUID, userID string, req dto.Update
 		return errors.NewAppError(errors.ErrInternal, "Failed to generate verification token")
 	}
 
-	if err := s.EmailService.SendVerificationEmail(appID, req.Email, verificationToken, &user.ID); err != nil {
+	if err := s.EmailService.SendVerificationEmail(appID, newEmail, verificationToken, &user.ID); err != nil {
 		return errors.NewAppError(errors.ErrInternal, "Failed to send verification email")
 	}
 
@@ -880,18 +976,9 @@ func (s *Service) DeleteUserAccount(appID uuid.UUID, userID string, req dto.Dele
 		return errors.NewAppError(errors.ErrBadRequest, "Account deletion must be confirmed")
 	}
 
-	// Revoke all sessions and tokens. RevokeAllUserSessions deletes the Redis
-	// session hashes and blacklists all tokens, ensuring no active sessions or
-	// tokens remain after the account is gone.
-	if s.SessionService != nil {
-		if err := s.SessionService.RevokeAllUserSessions(appID.String(), userID); err != nil {
-			log.Printf("Warning: Failed to revoke all user sessions before account deletion: %v\n", err.Message)
-		}
-	} else {
-		// Fallback if SessionService is not wired: blacklist tokens only
-		if err := s.RevokeAllUserTokens(appID.String(), userID); err != nil {
-			log.Printf("Warning: Failed to revoke all user tokens before account deletion: %v\n", err.Message)
-		}
+	// Revoke the organisation identity's sessions and tokens in every application.
+	if err := s.RevokeAllUserTokens(appID.String(), userID); err != nil {
+		log.Printf("Warning: Failed to revoke all user sessions before account deletion: %v\n", err.Message)
 	}
 
 	// Delete user from database (cascade will delete related records)

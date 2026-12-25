@@ -12,7 +12,13 @@ import (
 )
 
 // Service handles session lifecycle management backed by Redis.
-type Service struct{}
+type Service struct {
+	// ResolveOrgID resolves the organisation of an application. Wired in main.go.
+	ResolveOrgID func(appID string) (string, error)
+	// CheckAccess verifies active user + org agreement + effective app access. Wired in
+	// main.go and used on session creation and refresh.
+	CheckAccess func(userID, appID, orgID string) (bool, error)
+}
 
 // NewService creates a new session service.
 func NewService() *Service {
@@ -29,18 +35,35 @@ func NewService() *Service {
 func (s *Service) CreateSession(appID, userID, ip, userAgent string, roles []string, accessTTL, refreshTTL time.Duration) (accessToken, refreshToken, sessionID string, appErr *errors.AppError) {
 	sessionID = uuid.New().String()
 
-	// Resolve effective refresh TTL for Redis session expiry
 	effectiveRefreshTTL := refreshTTL
 	if effectiveRefreshTTL <= 0 {
 		effectiveRefreshTTL = jwt.DefaultRefreshTokenTTL()
 	}
 
-	accessToken, err := jwt.GenerateAccessToken(appID, userID, sessionID, roles, accessTTL)
+	orgID := ""
+	if s.ResolveOrgID != nil {
+		resolved, resolveErr := s.ResolveOrgID(appID)
+		if resolveErr != nil {
+			return "", "", "", errors.NewAppError(errors.ErrInternal, "Failed to resolve application organisation")
+		}
+		orgID = resolved
+	}
+	if s.CheckAccess != nil {
+		hasAccess, checkErr := s.CheckAccess(userID, appID, orgID)
+		if checkErr != nil {
+			return "", "", "", errors.NewAppError(errors.ErrInternal, "Failed to verify application access")
+		}
+		if !hasAccess {
+			return "", "", "", errors.NewAppError(errors.ErrUnauthorized, "Invalid credentials")
+		}
+	}
+
+	accessToken, err := jwt.GenerateAccessToken(appID, userID, sessionID, orgID, roles, accessTTL)
 	if err != nil {
 		return "", "", "", errors.NewAppError(errors.ErrInternal, "Failed to generate access token")
 	}
 
-	refreshToken, err = jwt.GenerateRefreshToken(appID, userID, sessionID, roles, refreshTTL)
+	refreshToken, err = jwt.GenerateRefreshToken(appID, userID, sessionID, orgID, roles, refreshTTL)
 	if err != nil {
 		return "", "", "", errors.NewAppError(errors.ErrInternal, "Failed to generate refresh token")
 	}
@@ -88,12 +111,35 @@ func (s *Service) RefreshSession(oldRefreshToken string, accessTTL, refreshTTL t
 		return "", "", "", errors.NewAppError(errors.ErrUnauthorized, "Refresh token revoked or invalid")
 	}
 
+	orgID := claims.OrgID
+	if s.ResolveOrgID != nil {
+		resolved, resolveErr := s.ResolveOrgID(claims.AppID)
+		if resolveErr != nil {
+			return "", "", "", errors.NewAppError(errors.ErrInternal, "Failed to resolve application organisation")
+		}
+		if resolved == "" || resolved != orgID {
+			return "", "", "", errors.NewAppError(errors.ErrUnauthorized, "Session expired, please log in again")
+		}
+	}
+	if s.CheckAccess != nil {
+		if orgID == "" {
+			return "", "", "", errors.NewAppError(errors.ErrUnauthorized, "Session expired, please log in again")
+		}
+		hasAccess, checkErr := s.CheckAccess(claims.UserID, claims.AppID, orgID)
+		if checkErr != nil {
+			return "", "", "", errors.NewAppError(errors.ErrInternal, "Failed to verify application access")
+		}
+		if !hasAccess {
+			return "", "", "", errors.NewAppError(errors.ErrUnauthorized, "Access to this application has been revoked")
+		}
+	}
+
 	// Generate new token pair (same session ID)
-	newAccessToken, tokenErr := jwt.GenerateAccessToken(claims.AppID, claims.UserID, claims.SessionID, claims.Roles, accessTTL)
+	newAccessToken, tokenErr := jwt.GenerateAccessToken(claims.AppID, claims.UserID, claims.SessionID, orgID, claims.Roles, accessTTL)
 	if tokenErr != nil {
 		return "", "", "", errors.NewAppError(errors.ErrInternal, "Failed to generate new access token")
 	}
-	newRefreshToken, tokenErr := jwt.GenerateRefreshToken(claims.AppID, claims.UserID, claims.SessionID, claims.Roles, refreshTTL)
+	newRefreshToken, tokenErr := jwt.GenerateRefreshToken(claims.AppID, claims.UserID, claims.SessionID, orgID, claims.Roles, refreshTTL)
 	if tokenErr != nil {
 		return "", "", "", errors.NewAppError(errors.ErrInternal, "Failed to generate new refresh token")
 	}

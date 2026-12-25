@@ -1,0 +1,67 @@
+{{define "scim_token_list"}}
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        {{if .Error}}
+        <div class="alert alert-danger m-3 mb-0 py-2 small">{{.Error}}</div>
+        {{end}}
+        {{if .Tokens}}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Label</th>
+                        <th>Prefix</th>
+                        <th>Created by</th>
+                        <th>Last used</th>
+                        <th>Status</th>
+                        <th class="pe-3 text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Tokens}}
+                    <tr>
+                        <td class="ps-3"><span class="fw-semibold">{{.Label}}</span></td>
+                        <td><code>{{.TokenPrefix}}…</code></td>
+                        <td><small class="text-muted">{{.CreatedBy}}</small></td>
+                        <td><small class="text-muted">{{if .LastUsedAt}}{{.LastUsedAt.Format "Jan 02, 2006 15:04"}}{{else}}Never{{end}}</small></td>
+                        <td>
+                            {{if .RevokedAt}}
+                            <span class="badge bg-danger bg-opacity-10 text-danger">Revoked</span>
+                            {{else}}
+                            <span class="badge bg-success bg-opacity-10 text-success">Active</span>
+                            {{end}}
+                        </td>
+                        <td class="pe-3 text-end">
+                            {{if not .RevokedAt}}
+                            <button class="btn btn-outline-secondary btn-sm me-1"
+                                    hx-post="/gui/scim/tokens/{{.ID}}/rotate"
+                                    hx-target="#scim-token-created"
+                                    hx-swap="innerHTML"
+                                    hx-confirm="Rotate {{.Label}}? The old token stops working immediately."
+                                    title="Rotate token">
+                                <i class="bi bi-arrow-repeat"></i>
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm"
+                                    hx-delete="/gui/scim/tokens/{{.ID}}"
+                                    hx-target="#scim-token-list"
+                                    hx-swap="innerHTML"
+                                    hx-confirm="Revoke {{.Label}}? The identity provider will lose access."
+                                    title="Revoke token">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                            {{end}}
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+        {{else}}
+        <div class="card-body text-center py-5 text-muted">
+            <i class="bi bi-key fs-1"></i>
+            <p class="mt-2 mb-0">No SCIM tokens yet. Create one for your identity provider.</p>
+        </div>
+        {{end}}
+    </div>
+</div>
+{{end}}

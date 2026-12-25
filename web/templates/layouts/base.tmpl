@@ -167,6 +167,13 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link sidebar-link{{if eq .ActivePage "scim"}} active{{end}}" href="/gui/scim"
+                       data-page="scim"
+                       hx-get="/gui/scim" hx-target="#page-content" hx-select="#page-content" hx-swap="outerHTML show:no-scroll" hx-push-url="true">
+                        <i class="bi bi-arrow-left-right"></i> SCIM Provisioning
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link sidebar-link{{if eq .ActivePage "tenants"}} active{{end}}" href="/gui/tenants"
                        data-page="tenants"
                        hx-get="/gui/tenants" hx-target="#page-content" hx-select="#page-content" hx-swap="outerHTML show:no-scroll" hx-push-url="true">
@@ -420,6 +427,7 @@
                 'organizations': 'Organizations',
                 'admins': 'Organization Admins',
                 'teams': 'Teams',
+                'scim': 'SCIM Provisioning',
                 'tenants': 'Tenants',
                 'applications': 'Applications',
                 'users': 'Users',

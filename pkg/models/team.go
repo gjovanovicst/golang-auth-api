@@ -13,6 +13,7 @@ type Team struct {
 	ID             uuid.UUID `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
 	OrganizationID uuid.UUID `gorm:"type:uuid;not null;index;uniqueIndex:idx_teams_org_name" json:"organization_id"`
 	Name           string    `gorm:"not null;uniqueIndex:idx_teams_org_name" json:"name"`
+	SCIMExternalID string    `gorm:"type:varchar(255)" json:"scim_external_id,omitempty"`
 	Description    string    `gorm:"type:text;default:''" json:"description"`
 	CreatedAt      time.Time `gorm:"autoCreateTime" json:"created_at"`
 	UpdatedAt      time.Time `gorm:"autoUpdateTime" json:"updated_at"`

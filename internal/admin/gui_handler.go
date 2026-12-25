@@ -28,6 +28,7 @@ import (
 	"github.com/gjovanovicst/auth_api/internal/ratelimit"
 	"github.com/gjovanovicst/auth_api/internal/rbac"
 	"github.com/gjovanovicst/auth_api/internal/redis"
+	"github.com/gjovanovicst/auth_api/internal/scim"
 	"github.com/gjovanovicst/auth_api/internal/twofa"
 	userimport "github.com/gjovanovicst/auth_api/internal/user"
 	passkeypkg "github.com/gjovanovicst/auth_api/internal/webauthn"
@@ -68,6 +69,7 @@ type GUIHandler struct {
 	SettingsService   *SettingsService
 	EmailService      *email.Service
 	RBACService       *rbac.Service
+	SCIMService       *scim.Service // Organisation-scoped SCIM token lifecycle
 	PasskeyService    *passkeypkg.Service
 	IPRuleRepo        *geoip.IPRuleRepository        // IP rule repository (nil = IP rules disabled)
 	IPRuleEvaluator   *geoip.IPRuleEvaluator         // IP rule evaluator for cache invalidation (nil = disabled)

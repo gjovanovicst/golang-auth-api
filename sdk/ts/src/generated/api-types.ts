@@ -181,6 +181,22 @@ export interface CreateRoleRequest {
 	"name": string;
 }
 
+export interface CreateSCIMTokenRequest {
+	"label": string;
+}
+
+export interface CreateSCIMTokenResponse {
+	"created_at"?: string;
+	"created_by"?: string;
+	"id"?: string;
+	"label"?: string;
+	"last_used_at"?: string;
+	"organization_id"?: string;
+	"revoked_at"?: string;
+	"token"?: string;
+	"token_prefix"?: string;
+}
+
 export interface CreateTeamRequest {
 	"description"?: string;
 	"name": string;

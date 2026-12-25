@@ -33,7 +33,8 @@ per IP.
 | **Dashboard** | Counts (users, tenants, applications), recent activity — scoped to the active organization |
 | **Organizations** | Create, edit and delete organisations, the top-level tenancy boundary (v2.0). Super-admin only. Each tenant belongs to one organization; an organization can only be deleted once it owns no tenants. |
 | **Org Admins** | Manage the active organization's admin memberships (owner/admin). Organization owners and super-admins can create org admins, add existing admins, change roles and remove memberships; the last owner cannot be demoted or removed. |
-| **Teams** | Organisation-level groups of end users. Manage members and grant application roles that members inherit; team grants also back SCIM Groups later in v2.0. |
+| **Teams** | Organisation-level groups of end users. Manage members and grant application roles that members inherit; teams are the target of SCIM Groups. |
+| **SCIM Provisioning** | Create, rotate and revoke the organisation-scoped SCIM 2.0 bearer tokens used by identity providers. Only organisation owners and super-admins can manage tokens; the plaintext token is shown once and only a hash is stored. |
 | **Tenants** | Create tenants under an organization and see their owning organization and application count. |
 | **Applications** | Create/edit applications in six tabs: General, Authentication (2FA, passkeys, magic link, SMS, password policy), Security (lockout, delay, CAPTCHA, rate limits), Email (action-link paths, provider bounce webhooks, DSN/ARF mailbox), Branding and Advanced (OIDC provider, audit retention, token TTLs); OAuth providers, frontend URLs |
 | **Users** | Search, inspect, deactivate, unlock, revoke sessions, delete; import/export CSV. The list, detail, import/export, trusted devices, social links, passkeys and user sessions are scoped to the active organization. |
@@ -176,8 +177,15 @@ owners manage memberships in the GUI); the last owner guard applies to both surf
 Deleting an organization removes its admin memberships and org-bound admin keys.
 Organization metadata editing by owners is not enabled yet.
 
-SCIM provisioning still follows later in v2.0; organization metadata remains super-admin
-managed. The full design is in the
+SCIM provisioning is implemented: the **SCIM Provisioning** page (`/gui/scim`, owner and
+super-admin only) creates, rotates and revokes organisation-scoped SCIM bearer tokens. The
+plaintext token is shown once at creation/rotation and only its SHA-256 hash is stored; the
+page lists labels, prefixes, creators, last-used and revocation times. SCIM Users map to
+organisation identities (no app membership is invented); SCIM Groups map to teams, and
+application access still comes from team role grants/direct memberships. See the
+[SCIM guide](26-scim.md) for IdP setup (Okta, Entra ID, Keycloak), supported attributes,
+filters, PATCH and limitations. Organisation metadata remains super-admin managed. The full
+design is in the
 [v2.0 tenancy design](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/design/v2-tenancy.md).
 
 Two pages are reachable from the email area rather than the sidebar:

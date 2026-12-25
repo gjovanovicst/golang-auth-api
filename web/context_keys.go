@@ -51,6 +51,11 @@ const (
 	// ActiveOrganizationNameKey holds the active organization name (string).
 	ActiveOrganizationNameKey = "active_organization_name"
 
+	// SCIM token authentication context (set by SCIMAuthMiddleware).
+	SCIMOrganizationIDKey = "scim_organization_id"
+	SCIMTokenIDKey        = "scim_token_id"
+	SCIMTokenLabelKey     = "scim_token_label"
+
 	// ThemeCookieName is the name of the cookie that stores the admin GUI theme preference.
 	ThemeCookieName = "gui_theme"
 

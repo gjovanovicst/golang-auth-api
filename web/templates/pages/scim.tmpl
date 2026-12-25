@@ -1,0 +1,61 @@
+{{define "scim"}}
+{{template "base" .}}
+{{end}}
+
+{{define "title"}}SCIM Provisioning{{end}}
+
+{{define "content"}}
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h4 class="mb-0 fw-bold">
+        <i class="bi bi-arrow-left-right me-2"></i>SCIM Provisioning
+    </h4>
+</div>
+
+<p class="text-muted small mb-3">
+    SCIM 2.0 lets an identity provider (Okta, Microsoft Entra ID, Keycloak) provision organisation
+    users and groups. A token is bound to <strong>{{.Data.ActiveOrgName}}</strong>; it can manage
+    only this organisation. Group memberships map to teams, and application access/roles continue
+    to be assigned in the Teams page. Only organisation owners and super-admins can manage tokens.
+</p>
+
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <h6 class="fw-bold mb-3">Create SCIM token</h6>
+        <form class="row g-2 align-items-end"
+              hx-post="/gui/scim/tokens"
+              hx-target="#scim-token-created"
+              hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <div class="col-md-6">
+                <label for="scimTokenLabel" class="form-label small text-muted">Label</label>
+                <input type="text" class="form-control form-control-sm" id="scimTokenLabel" name="label"
+                       placeholder="e.g. Okta production" required maxlength="255">
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="bi bi-plus-lg me-1"></i>Create token
+                </button>
+            </div>
+        </form>
+        <div class="form-text mt-2">
+            The token is shown only once. Store it in your identity provider immediately.
+            SCIM base URL: <code>/scim/v2</code> (Bearer token authentication).
+        </div>
+    </div>
+</div>
+
+<div id="scim-token-created" class="mb-3"></div>
+
+<div id="scim-token-list"
+     hx-get="/gui/scim/tokens/list"
+     hx-trigger="load, scimTokensRefresh from:body"
+     hx-swap="innerHTML">
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-4">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading SCIM tokens...</span>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}

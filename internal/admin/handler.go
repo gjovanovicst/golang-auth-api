@@ -14,6 +14,7 @@ import (
 	"github.com/gjovanovicst/auth_api/internal/email"
 	"github.com/gjovanovicst/auth_api/internal/geoip"
 	"github.com/gjovanovicst/auth_api/internal/rbac"
+	"github.com/gjovanovicst/auth_api/internal/scim"
 	"github.com/gjovanovicst/auth_api/internal/twofa"
 	userimport "github.com/gjovanovicst/auth_api/internal/user"
 	"github.com/gjovanovicst/auth_api/internal/webhook"
@@ -26,6 +27,7 @@ type Handler struct {
 	Repo              *Repository
 	EmailService      *email.Service
 	RBACService       *rbac.Service                  // Used by team role changes to invalidate RBAC caches
+	SCIMService       *scim.Service                  // Organisation-scoped SCIM token lifecycle
 	WebhookService    *webhook.Service               // Optional: emits membership lifecycle events
 	IPRuleRepo        *geoip.IPRuleRepository        // IP rule repository (nil = IP rules disabled)
 	IPRuleEvaluator   *geoip.IPRuleEvaluator         // IP rule evaluator for cache invalidation (nil = disabled)

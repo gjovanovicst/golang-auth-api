@@ -1,0 +1,11 @@
+{{define "scim_token_created"}}
+{{if .Error}}
+<div class="alert alert-danger py-2 small">{{.Error}}</div>
+{{else if .Token}}
+<div class="alert alert-warning border-warning">
+    <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle me-1"></i>Copy this SCIM token now</div>
+    <p class="small mb-2">It is shown only once{{if .Label}} for <strong>{{.Label}}</strong>{{end}} and cannot be retrieved later.</p>
+    <code class="d-block p-2 bg-body-tertiary rounded text-break">{{.Token}}</code>
+</div>
+{{end}}
+{{end}}

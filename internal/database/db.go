@@ -201,6 +201,7 @@ func MigrateDatabase() {
 		&models.Team{},               // Org-level teams (v2.0)
 		&models.TeamMember{},         // Team memberships (v2.0)
 		&models.TeamRole{},           // Team application role grants (v2.0)
+		&models.SCIMToken{},          // Organisation-scoped SCIM bearer tokens (v2.0)
 		&models.ApiKey{},             // API keys (admin + per-app)
 		&models.SystemSetting{},      // System settings (DB-backed config)
 		&models.EmailServerConfig{},  // Per-app SMTP configuration

@@ -27,6 +27,7 @@ import (
 	"github.com/gjovanovicst/auth_api/internal/ratelimit"
 	"github.com/gjovanovicst/auth_api/internal/rbac"
 	"github.com/gjovanovicst/auth_api/internal/redis"
+	"github.com/gjovanovicst/auth_api/internal/scim"
 	"github.com/gjovanovicst/auth_api/internal/session"
 	sessiongroup "github.com/gjovanovicst/auth_api/internal/sessiongroup"
 	"github.com/gjovanovicst/auth_api/internal/sms"
@@ -168,6 +169,9 @@ func main() {
 	rbacRepo := rbac.NewRepository(database.DB)
 	rbacService := rbac.NewService(rbacRepo)
 	rbacHandler := rbac.NewHandler(rbacService)
+	scimRepo := scim.NewRepository(database.DB)
+	scimService := scim.NewService(scimRepo, rbacService)
+	scimHandler := scim.NewHandler(scimService)
 	userService := user.NewService(userRepo, emailService, database.DB)
 	// Breached-password screening (HIBP range API); inactive unless an application opts in.
 	userService.BreachChecker = breach.NewChecker()
@@ -275,6 +279,7 @@ func main() {
 	adminRepo := admin.NewRepository(database.DB)
 	adminHandler := admin.NewHandler(adminRepo, emailService)
 	adminHandler.RBACService = rbacService
+	adminHandler.SCIMService = scimService
 	adminHandler.WebhookService = webhookService
 
 	// Initialize Health & Metrics Handler
@@ -322,6 +327,7 @@ func main() {
 
 	// Wire WebhookService into admin GUI handler
 	guiHandler.WebhookService = webhookService
+	guiHandler.SCIMService = scimService
 	webauthnHandler.WebhookService = webhookService
 
 	// Initialize OIDC Provider (enabled via OIDC_ENABLED=true)
@@ -443,6 +449,27 @@ func main() {
 		public.POST("/reset-password", middleware.APIResetPasswordRateLimit(), userHandler.ResetPassword)
 		public.GET("/verify-email", userHandler.VerifyEmail)
 		public.GET("/confirm-app-access", userHandler.ConfirmAppAccess)
+
+		// SCIM 2.0 provisioning (organisation-scoped bearer token)
+		scimGroup := r.Group("/scim/v2")
+		scimGroup.Use(middleware.SCIMAuthMiddleware(scimService))
+		{
+			scimGroup.GET("/ServiceProviderConfig", scimHandler.ServiceProviderConfig)
+			scimGroup.GET("/ResourceTypes", scimHandler.ResourceTypes)
+			scimGroup.GET("/Schemas", scimHandler.Schemas)
+			scimGroup.GET("/Users", scimHandler.ListUsers)
+			scimGroup.POST("/Users", scimHandler.CreateUser)
+			scimGroup.GET("/Users/:id", scimHandler.GetUser)
+			scimGroup.PUT("/Users/:id", scimHandler.ReplaceUser)
+			scimGroup.PATCH("/Users/:id", scimHandler.PatchUser)
+			scimGroup.DELETE("/Users/:id", scimHandler.DeleteUser)
+			scimGroup.GET("/Groups", scimHandler.ListGroups)
+			scimGroup.POST("/Groups", scimHandler.CreateGroup)
+			scimGroup.GET("/Groups/:id", scimHandler.GetGroup)
+			scimGroup.PUT("/Groups/:id", scimHandler.ReplaceGroup)
+			scimGroup.PATCH("/Groups/:id", scimHandler.PatchGroup)
+			scimGroup.DELETE("/Groups/:id", scimHandler.DeleteGroup)
+		}
 		public.POST("/resend-verification", middleware.APIResendVerificationRateLimit(), userHandler.ResendVerification)
 		// 2FA login verification (public because it needs temp token)
 		public.POST("/2fa/login-verify", middleware.API2FAVerifyRateLimit(), twofaHandler.VerifyLogin)
@@ -637,6 +664,12 @@ func main() {
 		adminRoutes.GET("/teams/:id/roles", adminHandler.ListTeamRoles)
 		adminRoutes.POST("/teams/:id/roles", adminHandler.AssignTeamRole)
 		adminRoutes.DELETE("/teams/:id/roles/:app_id/:role_id", adminHandler.RemoveTeamRole)
+
+		// SCIM provisioning tokens (super-admin; active organisation required)
+		adminRoutes.GET("/scim-tokens", adminHandler.ListSCIMTokens)
+		adminRoutes.POST("/scim-tokens", adminHandler.CreateSCIMToken)
+		adminRoutes.POST("/scim-tokens/:id/rotate", adminHandler.RotateSCIMToken)
+		adminRoutes.DELETE("/scim-tokens/:id", adminHandler.RevokeSCIMToken)
 		adminRoutes.POST("/tenants", adminHandler.CreateTenant)
 		adminRoutes.GET("/tenants", adminHandler.ListTenants)
 		adminRoutes.POST("/apps", adminHandler.CreateApp)
@@ -825,6 +858,13 @@ func main() {
 			guiAuth.GET("/teams/:id/roles", guiHandler.TeamRolesPanel)
 			guiAuth.POST("/teams/:id/roles", guiHandler.TeamAssignRole)
 			guiAuth.DELETE("/teams/:id/roles/:app_id/:role_id", guiHandler.TeamRemoveRole)
+
+			// SCIM provisioning tokens (owner/super-admin)
+			guiAuth.GET("/scim", guiHandler.SCIMPage)
+			guiAuth.GET("/scim/tokens/list", guiHandler.SCIMTokenList)
+			guiAuth.POST("/scim/tokens", guiHandler.SCIMTokenCreate)
+			guiAuth.POST("/scim/tokens/:id/rotate", guiHandler.SCIMTokenRotate)
+			guiAuth.DELETE("/scim/tokens/:id", guiHandler.SCIMTokenRevoke)
 
 			// Tenant management
 			guiAuth.GET("/tenants", guiHandler.TenantPage)

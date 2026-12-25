@@ -109,7 +109,7 @@ On first installation the default tenant, application and organisation are creat
 | Activity logs | Application + organisation | Rows carry `app_id` and `organization_id`; new logs stamped from app→tenant→org; org-scoped queries use `activity_logs.organization_id`; admin scope guards |
 | Webhooks and deliveries | Application + organisation | Endpoints/deliveries scoped by app org; payload carries `app_id` and `org_id`; membership lifecycle events (`user.membership_added`, `user.membership_removed`) and `user.deleted` on identity deletion; org-bound keys limited to their org |
 | User tokens | Organisation + application | `org_id` + `app_id` + user/session/roles; middleware verifies org/app agreement, active user and effective access every request |
-| SCIM | Organisation (planned #89) | Org-scoped SCIM tokens; Users→org identities; Groups→teams — not yet implemented |
+| SCIM | Organisation | Hashed org-scoped SCIM bearer tokens (owner/super-admin GUI, super-admin API); Users→org identities; Groups→teams; deprovisioning revokes sessions/trusted devices; cross-org resource IDs return 404 |
 
 ## Migration and Rollback
 
@@ -124,8 +124,10 @@ rows cannot be reconstructed safely. Pre-v2 user tokens are rejected, so users r
 
 ## Remaining v2 Work
 
-- SCIM 2.0 provisioning (#89): Users map to organisation identities, Groups map to teams.
 - AI assistant issues (#90–#96).
 - The admin membership API remains super-admin only (org owners manage memberships in the
   GUI); organisation metadata editing by owners and cross-tenant SSO inside an org are not
   part of v2.0.
+- SCIM supports the documented subset only (no `.search`, bulk, `or` filters, role/entitlement
+  mapping, password/2FA provisioning or `If-Match`); see the SCIM guide for IdP setup and
+  limitations.

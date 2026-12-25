@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	rbacpkg "github.com/gjovanovicst/auth_api/internal/rbac"
 	"github.com/google/uuid"
 )
 
@@ -360,6 +361,77 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 		t.Fatalf("org-bound key should read email types, got %d", status)
 	}
 
+	// Teams are org-scoped and their role grants are inherited by members. The temp user
+	// is a current application-scoped user row until the org-level identity migration.
+	teamSuffix := strings.ToLower(strings.ReplaceAll(uuid.NewString(), "-", ""))[:8]
+	teamUserID := uuid.New()
+	teamUserEmail := "e2eteamuser" + teamSuffix + "@example.com"
+	if err := db.Exec(`INSERT INTO users (id, app_id, email, name, created_at, updated_at) VALUES (?, ?, ?, 'Team E2E User', now(), now())`,
+		teamUserID, defaultAppID, teamUserEmail).Error; err != nil {
+		t.Fatalf("insert team test user: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = db.Exec("DELETE FROM team_members WHERE user_id = ?", teamUserID).Error
+		_ = db.Exec("DELETE FROM users WHERE id = ?", teamUserID).Error
+	})
+	teamName := "E2E Team " + teamSuffix
+	status, teamBody := adminCall(t, http.MethodPost, "/admin/teams", map[string]any{
+		"name":            teamName,
+		"description":     "Created by the e2e test",
+		"organization_id": defaultOrganizationID,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("create team: status %d, body %v", status, teamBody)
+	}
+	teamID, _ := teamBody["id"].(string)
+	if teamID == "" || teamBody["organization_id"] != defaultOrganizationID {
+		t.Fatalf("unexpected team response: %v", teamBody)
+	}
+	t.Cleanup(func() {
+		_, _ = adminCall(t, http.MethodDelete, "/admin/teams/"+teamID, nil)
+	})
+	if status, _ := adminCallWithKey(t, http.MethodGet, "/admin/teams/"+teamID, nil, orgKey, ""); status != http.StatusNotFound {
+		t.Fatalf("org-bound key should not see another organization's team, got %d", status)
+	}
+	if status, _ := adminCall(t, http.MethodPost, "/admin/teams/"+teamID+"/members", map[string]any{"user_id": teamUserID.String()}); status != http.StatusCreated {
+		t.Fatalf("add team member: expected 201, got %d", status)
+	}
+	rbacRepo := rbacpkg.NewRepository(db)
+	rolesBefore, err := rbacRepo.GetUserRoleNames(defaultAppID, teamUserID.String())
+	if err != nil {
+		t.Fatalf("read roles before team grant: %v", err)
+	}
+	if len(rolesBefore) != 0 {
+		t.Fatalf("temp user should have no roles before the team grant, got %v", rolesBefore)
+	}
+	var memberRoleID string
+	if err := db.Raw("SELECT id::text FROM roles WHERE app_id = ? AND name = 'member'", defaultAppID).Scan(&memberRoleID).Error; err != nil || memberRoleID == "" {
+		t.Fatalf("lookup member role: %v", err)
+	}
+	if status, body := adminCall(t, http.MethodPost, "/admin/teams/"+teamID+"/roles", map[string]any{
+		"app_id": defaultAppID, "role_id": memberRoleID,
+	}); status != http.StatusCreated {
+		t.Fatalf("grant team role: status %d, body %v", status, body)
+	}
+	rolesAfter, err := rbacRepo.GetUserRoleNames(defaultAppID, teamUserID.String())
+	if err != nil || !containsString(rolesAfter, "member") {
+		t.Fatalf("team role should be inherited: roles=%v err=%v", rolesAfter, err)
+	}
+	permsAfter, err := rbacRepo.GetUserPermissions(defaultAppID, teamUserID.String())
+	if err != nil || !containsString(permsAfter, "settings:read") {
+		t.Fatalf("team permissions should be inherited: perms=%v err=%v", permsAfter, err)
+	}
+	status, teamMembersBody := adminCall(t, http.MethodGet, "/admin/teams/"+teamID+"/members", nil)
+	if status != http.StatusOK {
+		t.Fatalf("list team members: status %d, body %v", status, teamMembersBody)
+	}
+	if members, _ := teamMembersBody["members"].([]any); len(members) != 1 {
+		t.Fatalf("expected one team member, got %v", teamMembersBody["members"])
+	}
+	if status, _ := adminCall(t, http.MethodDelete, "/admin/teams/"+teamID, nil); status != http.StatusNoContent {
+		t.Fatalf("delete team: expected 204, got %d", status)
+	}
+
 	// Rename the organisation; the update is reflected in the response.
 	status, orgBody = adminCall(t, http.MethodPut, "/admin/organizations/"+orgID, map[string]any{
 		"name":        orgName + " renamed",
@@ -379,4 +451,13 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 	if status, body := adminCall(t, http.MethodDelete, "/admin/organizations/"+orgID, nil); status != http.StatusNoContent {
 		t.Fatalf("delete empty organization: status %d, body %v", status, body)
 	}
+}
+
+func containsString(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
 }

@@ -39,6 +39,10 @@ export interface AddPhoneRequest {
 	"phone_number": string;
 }
 
+export interface AddTeamMemberRequest {
+	"user_id": string;
+}
+
 export interface AppLoginConfigResponse {
 	"app_id"?: string;
 	"enabled_social_providers"?: string[];
@@ -79,6 +83,11 @@ export interface AppResponse {
 export interface AssignRoleRequest {
 	"role_id": string;
 	"user_id": string;
+}
+
+export interface AssignTeamRoleRequest {
+	"app_id": string;
+	"role_id": string;
 }
 
 export interface BackupEmailStatusResponse {
@@ -165,6 +174,12 @@ export interface CreateRoleRequest {
 	"app_id": string;
 	"description"?: string;
 	"name": string;
+}
+
+export interface CreateTeamRequest {
+	"description"?: string;
+	"name": string;
+	"organization_id"?: string;
 }
 
 export interface CreateTenantRequest {
@@ -738,6 +753,18 @@ export interface SocialAccountResponse {
 	"username"?: string;
 }
 
+export interface TeamResponse {
+	"created_at"?: string;
+	"description"?: string;
+	"id"?: string;
+	"member_count"?: number;
+	"name"?: string;
+	"organization_id"?: string;
+	"organization_name"?: string;
+	"role_count"?: number;
+	"updated_at"?: string;
+}
+
 export interface TenantResponse {
 	"created_at"?: string;
 	"id"?: string;
@@ -862,6 +889,11 @@ export interface UpdateProfileRequest {
 }
 
 export interface UpdateRoleRequest {
+	"description"?: string;
+	"name": string;
+}
+
+export interface UpdateTeamRequest {
 	"description"?: string;
 	"name": string;
 }

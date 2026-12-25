@@ -1,0 +1,63 @@
+{{define "teams"}}
+{{template "base" .}}
+{{end}}
+
+{{define "title"}}Teams{{end}}
+
+{{define "content"}}
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h4 class="mb-0 fw-bold">
+        <i class="bi bi-people me-2"></i>Teams
+    </h4>
+    <div class="d-flex align-items-center gap-3">
+        <input type="search" class="form-control form-control-sm" id="teamSearch" name="search"
+               placeholder="Search teams..." style="min-width: 200px;"
+               hx-get="/gui/teams/list"
+               hx-trigger="keyup changed delay:300ms"
+               hx-target="#team-list"
+               hx-swap="innerHTML"
+               hx-include="this">
+        <button class="btn btn-primary btn-sm"
+                hx-get="/gui/teams/new"
+                hx-target="#team-form-container"
+                hx-swap="innerHTML">
+            <i class="bi bi-plus-lg me-1"></i>Create Team
+        </button>
+    </div>
+</div>
+
+<!-- Active organization selector (sets gui_active_org) -->
+<div id="org-switcher"
+     hx-get="/gui/org-switcher"
+     hx-trigger="load"
+     hx-target="this"
+     hx-swap="innerHTML"></div>
+
+<p class="text-muted small mb-3">
+    Teams are groups of end users inside <strong>{{.Data.ActiveOrgName}}</strong>. Grant an
+    application role to a team and its members inherit that role (and the effective
+    permissions) in the application. Team role grants are also the foundation for SCIM
+    Groups in the next v2.0 step.
+</p>
+
+<!-- Form container (populated by HTMX) -->
+<div id="team-form-container" class="mb-3"></div>
+
+<!-- Members/roles panel (populated by HTMX) -->
+<div id="team-panel" class="mb-3"></div>
+
+<!-- Team list -->
+<div id="team-list"
+     hx-get="/gui/teams/list"
+     hx-trigger="load, teamListRefresh from:body"
+     hx-swap="innerHTML">
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-4">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2 mb-0 text-muted small">Loading teams...</p>
+        </div>
+    </div>
+</div>
+{{end}}

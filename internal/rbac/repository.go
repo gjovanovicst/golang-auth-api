@@ -115,8 +115,14 @@ func (r *Repository) DeleteRole(id string) error {
 	if role.IsSystem {
 		return gorm.ErrInvalidData // System roles cannot be deleted
 	}
-	// Delete role-permission and user-role associations (cascaded by FK), then the role
-	return r.DB.Delete(&role).Error
+	// Remove team grants explicitly (AutoMigrate-only databases may not have the FK) and
+	// then delete the role; direct role-permission/user-role associations use their FK.
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("role_id = ?", id).Delete(&models.TeamRole{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&role).Error
+	})
 }
 
 // ============================================================
@@ -193,17 +199,49 @@ func (r *Repository) GetUserRoles(appID, userID string) ([]models.Role, error) {
 }
 
 // GetUserRoleNames returns just the role names for a user in an application.
+// GetUserRoleNames returns direct and team-inherited role names for a user in an
+// application.
 func (r *Repository) GetUserRoleNames(appID, userID string) ([]string, error) {
-	var names []string
+	var direct []string
 	err := r.DB.Model(&models.UserRole{}).
 		Select("roles.name").
 		Joins("JOIN roles ON roles.id = user_roles.role_id").
 		Where("user_roles.app_id = ? AND user_roles.user_id = ?", appID, userID).
-		Pluck("roles.name", &names).Error
-	return names, err
+		Pluck("roles.name", &direct).Error
+	if err != nil {
+		return nil, err
+	}
+
+	var inherited []string
+	err = r.DB.Model(&models.Role{}).
+		Joins("JOIN team_roles ON team_roles.role_id = roles.id AND team_roles.app_id = roles.app_id").
+		Joins("JOIN team_members ON team_members.team_id = team_roles.team_id").
+		Where("team_roles.app_id = ? AND team_members.user_id = ?", appID, userID).
+		Distinct("roles.name").
+		Pluck("roles.name", &inherited).Error
+	if err != nil {
+		return nil, err
+	}
+
+	return uniqueStrings(append(direct, inherited...)), nil
 }
 
-// GetUserPermissions returns all unique permission strings for a user in an application.
+// uniqueStrings preserves order while removing duplicates.
+func uniqueStrings(values []string) []string {
+	seen := make(map[string]bool, len(values))
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		if seen[value] {
+			continue
+		}
+		seen[value] = true
+		result = append(result, value)
+	}
+	return result
+}
+
+// GetUserPermissions returns all unique permission strings for a user in an application,
+// including permissions inherited through team role grants.
 // Returns permissions as "resource:action" strings.
 func (r *Repository) GetUserPermissions(appID, userID string) ([]string, error) {
 	var permissions []struct {
@@ -220,11 +258,44 @@ func (r *Repository) GetUserPermissions(appID, userID string) ([]string, error) 
 		return nil, err
 	}
 
-	result := make([]string, 0, len(permissions))
-	for _, p := range permissions {
-		result = append(result, p.Resource+":"+p.Action)
+	var teamPermissions []struct {
+		Resource string
+		Action   string
+	}
+	err = r.DB.Table("team_roles").
+		Select("DISTINCT permissions.resource, permissions.action").
+		Joins("JOIN roles ON roles.id = team_roles.role_id AND roles.app_id = team_roles.app_id").
+		Joins("JOIN role_permissions ON role_permissions.role_id = team_roles.role_id").
+		Joins("JOIN permissions ON permissions.id = role_permissions.permission_id").
+		Joins("JOIN team_members ON team_members.team_id = team_roles.team_id").
+		Where("team_roles.app_id = ? AND team_members.user_id = ?", appID, userID).
+		Scan(&teamPermissions).Error
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]string, 0, len(permissions)+len(teamPermissions))
+	seen := make(map[string]bool, len(permissions)+len(teamPermissions))
+	for _, p := range append(permissions, teamPermissions...) {
+		key := p.Resource + ":" + p.Action
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		result = append(result, key)
 	}
 	return result, nil
+}
+
+// GetTeamMemberIDsForRole returns the ids of users who inherit a role through a team.
+func (r *Repository) GetTeamMemberIDsForRole(appID, roleID string) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	err := r.DB.Model(&models.TeamMember{}).
+		Joins("JOIN team_roles ON team_roles.team_id = team_members.team_id").
+		Where("team_roles.app_id = ? AND team_roles.role_id = ?", appID, roleID).
+		Distinct("team_members.user_id").
+		Pluck("team_members.user_id", &ids).Error
+	return ids, err
 }
 
 // AssignRoleToUser assigns a role to a user. Returns error if already assigned.

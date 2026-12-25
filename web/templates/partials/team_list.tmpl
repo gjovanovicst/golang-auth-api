@@ -1,0 +1,84 @@
+{{define "team_list"}}
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        {{if .Teams}}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="">
+                    <tr>
+                        <th class="ps-3">Team</th>
+                        <th>Description</th>
+                        <th class="text-center">Members</th>
+                        <th class="text-center">Role grants</th>
+                        <th class="pe-3 text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Teams}}
+                    <tr>
+                        <td class="ps-3">
+                            <span class="fw-semibold">{{.Name}}</span>
+                        </td>
+                        <td><small class="text-muted">{{if .Description}}{{.Description}}{{else}}—{{end}}</small></td>
+                        <td class="text-center"><span class="badge bg-secondary bg-opacity-10 text-secondary">{{.MemberCount}}</span></td>
+                        <td class="text-center"><span class="badge bg-primary bg-opacity-10 text-primary">{{.RoleCount}}</span></td>
+                        <td class="pe-3 text-end">
+                            <button class="btn btn-outline-primary btn-sm me-1"
+                                    hx-get="/gui/teams/{{.ID}}/edit"
+                                    hx-target="#team-form-container"
+                                    hx-swap="innerHTML"
+                                    title="Edit team">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-outline-secondary btn-sm me-1"
+                                    hx-get="/gui/teams/{{.ID}}/members"
+                                    hx-target="#team-panel"
+                                    hx-swap="innerHTML"
+                                    title="Manage members">
+                                <i class="bi bi-people"></i>
+                            </button>
+                            <button class="btn btn-outline-info btn-sm me-1"
+                                    hx-get="/gui/teams/{{.ID}}/roles"
+                                    hx-target="#team-panel"
+                                    hx-swap="innerHTML"
+                                    title="Manage role grants">
+                                <i class="bi bi-shield-check"></i>
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm"
+                                    hx-delete="/gui/teams/{{.ID}}"
+                                    hx-target="#team-list"
+                                    hx-swap="innerHTML"
+                                    hx-confirm="Delete team {{.Name}} and all its member and role grants?"
+                                    title="Delete team">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+        {{if gt .TotalPages 1}}
+        <div class="card-footer bg-body-tertiary border-top d-flex align-items-center justify-content-between">
+            <small class="text-muted">Page {{.Page}} of {{.TotalPages}} ({{.Total}} teams)</small>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item {{if le .Page 1}}disabled{{end}}">
+                        <button class="page-link" hx-get="/gui/teams/list?page={{sub .Page 1}}&search={{.Search}}" hx-target="#team-list" hx-swap="innerHTML">Previous</button>
+                    </li>
+                    <li class="page-item {{if ge .Page .TotalPages}}disabled{{end}}">
+                        <button class="page-link" hx-get="/gui/teams/list?page={{add .Page 1}}&search={{.Search}}" hx-target="#team-list" hx-swap="innerHTML">Next</button>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+        {{end}}
+        {{else}}
+        <div class="card-body text-center py-5 text-muted">
+            <i class="bi bi-people fs-1"></i>
+            <p class="mt-2 mb-0">{{if .Search}}No teams match this search.{{else}}No teams yet. Create the first team for this organization.{{end}}</p>
+        </div>
+        {{end}}
+    </div>
+</div>
+{{end}}

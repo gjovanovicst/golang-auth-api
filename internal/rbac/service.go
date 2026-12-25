@@ -178,16 +178,20 @@ func (s *Service) DeleteRole(id string) error {
 	if err != nil {
 		return err
 	}
+	teamMembers, _ := s.Repo.GetTeamMemberIDsForRole(appID, id)
 
 	if err := s.Repo.DeleteRole(id); err != nil {
 		return err
 	}
 
-	// Invalidate caches for affected users
+	// Invalidate caches for affected direct and team-inherited users
 	for _, ur := range userRoles {
 		if ur.RoleID.String() == id {
 			s.InvalidateCache(appID, ur.UserID.String())
 		}
+	}
+	for _, userID := range teamMembers {
+		s.InvalidateCache(appID, userID.String())
 	}
 	return nil
 }
@@ -323,16 +327,24 @@ func (s *Service) InvalidateCache(appID, userID string) {
 	}
 }
 
-// invalidateCacheForRole invalidates caches for all users who have a given role.
+// invalidateCacheForRole invalidates caches for all users who have a given role, directly
+// or through a team.
 func (s *Service) invalidateCacheForRole(appID, roleID string) {
 	userRoles, _, err := s.Repo.GetUsersWithRoleInApp(appID, 1, 10000)
 	if err != nil {
 		log.Printf("RBAC: failed to find users for role %s cache invalidation: %v", roleID, err)
-		return
 	}
 	for _, ur := range userRoles {
 		if ur.RoleID.String() == roleID {
 			s.InvalidateCache(appID, ur.UserID.String())
 		}
+	}
+	teamMembers, err := s.Repo.GetTeamMemberIDsForRole(appID, roleID)
+	if err != nil {
+		log.Printf("RBAC: failed to find team members for role %s cache invalidation: %v", roleID, err)
+		return
+	}
+	for _, userID := range teamMembers {
+		s.InvalidateCache(appID, userID.String())
 	}
 }

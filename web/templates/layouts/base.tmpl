@@ -160,6 +160,13 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link sidebar-link{{if eq .ActivePage "teams"}} active{{end}}" href="/gui/teams"
+                       data-page="teams"
+                       hx-get="/gui/teams" hx-target="#page-content" hx-select="#page-content" hx-swap="outerHTML show:no-scroll" hx-push-url="true">
+                        <i class="bi bi-people"></i> Teams
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link sidebar-link{{if eq .ActivePage "tenants"}} active{{end}}" href="/gui/tenants"
                        data-page="tenants"
                        hx-get="/gui/tenants" hx-target="#page-content" hx-select="#page-content" hx-swap="outerHTML show:no-scroll" hx-push-url="true">
@@ -412,6 +419,7 @@
                 'dashboard': 'Dashboard',
                 'organizations': 'Organizations',
                 'admins': 'Organization Admins',
+                'teams': 'Teams',
                 'tenants': 'Tenants',
                 'applications': 'Applications',
                 'users': 'Users',

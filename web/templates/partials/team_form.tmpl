@@ -1,0 +1,40 @@
+{{define "team_form"}}
+<div class="card border-0 shadow-sm border-start border-primary border-3">
+    <div class="card-body">
+        <h6 class="fw-bold mb-3">
+            <i class="bi bi-{{if .IsEdit}}pencil{{else}}plus-lg{{end}} me-2"></i>{{if .IsEdit}}Edit Team{{else}}Create Team{{end}} in {{.OrgName}}
+        </h6>
+        {{if .Error}}
+        <div class="alert alert-danger py-2 small">{{.Error}}</div>
+        {{end}}
+        <form {{if .IsEdit}}hx-put="/gui/teams/{{.ID}}"{{else}}hx-post="/gui/teams"{{end}}
+              hx-target="#team-form-container"
+              hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label for="teamName" class="form-label small text-muted">Team name</label>
+                    <input type="text" class="form-control" id="teamName" name="name"
+                           value="{{.Name}}" placeholder="e.g. Engineering" required maxlength="100">
+                </div>
+                <div class="col-md-5">
+                    <label for="teamDescription" class="form-label small text-muted">Description <span class="text-muted">(optional)</span></label>
+                    <input type="text" class="form-control" id="teamDescription" name="description"
+                           value="{{.Description}}" placeholder="What is this team for?">
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg me-1"></i>{{if .IsEdit}}Update{{else}}Create{{end}}
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary"
+                            hx-get="/gui/teams/form-cancel"
+                            hx-target="#team-form-container"
+                            hx-swap="innerHTML">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}

@@ -41,7 +41,7 @@ const (
 	// ApiKeyOrganizationIDKey holds the organization id (uuid.UUID) of an org-bound admin
 	// API key, or uuid.Nil. Set by AdminAuthMiddleware; AdminOrgMiddleware turns it into the
 	// active organization and rejects a conflicting X-Organization-ID header.
-	ApiKeyOrganizationIDKey = "api_key_organization_id"
+	ApiKeyOrganizationIDKey = "api_key_organization_id" // #nosec G101 -- context key string, not a credential
 
 	// ActiveOrganizationIDKey is the Gin context key holding the active organization id
 	// (uuid.UUID). Set by GUIOrgMiddleware for every GUI request and by AdminOrgMiddleware

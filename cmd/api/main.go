@@ -708,6 +708,10 @@ func main() {
 		adminRoutes.GET("/users/:id/trusted-devices", adminHandler.AdminListTrustedDevices)
 		adminRoutes.DELETE("/users/:id/trusted-devices/:device_id", adminHandler.AdminRevokeTrustedDevice)
 		adminRoutes.DELETE("/users/:id/trusted-devices", adminHandler.AdminRevokeAllTrustedDevices)
+		// Org-level user application access (v2.0)
+		adminRoutes.GET("/users/:id/memberships", adminHandler.ListUserMemberships)
+		adminRoutes.POST("/users/:id/memberships", adminHandler.AddUserMembership)
+		adminRoutes.DELETE("/users/:id/memberships/:app_id", adminHandler.RemoveUserMembership)
 	}
 
 	// App API routes (protected by per-application API key)
@@ -853,6 +857,9 @@ func main() {
 			guiAuth.GET("/users/import/modal", guiHandler.UserImportModal)
 			guiAuth.POST("/users/import", guiHandler.UserImport)
 			guiAuth.GET("/users/:id", guiHandler.UserDetail)
+			guiAuth.GET("/users/:id/memberships", guiHandler.UserMembershipsPanel)
+			guiAuth.POST("/users/:id/memberships", guiHandler.UserAddMembership)
+			guiAuth.DELETE("/users/:id/memberships/:app_id", guiHandler.UserRemoveMembership)
 			guiAuth.PUT("/users/:id/toggle", guiHandler.UserToggleActive)
 			guiAuth.PUT("/users/:id/unlock", guiHandler.UserUnlock)
 			guiAuth.GET("/users/social-accounts/:id/unlink", guiHandler.SocialAccountUnlinkConfirm)

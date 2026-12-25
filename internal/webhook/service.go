@@ -154,6 +154,28 @@ func (s *Service) ListAllEndpoints(page, pageSize int) ([]models.WebhookEndpoint
 	return s.repo.ListAllEndpoints(page, pageSize)
 }
 
+// ListAllEndpointsInOrganization returns paginated endpoints, optionally scoped to an
+// organization's applications (admin use).
+func (s *Service) ListAllEndpointsInOrganization(page, pageSize int, organizationID string) ([]models.WebhookEndpoint, int64, error) {
+	page, pageSize = normalizePage(page, pageSize)
+	return s.repo.ListAllEndpointsInOrganization(page, pageSize, organizationID)
+}
+
+// AppBelongsToOrganization reports whether an application belongs to the organization.
+func (s *Service) AppBelongsToOrganization(appID, organizationID string) (bool, error) {
+	return s.repo.AppBelongsToOrganization(appID, organizationID)
+}
+
+// EndpointBelongsToOrganization reports whether an endpoint belongs to the organization.
+func (s *Service) EndpointBelongsToOrganization(endpointID, organizationID string) (bool, error) {
+	return s.repo.EndpointBelongsToOrganization(endpointID, organizationID)
+}
+
+// DeliveryBelongsToOrganization reports whether a delivery belongs to the organization.
+func (s *Service) DeliveryBelongsToOrganization(deliveryID, organizationID string) (bool, error) {
+	return s.repo.DeliveryBelongsToOrganization(deliveryID, organizationID)
+}
+
 // SetEndpointActive enables or disables a webhook endpoint.
 func (s *Service) SetEndpointActive(id uuid.UUID, isActive bool) error {
 	return s.repo.UpdateEndpointActive(id, isActive)

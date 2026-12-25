@@ -1600,7 +1600,7 @@ func (h *GUIHandler) AppFormCancel(c *gin.Context) {
 // GET /gui/oauth
 func (h *GUIHandler) OAuthPage(c *gin.Context) {
 	// Load all apps with tenant names for the filter dropdown
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		apps = nil // Degrade gracefully
 	}
@@ -1625,8 +1625,12 @@ func (h *GUIHandler) OAuthList(c *gin.Context) {
 	}
 	pageSize := 10
 	appID := c.Query("app_id")
+	if appID != "" && !h.appInActiveOrganization(c, appID) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger">Application not found.</div>`)
+		return
+	}
 
-	configs, total, err := h.Repo.ListOAuthConfigsWithDetails(page, pageSize, appID)
+	configs, total, err := h.Repo.ListOAuthConfigsWithDetails(page, pageSize, appID, guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to load OAuth configurations.</div>`)
@@ -1655,7 +1659,7 @@ func (h *GUIHandler) OAuthList(c *gin.Context) {
 // OAuthCreateForm returns the empty create form HTML fragment for HTMX.
 // GET /gui/oauth/new
 func (h *GUIHandler) OAuthCreateForm(c *gin.Context) {
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to load applications.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
@@ -1720,6 +1724,11 @@ func (h *GUIHandler) OAuthCreate(c *gin.Context) {
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid application ID.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
+	if !h.appInActiveOrganization(c, appID) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 
 	config := &models.OAuthProviderConfig{
 		AppID:        parsedAppID,
@@ -1745,13 +1754,13 @@ func (h *GUIHandler) OAuthCreate(c *gin.Context) {
 func (h *GUIHandler) OAuthEditForm(c *gin.Context) {
 	id := c.Param("id")
 	config, err := h.Repo.GetOAuthConfigByID(id)
-	if err != nil {
+	if err != nil || !h.oauthConfigInActiveOrganization(c, config) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">OAuth config not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
 
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to load applications.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
@@ -1784,6 +1793,12 @@ func (h *GUIHandler) OAuthEditForm(c *gin.Context) {
 // PUT /gui/oauth/:id
 func (h *GUIHandler) OAuthUpdate(c *gin.Context) {
 	id := c.Param("id")
+	existing, err := h.Repo.GetOAuthConfigByID(id)
+	if err != nil || !h.oauthConfigInActiveOrganization(c, existing) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">OAuth config not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 	clientID := strings.TrimSpace(c.PostForm("client_id"))
 	clientSecret := strings.TrimSpace(c.PostForm("client_secret"))
 	redirectURL := strings.TrimSpace(c.PostForm("redirect_url"))
@@ -1816,7 +1831,7 @@ func (h *GUIHandler) OAuthUpdate(c *gin.Context) {
 func (h *GUIHandler) OAuthDeleteConfirm(c *gin.Context) {
 	id := c.Param("id")
 	config, err := h.Repo.GetOAuthConfigByID(id)
-	if err != nil {
+	if err != nil || !h.oauthConfigInActiveOrganization(c, config) {
 		c.String(http.StatusNotFound,
 			`<div class="modal-body"><div class="alert alert-danger">OAuth config not found.</div></div>`)
 		return
@@ -1845,6 +1860,12 @@ func (h *GUIHandler) OAuthDeleteConfirm(c *gin.Context) {
 // DELETE /gui/oauth/:id
 func (h *GUIHandler) OAuthDelete(c *gin.Context) {
 	id := c.Param("id")
+	config, err := h.Repo.GetOAuthConfigByID(id)
+	if err != nil || !h.oauthConfigInActiveOrganization(c, config) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger">OAuth config not found.</div>`)
+		return
+	}
 	if err := h.Repo.DeleteOAuthConfig(id); err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to delete OAuth config.</div>`)
@@ -1856,7 +1877,7 @@ func (h *GUIHandler) OAuthDelete(c *gin.Context) {
 
 	page := 1
 	pageSize := 10
-	configs, total, err := h.Repo.ListOAuthConfigsWithDetails(page, pageSize, "")
+	configs, total, err := h.Repo.ListOAuthConfigsWithDetails(page, pageSize, "", guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">OAuth config deleted but failed to refresh list.</div>`)
@@ -1891,7 +1912,13 @@ func (h *GUIHandler) OAuthFormCancel(c *gin.Context) {
 // PUT /gui/oauth/:id/toggle
 func (h *GUIHandler) OAuthToggleEnabled(c *gin.Context) {
 	id := c.Param("id")
-	config, err := h.Repo.ToggleOAuthConfigEnabled(id)
+	config, err := h.Repo.GetOAuthConfigByID(id)
+	if err != nil || !h.oauthConfigInActiveOrganization(c, config) {
+		c.String(http.StatusNotFound,
+			`<span class="badge bg-warning bg-opacity-10 text-warning">Not found</span>`)
+		return
+	}
+	config, err = h.Repo.ToggleOAuthConfigEnabled(id)
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<span class="badge bg-warning bg-opacity-10 text-warning">Error</span>`)
@@ -7177,6 +7204,10 @@ func (h *GUIHandler) WebhookList(c *gin.Context) {
 	var err error
 
 	if appIDStr != "" {
+		if !h.appInActiveOrganization(c, appIDStr) {
+			c.String(http.StatusNotFound, `<div class="alert alert-danger">Application not found</div>`)
+			return
+		}
 		appID, parseErr := uuid.Parse(appIDStr)
 		if parseErr != nil {
 			c.String(http.StatusBadRequest, `<div class="alert alert-danger">Invalid app ID</div>`)
@@ -7184,7 +7215,7 @@ func (h *GUIHandler) WebhookList(c *gin.Context) {
 		}
 		endpoints, total, err = h.WebhookService.ListEndpointsByApp(appID, page, 20)
 	} else {
-		endpoints, total, err = h.WebhookService.ListAllEndpoints(page, 20)
+		endpoints, total, err = h.WebhookService.ListAllEndpointsInOrganization(page, 20, guiActiveOrganizationID(c))
 	}
 
 	if err != nil {
@@ -7196,7 +7227,7 @@ func (h *GUIHandler) WebhookList(c *gin.Context) {
 	}
 
 	totalPages := int(math.Ceil(float64(total) / float64(20)))
-	apps, _ := h.Repo.ListAllAppsWithTenantName()
+	apps, _ := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 
 	c.HTML(http.StatusOK, "webhook_list", gin.H{
 		"Endpoints":  endpoints,
@@ -7216,7 +7247,7 @@ func (h *GUIHandler) WebhookCreateForm(c *gin.Context) {
 		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">Webhook service unavailable</div>`)
 		return
 	}
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to load applications.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
@@ -7275,10 +7306,14 @@ func (h *GUIHandler) WebhookCreate(c *gin.Context) {
 		})
 		return
 	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger">Application not found</div>`)
+		return
+	}
 
 	_, secret, svcErr := h.WebhookService.RegisterEndpoint(appID, eventType, url, policy)
 	if svcErr != nil {
-		apps, _ := h.Repo.ListAllAppsWithTenantName()
+		apps, _ := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 		c.HTML(http.StatusBadRequest, "webhook_form", gin.H{
 			"Error":      svcErr.Error(),
 			"Apps":       apps,
@@ -7312,7 +7347,7 @@ func (h *GUIHandler) WebhookDeleteConfirm(c *gin.Context) {
 	}
 
 	ep, svcErr := h.WebhookService.GetEndpoint(id)
-	if svcErr != nil || ep == nil {
+	if svcErr != nil || ep == nil || !h.webhookEndpointInActiveOrganization(c, ep) {
 		c.String(http.StatusNotFound, `<div class="alert alert-danger">Webhook endpoint not found</div>`)
 		return
 	}
@@ -7336,6 +7371,11 @@ func (h *GUIHandler) WebhookDelete(c *gin.Context) {
 		c.String(http.StatusBadRequest, `<div class="alert alert-danger">Invalid webhook ID</div>`)
 		return
 	}
+	ep, svcErr := h.WebhookService.GetEndpoint(id)
+	if svcErr != nil || ep == nil || !h.webhookEndpointInActiveOrganization(c, ep) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger">Webhook endpoint not found</div>`)
+		return
+	}
 	if err := h.WebhookService.DeleteEndpoint(id); err != nil {
 		c.String(http.StatusInternalServerError, `<div class="alert alert-danger">Failed to delete webhook endpoint</div>`)
 		return
@@ -7354,6 +7394,11 @@ func (h *GUIHandler) WebhookToggle(c *gin.Context) {
 	id, err := uuid.Parse(idStr)
 	if err != nil {
 		c.String(http.StatusBadRequest, `<div class="alert alert-danger">Invalid webhook ID</div>`)
+		return
+	}
+	ep, svcErr := h.WebhookService.GetEndpoint(id)
+	if svcErr != nil || ep == nil || !h.webhookEndpointInActiveOrganization(c, ep) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger">Webhook endpoint not found</div>`)
 		return
 	}
 	active := c.PostForm("active") == "true"
@@ -7386,6 +7431,11 @@ func (h *GUIHandler) WebhookDeliveries(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	if page < 1 {
 		page = 1
+	}
+	ep, svcErr := h.WebhookService.GetEndpoint(id)
+	if svcErr != nil || ep == nil || !h.webhookEndpointInActiveOrganization(c, ep) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger">Webhook endpoint not found</div>`)
+		return
 	}
 
 	filter, ok := h.webhookDeliveryFilter(c, &id)
@@ -7424,6 +7474,13 @@ func webhookFilterQuery(c *gin.Context) string {
 
 // renderWebhookDeliveries renders the delivery modal body for a filter.
 func (h *GUIHandler) renderWebhookDeliveries(c *gin.Context, endpointID uuid.UUID, page int, filter webhook.DeliveryFilter, flash string, flashIsError bool) {
+	ep, _ := h.WebhookService.GetEndpoint(endpointID)
+	if ep == nil || !h.webhookEndpointInActiveOrganization(c, ep) {
+		c.HTML(http.StatusNotFound, "webhook_deliveries", gin.H{
+			"Error": "Webhook endpoint not found",
+		})
+		return
+	}
 	deliveries, total, svcErr := h.WebhookService.ListDeliveriesByEndpoint(endpointID, filter, page, 20)
 	if svcErr != nil {
 		c.HTML(http.StatusInternalServerError, "webhook_deliveries", gin.H{
@@ -7432,7 +7489,6 @@ func (h *GUIHandler) renderWebhookDeliveries(c *gin.Context, endpointID uuid.UUI
 		return
 	}
 
-	ep, _ := h.WebhookService.GetEndpoint(endpointID)
 	totalPages := int(math.Ceil(float64(total) / float64(20)))
 	deadLetters, _ := h.WebhookService.CountTerminalFailures(endpointID)
 
@@ -7478,6 +7534,11 @@ func (h *GUIHandler) WebhookRedeliver(c *gin.Context) {
 		c.String(http.StatusBadRequest, `<div class="alert alert-danger m-3">Invalid webhook ID</div>`)
 		return
 	}
+	if !h.endpointInActiveOrganization(c, endpointID.String()) ||
+		!h.deliveryInActiveOrganization(c, id.String()) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger m-3">Webhook delivery not found</div>`)
+		return
+	}
 
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	if page < 1 {
@@ -7511,6 +7572,10 @@ func (h *GUIHandler) WebhookRedeliverFailed(c *gin.Context) {
 	endpointID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.String(http.StatusBadRequest, `<div class="alert alert-danger m-3">Invalid webhook ID</div>`)
+		return
+	}
+	if !h.endpointInActiveOrganization(c, endpointID.String()) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger m-3">Webhook endpoint not found</div>`)
 		return
 	}
 

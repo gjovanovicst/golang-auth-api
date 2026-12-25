@@ -21,10 +21,33 @@ import (
 	"github.com/gjovanovicst/auth_api/pkg/dto"
 	pkgjwt "github.com/gjovanovicst/auth_api/pkg/jwt"
 	"github.com/gjovanovicst/auth_api/pkg/models"
+	"github.com/gjovanovicst/auth_api/web"
 	"github.com/google/uuid"
 	"github.com/spf13/viper"
 	"golang.org/x/crypto/bcrypt"
 )
+
+// activeOrganizationID returns the organization set by the admin API organization
+// middleware, or "" for the global super-admin scope.
+func activeOrganizationID(c *gin.Context) string {
+	if raw, ok := c.Get(web.ActiveOrganizationIDKey); ok {
+		if id, ok := raw.(uuid.UUID); ok && id != uuid.Nil {
+			return id.String()
+		}
+	}
+	return ""
+}
+
+// appInActiveOrganization reports whether an application belongs to the active admin API
+// organization; without X-Organization-ID (global scope) it is always true.
+func (h *Handler) appInActiveOrganization(c *gin.Context, appID string) bool {
+	organizationID := activeOrganizationID(c)
+	if organizationID == "" {
+		return true
+	}
+	belongs, err := h.Repo.AppBelongsToOrganization(appID, organizationID)
+	return err == nil && belongs
+}
 
 // Handler holds HTTP handlers for all OIDC endpoints.
 type Handler struct {
@@ -830,6 +853,7 @@ func (h *Handler) EndSession(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Application UUID"
 // @Param request body dto.CreateOIDCClientRequest true "Client data"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 201 {object} dto.OIDCClientResponse
 // @Security AdminApiKey
 // @Router /admin/oidc/apps/{id}/clients [post]
@@ -837,6 +861,10 @@ func (h *Handler) AdminCreateClient(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid app id"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "application not found"})
 		return
 	}
 
@@ -866,6 +894,7 @@ func (h *Handler) AdminCreateClient(c *gin.Context) {
 // @Summary List OIDC clients for an app
 // @Tags Admin OIDC
 // @Param id path string true "Application UUID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {array} dto.OIDCClientResponse
 // @Security AdminApiKey
 // @Router /admin/oidc/apps/{id}/clients [get]
@@ -873,6 +902,10 @@ func (h *Handler) AdminListClients(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid app id"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "application not found"})
 		return
 	}
 	clients, err := h.Service.ListClients(appID)
@@ -892,17 +925,27 @@ func (h *Handler) AdminListClients(c *gin.Context) {
 // @Tags Admin OIDC
 // @Param id path string true "Application UUID"
 // @Param cid path string true "Client UUID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.OIDCClientResponse
 // @Security AdminApiKey
 // @Router /admin/oidc/apps/{id}/clients/{cid} [get]
 func (h *Handler) AdminGetClient(c *gin.Context) {
+	appID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid app id"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "client not found"})
+		return
+	}
 	cid, err := uuid.Parse(c.Param("cid"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid client id"})
 		return
 	}
 	client, err := h.Service.GetClient(cid)
-	if err != nil {
+	if err != nil || client.AppID != appID {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "client not found"})
 		return
 	}
@@ -917,13 +960,28 @@ func (h *Handler) AdminGetClient(c *gin.Context) {
 // @Param id path string true "Application UUID"
 // @Param cid path string true "Client UUID"
 // @Param request body dto.UpdateOIDCClientRequest true "Update data"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.OIDCClientResponse
 // @Security AdminApiKey
 // @Router /admin/oidc/apps/{id}/clients/{cid} [put]
 func (h *Handler) AdminUpdateClient(c *gin.Context) {
+	appID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid app id"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "client not found"})
+		return
+	}
 	cid, err := uuid.Parse(c.Param("cid"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid client id"})
+		return
+	}
+	existing, err := h.Service.GetClient(cid)
+	if err != nil || existing.AppID != appID {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "client not found"})
 		return
 	}
 	var req dto.UpdateOIDCClientRequest
@@ -944,13 +1002,28 @@ func (h *Handler) AdminUpdateClient(c *gin.Context) {
 // @Tags Admin OIDC
 // @Param id path string true "Application UUID"
 // @Param cid path string true "Client UUID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 204
 // @Security AdminApiKey
 // @Router /admin/oidc/apps/{id}/clients/{cid} [delete]
 func (h *Handler) AdminDeleteClient(c *gin.Context) {
+	appID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid app id"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "client not found"})
+		return
+	}
 	cid, err := uuid.Parse(c.Param("cid"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid client id"})
+		return
+	}
+	existing, err := h.Service.GetClient(cid)
+	if err != nil || existing.AppID != appID {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "client not found"})
 		return
 	}
 	if err := h.Service.DeleteClient(cid); err != nil {
@@ -965,13 +1038,28 @@ func (h *Handler) AdminDeleteClient(c *gin.Context) {
 // @Tags Admin OIDC
 // @Param id path string true "Application UUID"
 // @Param cid path string true "Client UUID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.OIDCClientResponse
 // @Security AdminApiKey
 // @Router /admin/oidc/apps/{id}/clients/{cid}/rotate-secret [post]
 func (h *Handler) AdminRotateClientSecret(c *gin.Context) {
+	appID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid app id"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "client not found"})
+		return
+	}
 	cid, err := uuid.Parse(c.Param("cid"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid client id"})
+		return
+	}
+	existing, err := h.Service.GetClient(cid)
+	if err != nil || existing.AppID != appID {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "client not found"})
 		return
 	}
 	client, plain, err := h.Service.RotateClientSecret(cid)
@@ -1271,6 +1359,7 @@ func clientToResponse(c *models.OIDCClient) dto.OIDCClientResponse {
 // @Description Returns the client metadata bundle for an application. Secrets are never included.
 // @Tags Admin OIDC
 // @Param id path string true "Application UUID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} ClientBundle
 // @Security AdminApiKey
 // @Router /admin/oidc/apps/{id}/clients/export [get]
@@ -1278,6 +1367,10 @@ func (h *Handler) AdminExportClients(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid app id"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "application not found"})
 		return
 	}
 
@@ -1300,6 +1393,7 @@ func (h *Handler) AdminExportClients(c *gin.Context) {
 // @Param id path string true "Application UUID"
 // @Param dry_run query bool false "Report only, write nothing"
 // @Param request body ClientBundle true "Client metadata bundle"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} ImportResult
 // @Failure 400 {object} dto.ErrorResponse
 // @Security AdminApiKey
@@ -1308,6 +1402,10 @@ func (h *Handler) AdminImportClients(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid app id"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "application not found"})
 		return
 	}
 
@@ -1333,6 +1431,7 @@ func (h *Handler) AdminImportClients(c *gin.Context) {
 // @Description Generates a new RSA signing key. The previous public key stays in the JWKS until previous_key_retire_at (one ID-token lifetime).
 // @Tags Admin OIDC
 // @Param id path string true "Application UUID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]string
 // @Failure 500 {object} dto.ErrorResponse
 // @Security AdminApiKey
@@ -1341,6 +1440,10 @@ func (h *Handler) AdminRotateSigningKey(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid app id"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "application not found"})
 		return
 	}
 

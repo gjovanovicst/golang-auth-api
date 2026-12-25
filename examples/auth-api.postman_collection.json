@@ -1837,94 +1837,6 @@
       "name": "Webhooks",
       "item": [
         {
-          "name": "List all delivery logs for an app (admin)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Admin-API-Key",
-                "value": "{{admin_api_key}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/admin/apps/{{app_id}}/webhook-deliveries",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "admin",
-                "apps",
-                "{{app_id}}",
-                "webhook-deliveries"
-              ]
-            }
-          },
-          "description": "Get paginated delivery history for all webhook endpoints of an application\n\n`GET /admin/apps/{app_id}/webhook-deliveries`"
-        },
-        {
-          "name": "List webhook endpoints for an app (admin)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Admin-API-Key",
-                "value": "{{admin_api_key}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/admin/apps/{{app_id}}/webhooks",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "admin",
-                "apps",
-                "{{app_id}}",
-                "webhooks"
-              ]
-            }
-          },
-          "description": "Returns all webhook endpoints registered for the given application\n\n`GET /admin/apps/{app_id}/webhooks`"
-        },
-        {
-          "name": "Create webhook endpoint (admin)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "X-Admin-API-Key",
-                "value": "{{admin_api_key}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/admin/apps/{{app_id}}/webhooks",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "admin",
-                "apps",
-                "{{app_id}}",
-                "webhooks"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"event_type\": \"\",\n  \"url\": \"https://example.com/webhook\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "description": "Register a new webhook endpoint for an application. Returns the secret only once.\n\n`POST /admin/apps/{app_id}/webhooks`"
-        },
-        {
           "name": "List all webhook endpoints (admin)",
           "request": {
             "method": "GET",
@@ -1946,6 +1858,95 @@
             }
           },
           "description": "Returns all registered webhook endpoints across all applications\n\n`GET /admin/webhooks`"
+        },
+        {
+          "name": "List webhook endpoints for an app (admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/webhooks/apps/{{app_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "webhooks",
+                "apps",
+                "{{app_id}}"
+              ]
+            }
+          },
+          "description": "Returns all webhook endpoints registered for the given application\n\n`GET /admin/webhooks/apps/{app_id}`"
+        },
+        {
+          "name": "Create webhook endpoint (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/webhooks/apps/{{app_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "webhooks",
+                "apps",
+                "{{app_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_type\": \"\",\n  \"url\": \"https://example.com/webhook\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Register a new webhook endpoint for an application. Returns the secret only once.\n\n`POST /admin/webhooks/apps/{app_id}`"
+        },
+        {
+          "name": "List all delivery logs for an app (admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/webhooks/apps/{{app_id}}/deliveries",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "webhooks",
+                "apps",
+                "{{app_id}}",
+                "deliveries"
+              ]
+            }
+          },
+          "description": "Get paginated delivery history for all webhook endpoints of an application\n\n`GET /admin/webhooks/apps/{app_id}/deliveries`"
         },
         {
           "name": "Redeliver a webhook delivery (admin)",

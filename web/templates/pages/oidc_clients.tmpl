@@ -29,6 +29,13 @@
     </div>
 </div>
 
+<!-- Active organization selector (sets gui_active_org) -->
+<div id="org-switcher"
+     hx-get="/gui/org-switcher"
+     hx-trigger="load"
+     hx-target="this"
+     hx-swap="innerHTML"></div>
+
 <!-- Client metadata transfer and signing-key rotation -->
 <div class="card border-0 shadow-sm mb-3">
     <div class="card-body">

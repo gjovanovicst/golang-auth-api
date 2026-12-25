@@ -635,11 +635,17 @@ type OAuthConfigListItem struct {
 }
 
 // ListOAuthConfigsWithDetails returns paginated OAuth configs with app and tenant names.
-// If appID is non-empty, results are filtered to that application.
-func (r *Repository) ListOAuthConfigsWithDetails(page, pageSize int, appID string) ([]OAuthConfigListItem, int64, error) {
+// If appID is non-empty, results are filtered to that application; if organizationID is
+// non-empty, only configs of that organization's applications are returned.
+func (r *Repository) ListOAuthConfigsWithDetails(page, pageSize int, appID string, organizationID string) ([]OAuthConfigListItem, int64, error) {
 	var total int64
 
 	countQuery := r.DB.Model(&models.OAuthProviderConfig{})
+	if organizationID != "" {
+		countQuery = countQuery.Joins("JOIN applications ON applications.id = oauth_provider_configs.app_id").
+			Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+			Where("tenants.organization_id = ?", organizationID)
+	}
 	if appID != "" {
 		countQuery = countQuery.Where("oauth_provider_configs.app_id = ?", appID)
 	}
@@ -662,7 +668,9 @@ func (r *Repository) ListOAuthConfigsWithDetails(page, pageSize int, appID strin
 		Order("oauth_provider_configs.created_at desc").
 		Limit(pageSize).
 		Offset(offset)
-
+	if organizationID != "" {
+		query = query.Where("tenants.organization_id = ?", organizationID)
+	}
 	if appID != "" {
 		query = query.Where("oauth_provider_configs.app_id = ?", appID)
 	}

@@ -242,6 +242,23 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 		t.Fatalf("activity logs under an organization header should be 200, got %d", status)
 	}
 
+	// Webhooks, OAuth provider config and OIDC clients respect the scope too.
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/webhooks/apps/"+defaultAppID, nil, orgID); status != http.StatusNotFound {
+		t.Fatalf("webhooks of another organization's app should be 404, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/webhooks/apps/"+defaultAppID, nil, defaultOrganizationID); status != http.StatusOK {
+		t.Fatalf("webhooks in the active organization should be 200, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/webhooks/apps/"+defaultAppID+"/deliveries", nil, orgID); status != http.StatusNotFound {
+		t.Fatalf("webhook deliveries of another organization's app should be 404, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/webhooks", nil, orgID); status != http.StatusOK {
+		t.Fatalf("webhook list under an organization header should be 200, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodPost, "/admin/apps/"+defaultAppID+"/oauth-config", map[string]any{}, orgID); status != http.StatusNotFound {
+		t.Fatalf("OAuth config of another organization's app should be 404, got %d", status)
+	}
+
 	// Rename the organisation; the update is reflected in the response.
 	status, orgBody = adminCall(t, http.MethodPut, "/admin/organizations/"+orgID, map[string]any{
 		"name":        orgName + " renamed",

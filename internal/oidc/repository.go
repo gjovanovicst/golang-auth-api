@@ -18,6 +18,20 @@ func NewRepository(db *gorm.DB) *Repository {
 	return &Repository{DB: db}
 }
 
+// AppBelongsToOrganization reports whether an application belongs to a tenant of the
+// organization.
+func (r *Repository) AppBelongsToOrganization(appID, organizationID string) (bool, error) {
+	var count int64
+	err := r.DB.Model(&models.Application{}).
+		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("applications.id = ? AND tenants.organization_id = ?", appID, organizationID).
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
 // ─── Application ───────────────────────────────────────────────────────────────
 
 // GetApplication fetches an Application by UUID.

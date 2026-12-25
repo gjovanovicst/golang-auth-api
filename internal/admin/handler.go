@@ -347,6 +347,7 @@ func (h *Handler) GetAppLoginConfig(c *gin.Context) {
 // @Produce json
 // @Param   id      path      string                      true  "Application ID"
 // @Param   config  body      dto.UpsertOAuthConfigRequest true  "OAuth Config Data"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.OAuthConfigResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -357,6 +358,10 @@ func (h *Handler) UpsertOAuthConfig(c *gin.Context) {
 	appID, err := uuid.Parse(appIDStr)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid App ID"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 

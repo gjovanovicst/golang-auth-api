@@ -318,6 +318,19 @@ definitions:
     - name
     - redirect_uris
     type: object
+  dto.CreateOrganizationAdminRequest:
+    properties:
+      admin_id:
+        type: string
+      email:
+        type: string
+      password:
+        type: string
+      role:
+        type: string
+      username:
+        type: string
+    type: object
   dto.CreateOrganizationRequest:
     properties:
       description:
@@ -807,6 +820,15 @@ definitions:
         example: 10.0.0.0/8
         type: string
     type: object
+  dto.ListOrganizationAdminsResponse:
+    properties:
+      admins:
+        items:
+          $ref: '#/definitions/dto.OrganizationAdminResponse'
+        type: array
+      organization_id:
+        type: string
+    type: object
   dto.LoginRequest:
     properties:
       captcha_token:
@@ -1079,6 +1101,21 @@ definitions:
           type: string
         type: array
       sub:
+        type: string
+    type: object
+  dto.OrganizationAdminResponse:
+    properties:
+      admin_id:
+        type: string
+      created_at:
+        type: string
+      email:
+        type: string
+      is_super_admin:
+        type: boolean
+      role:
+        type: string
+      username:
         type: string
     type: object
   dto.OrganizationResponse:
@@ -1700,6 +1737,11 @@ definitions:
         type: string
       require_consent:
         type: boolean
+    type: object
+  dto.UpdateOrganizationAdminRequest:
+    properties:
+      role:
+        type: string
     type: object
   dto.UpdateOrganizationRequest:
     properties:
@@ -4994,6 +5036,194 @@ paths:
       security:
       - AdminApiKey: []
       summary: Update an organisation
+      tags:
+      - Admin
+  /admin/organizations/{id}/admins:
+    get:
+      description: Lists the admin memberships (owner/admin) of one organization.
+        Super-admin API key required.
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ListOrganizationAdminsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List organization admins
+      tags:
+      - Admin
+    post:
+      consumes:
+      - application/json
+      description: Add an existing admin (admin_id) or create a new org admin (username/email/password)
+        and add it to the organization. Super-admin API key required.
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Membership data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateOrganizationAdminRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.OrganizationAdminResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Add an organization admin
+      tags:
+      - Admin
+  /admin/organizations/{id}/admins/{admin_id}:
+    delete:
+      description: Remove an admin membership. The last owner cannot be removed. Super-admin
+        API key required.
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Admin Account ID
+        in: path
+        name: admin_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Remove an organization admin
+      tags:
+      - Admin
+    put:
+      consumes:
+      - application/json
+      description: Change an admin membership between owner and admin. The last owner
+        cannot be demoted. Super-admin API key required.
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Admin Account ID
+        in: path
+        name: admin_id
+        required: true
+        type: string
+      - description: Role
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateOrganizationAdminRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Change an organization admin role
       tags:
       - Admin
   /admin/rbac/permissions:

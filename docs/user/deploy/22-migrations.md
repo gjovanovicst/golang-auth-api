@@ -81,6 +81,14 @@ a rollback script; `AutoMigrate` also creates the tables and the API ensures the
 organisation exists, so a fresh development database works before the SQL migration is
 applied. User and application scoping is unchanged by this step.
 
+`20261228_add_admin_key_org_scope.sql` adds nullable `api_keys.organization_id` for
+organization-bound admin API keys (existing admin keys keep NULL and remain global
+super-admin keys; app keys keep `app_id`) with an index and a foreign key to
+`organizations` using `ON DELETE CASCADE`, so an org-bound key can never silently become a
+global key when its organization is deleted. It is additive, transactional and has a
+rollback script. The admin membership table (`admin_org_memberships`) already exists from
+`20261227`.
+
 ## Checking the schema
 
 ```bash

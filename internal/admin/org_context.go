@@ -1,11 +1,31 @@
 package admin
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
+	"github.com/gjovanovicst/auth_api/pkg/dto"
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/gjovanovicst/auth_api/web"
 	"github.com/google/uuid"
 )
+
+// isSuperAdminAPI reports whether the admin API request was authenticated with a
+// global/super-admin key (static env key or DB admin key without an organization bound).
+func (h *Handler) isSuperAdminAPI(c *gin.Context) bool {
+	raw, _ := c.Get(web.AdminSuperAdminKey)
+	isSuper, _ := raw.(bool)
+	return isSuper
+}
+
+// requireSuperAdmin aborts the request with 403 unless it is a super-admin API request.
+func (h *Handler) requireSuperAdmin(c *gin.Context) bool {
+	if h.isSuperAdminAPI(c) {
+		return true
+	}
+	c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: "This operation requires a super-admin API key"})
+	return false
+}
 
 // activeOrganizationID returns the organization resolved by the admin organisation
 // middleware. It is uuid.Nil when an admin API request carried no X-Organization-ID
@@ -70,17 +90,49 @@ func (h *GUIHandler) userInActiveOrganization(c *gin.Context, userID string) boo
 	return err == nil && belongs
 }
 
+// guiIsSuperAdmin reports whether the signed-in admin is a super-admin.
+func (h *GUIHandler) guiIsSuperAdmin(c *gin.Context) bool {
+	raw, _ := c.Get(web.GUISuperAdminKey)
+	isSuper, _ := raw.(bool)
+	return isSuper
+}
+
+// repoAllOrganizations returns all organizations for super-admin selectors; failures
+// degrade to an empty list.
+func (h *GUIHandler) repoAllOrganizations() []models.Organization {
+	organizations, err := h.Repo.ListAllOrganizations()
+	if err != nil {
+		return nil
+	}
+	return organizations
+}
+
+// guiOrgRole returns the signed-in admin's role in the active organization
+// ("owner", "admin", or "super" for super-admins).
+func (h *GUIHandler) guiOrgRole(c *gin.Context) string {
+	return c.GetString(web.GUIOrgRoleKey)
+}
+
+// guiCanManageAdmins reports whether the signed-in admin may manage the active
+// organization's admins (super-admins and org owners).
+func (h *GUIHandler) guiCanManageAdmins(c *gin.Context) bool {
+	return h.guiIsSuperAdmin(c) || h.guiOrgRole(c) == "owner"
+}
+
 // apiKeyInActiveOrganization reports whether an API key is manageable in the active GUI
-// organization. App keys must belong to one of its applications; admin keys are global
-// (super-admin only until org-bound admin keys land).
+// organization. App keys must belong to one of its applications; org-bound admin keys
+// must be bound to it; global admin keys are super-admin only.
 func (h *GUIHandler) apiKeyInActiveOrganization(c *gin.Context, apiKey *models.ApiKey) bool {
 	if apiKey == nil {
 		return false
 	}
-	if apiKey.AppID == nil {
-		return true
+	if apiKey.AppID != nil {
+		return h.appInActiveOrganization(c, apiKey.AppID.String())
 	}
-	return h.appInActiveOrganization(c, apiKey.AppID.String())
+	if apiKey.OrganizationID == nil {
+		return h.guiIsSuperAdmin(c)
+	}
+	return apiKey.OrganizationID.String() == guiActiveOrganizationID(c)
 }
 
 // roleInActiveOrganization loads a role and reports whether its application belongs to
@@ -132,6 +184,53 @@ func (h *GUIHandler) emailTemplateInActiveOrganization(c *gin.Context, tmpl *mod
 	}
 	if tmpl.AppID == nil {
 		return true
+	}
+	return h.appInActiveOrganization(c, tmpl.AppID.String())
+}
+
+// canManageEmailServer reports whether the admin may mutate an email server config.
+// App-scoped configs are limited to the active organization; global configs are
+// super-admin only.
+func (h *GUIHandler) canManageEmailServer(c *gin.Context, config *models.EmailServerConfig) bool {
+	if config == nil {
+		return false
+	}
+	if config.AppID == nil {
+		return h.guiIsSuperAdmin(c)
+	}
+	return h.appInActiveOrganization(c, config.AppID.String())
+}
+
+// canManageEmailTemplate reports whether the admin may mutate an email template.
+// Global default templates are super-admin only; app templates follow the active org.
+func (h *GUIHandler) canManageEmailTemplate(c *gin.Context, tmpl *models.EmailTemplate) bool {
+	if tmpl == nil {
+		return false
+	}
+	if tmpl.AppID == nil {
+		return h.guiIsSuperAdmin(c)
+	}
+	return h.appInActiveOrganization(c, tmpl.AppID.String())
+}
+
+// canManageEmailServer is the admin API equivalent.
+func (h *Handler) canManageEmailServer(c *gin.Context, config *models.EmailServerConfig) bool {
+	if config == nil {
+		return false
+	}
+	if config.AppID == nil {
+		return h.isSuperAdminAPI(c)
+	}
+	return h.appInActiveOrganization(c, config.AppID.String())
+}
+
+// canManageEmailTemplate is the admin API equivalent.
+func (h *Handler) canManageEmailTemplate(c *gin.Context, tmpl *models.EmailTemplate) bool {
+	if tmpl == nil {
+		return false
+	}
+	if tmpl.AppID == nil {
+		return h.isSuperAdminAPI(c)
 	}
 	return h.appInActiveOrganization(c, tmpl.AppID.String())
 }

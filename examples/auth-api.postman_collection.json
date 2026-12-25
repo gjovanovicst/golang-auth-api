@@ -30,6 +30,10 @@
       "value": ""
     },
     {
+      "key": "admin_id",
+      "value": ""
+    },
+    {
       "key": "cid",
       "value": ""
     },
@@ -2991,6 +2995,134 @@
             }
           },
           "description": "Delete an organisation. Returns 409 while the organisation still owns tenants.\n\n`DELETE /admin/organizations/{id}`"
+        },
+        {
+          "name": "List organization admins",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}/admins",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}",
+                "admins"
+              ]
+            }
+          },
+          "description": "Lists the admin memberships (owner/admin) of one organization. Super-admin API key required.\n\n`GET /admin/organizations/{id}/admins`"
+        },
+        {
+          "name": "Add an organization admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}/admins",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}",
+                "admins"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"admin_id\": \"00000000-0000-0000-0000-000000000001\",\n  \"email\": \"user@example.com\",\n  \"password\": \"Str0ng!Passw0rd\",\n  \"role\": \"\",\n  \"username\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Add an existing admin (admin_id) or create a new org admin (username/email/password) and add it to the organization. Super-admin API key required.\n\n`POST /admin/organizations/{id}/admins`"
+        },
+        {
+          "name": "Change an organization admin role",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}/admins/{{admin_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}",
+                "admins",
+                "{{admin_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Change an admin membership between owner and admin. The last owner cannot be demoted. Super-admin API key required.\n\n`PUT /admin/organizations/{id}/admins/{admin_id}`"
+        },
+        {
+          "name": "Remove an organization admin",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}/admins/{{admin_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}",
+                "admins",
+                "{{admin_id}}"
+              ]
+            }
+          },
+          "description": "Remove an admin membership. The last owner cannot be removed. Super-admin API key required.\n\n`DELETE /admin/organizations/{id}/admins/{admin_id}`"
         },
         {
           "name": "List all tenants",

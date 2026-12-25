@@ -142,6 +142,14 @@ export interface CreateOIDCClientRequest {
 	"require_consent"?: boolean;
 }
 
+export interface CreateOrganizationAdminRequest {
+	"admin_id"?: string;
+	"email"?: string;
+	"password"?: string;
+	"role"?: string;
+	"username"?: string;
+}
+
 export interface CreateOrganizationRequest {
 	"description"?: string;
 	"name": string;
@@ -359,6 +367,11 @@ export interface IPRuleUpdateRequest {
 	"value"?: string;
 }
 
+export interface ListOrganizationAdminsResponse {
+	"admins"?: OrganizationAdminResponse[];
+	"organization_id"?: string;
+}
+
 export interface LoginRequest {
 	"captcha_token"?: string;
 	"email": string;
@@ -487,6 +500,15 @@ export interface OIDCUserInfoResponse {
 	"picture"?: string;
 	"roles"?: string[];
 	"sub"?: string;
+}
+
+export interface OrganizationAdminResponse {
+	"admin_id"?: string;
+	"created_at"?: string;
+	"email"?: string;
+	"is_super_admin"?: boolean;
+	"role"?: string;
+	"username"?: string;
 }
 
 export interface OrganizationResponse {
@@ -815,6 +837,10 @@ export interface UpdateOIDCClientRequest {
 	"pkce_required"?: boolean;
 	"redirect_uris"?: string;
 	"require_consent"?: boolean;
+}
+
+export interface UpdateOrganizationAdminRequest {
+	"role"?: string;
 }
 
 export interface UpdateOrganizationRequest {

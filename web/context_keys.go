@@ -29,6 +29,20 @@ const (
 	// super-admin (bool). Set by GUIAuthMiddleware from AdminAccount.IsSuperAdmin.
 	GUISuperAdminKey = "admin_is_super"
 
+	// GUIOrgRoleKey holds the signed-in admin's role in the active GUI organization
+	// ("owner", "admin", or "super" for super-admins). Set by GUIOrgMiddleware.
+	GUIOrgRoleKey = "admin_org_role"
+
+	// AdminSuperAdminKey is the Gin context key holding whether an admin API request is
+	// authenticated with a global/super-admin key (static env key or a DB admin key without
+	// an organization_id). Org-bound admin keys set it to false.
+	AdminSuperAdminKey = "admin_api_is_super"
+
+	// ApiKeyOrganizationIDKey holds the organization id (uuid.UUID) of an org-bound admin
+	// API key, or uuid.Nil. Set by AdminAuthMiddleware; AdminOrgMiddleware turns it into the
+	// active organization and rejects a conflicting X-Organization-ID header.
+	ApiKeyOrganizationIDKey = "api_key_organization_id"
+
 	// ActiveOrganizationIDKey is the Gin context key holding the active organization id
 	// (uuid.UUID). Set by GUIOrgMiddleware for every GUI request and by AdminOrgMiddleware
 	// when X-Organization-ID is supplied.

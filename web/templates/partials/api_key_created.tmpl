@@ -37,6 +37,12 @@
                 <span class="small fw-semibold">{{.AppName}}</span>
             </div>
             {{end}}
+            {{if .OrganizationName}}
+            <div class="col-auto">
+                <span class="small text-muted">Organization:</span>
+                <span class="small fw-semibold">{{.OrganizationName}}</span>
+            </div>
+            {{end}}
             {{if .ExpiresAt}}
             <div class="col-auto">
                 <span class="small text-muted">Expires:</span>

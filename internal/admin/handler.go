@@ -454,6 +454,9 @@ func (h *Handler) GetEmailType(c *gin.Context) {
 // @Security AdminApiKey
 // @Router /admin/email-types [post]
 func (h *Handler) CreateEmailType(c *gin.Context) {
+	if !h.requireSuperAdmin(c) {
+		return
+	}
 	var req dto.CreateEmailTypeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})
@@ -516,6 +519,9 @@ func (h *Handler) CreateEmailType(c *gin.Context) {
 // @Security AdminApiKey
 // @Router /admin/email-types/{id} [put]
 func (h *Handler) UpdateEmailType(c *gin.Context) {
+	if !h.requireSuperAdmin(c) {
+		return
+	}
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
@@ -576,6 +582,9 @@ func (h *Handler) UpdateEmailType(c *gin.Context) {
 // @Security AdminApiKey
 // @Router /admin/email-types/{id} [delete]
 func (h *Handler) DeleteEmailType(c *gin.Context) {
+	if !h.requireSuperAdmin(c) {
+		return
+	}
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
@@ -981,7 +990,7 @@ func (h *Handler) UpdateEmailServerConfigByID(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to get email server config"})
 		return
 	}
-	if existing == nil || !h.emailServerInActiveOrganization(c, existing) {
+	if existing == nil || !h.canManageEmailServer(c, existing) {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Email server config not found"})
 		return
 	}
@@ -1037,7 +1046,7 @@ func (h *Handler) DeleteEmailServerConfigByID(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to get email server config"})
 		return
 	}
-	if existing == nil || !h.emailServerInActiveOrganization(c, existing) {
+	if existing == nil || !h.canManageEmailServer(c, existing) {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Email server config not found"})
 		return
 	}
@@ -1077,7 +1086,7 @@ func (h *Handler) SendTestEmailByConfigID(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to get email server config"})
 		return
 	}
-	if config == nil || !h.emailServerInActiveOrganization(c, config) {
+	if config == nil || !h.canManageEmailServer(c, config) {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Email server config not found"})
 		return
 	}
@@ -1216,6 +1225,11 @@ func (h *Handler) SaveEmailTemplate(c *gin.Context) {
 		IsActive:       req.IsActive,
 	}
 
+	if appIDStr == "" && !h.isSuperAdminAPI(c) {
+		c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: "Only super-admin API keys can manage global email templates"})
+		return
+	}
+
 	if appIDStr == "" {
 		// Global default
 		if err := h.EmailService.SaveGlobalTemplate(emailTypeID, tmpl); err != nil {
@@ -1261,7 +1275,7 @@ func (h *Handler) DeleteEmailTemplate(c *gin.Context) {
 		return
 	}
 	tmpl, err := h.EmailService.GetTemplateByID(id)
-	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
+	if err != nil || tmpl == nil || !h.canManageEmailTemplate(c, tmpl) {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Template not found"})
 		return
 	}

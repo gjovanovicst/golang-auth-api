@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/internal/admin"
 	"github.com/gjovanovicst/auth_api/web"
+	"github.com/google/uuid"
 	"github.com/spf13/viper"
 )
 
@@ -30,6 +31,8 @@ func AdminAuthMiddleware(keyValidator web.ApiKeyValidator) gin.HandlerFunc {
 		if requiredKey != "" {
 			if subtle.ConstantTimeCompare([]byte(apiKey), []byte(requiredKey)) == 1 {
 				c.Set(web.AuthTypeKey, web.AuthTypeAdmin)
+				c.Set(web.AdminSuperAdminKey, true)
+				c.Set(web.ApiKeyOrganizationIDKey, uuid.Nil)
 				c.Next()
 				return
 			}
@@ -48,6 +51,15 @@ func AdminAuthMiddleware(keyValidator web.ApiKeyValidator) gin.HandlerFunc {
 				scopes := parseScopes(foundKey.Scopes)
 				c.Set(web.ApiKeyScopesKey, scopes)
 				c.Set(web.AuthTypeKey, web.AuthTypeAdmin)
+				if foundKey.OrganizationID != nil {
+					// Organisation-bound admin key: implicitly scoped to its organization and
+					// never a super-admin key.
+					c.Set(web.AdminSuperAdminKey, false)
+					c.Set(web.ApiKeyOrganizationIDKey, *foundKey.OrganizationID)
+				} else {
+					c.Set(web.AdminSuperAdminKey, true)
+					c.Set(web.ApiKeyOrganizationIDKey, uuid.Nil)
+				}
 				c.Next()
 				return
 			}

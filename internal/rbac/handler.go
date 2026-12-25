@@ -347,6 +347,10 @@ func (h *Handler) ListPermissions(c *gin.Context) {
 // @Security AdminApiKey
 // @Router /admin/rbac/permissions [post]
 func (h *Handler) CreatePermission(c *gin.Context) {
+	if raw, _ := c.Get(web.AdminSuperAdminKey); raw != true {
+		c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: "Creating permissions requires a super-admin API key"})
+		return
+	}
 	var req dto.CreatePermissionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})

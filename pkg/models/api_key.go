@@ -19,6 +19,7 @@ type ApiKey struct {
 	KeySuffix       string       `gorm:"not null" json:"key_suffix"`                                                // Last 4 chars for identification
 	Scopes          string       `gorm:"type:text;default:''" json:"scopes"`                                        // Comma-separated permission scopes, e.g. "users:read,auth:*"
 	AppID           *uuid.UUID   `gorm:"type:uuid;index" json:"app_id"`                                             // Required when key_type = "app"
+	OrganizationID  *uuid.UUID   `gorm:"type:uuid;index" json:"organization_id"`                                    // Bound organization for admin keys; nil = global (super-admin) key
 	ExpiresAt       *time.Time   `gorm:"index" json:"expires_at"`                                                   // Optional expiration
 	LastUsedAt      *time.Time   `json:"last_used_at"`                                                              // Updated on each use
 	IsRevoked       bool         `gorm:"default:false;index" json:"is_revoked"`                                     // Revocation flag

@@ -21,6 +21,7 @@ type senderCheckResponse = sendercheck.Report
 // @Produce json
 // @Param id path string true "Config ID"
 // @Param refresh query bool false "Force a new DNS lookup"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} sendercheck.Report
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
@@ -39,7 +40,7 @@ func (h *Handler) VerifySenderDomain(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to load the email server config"})
 		return
 	}
-	if config == nil {
+	if config == nil || !h.emailServerInActiveOrganization(c, config) {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Email server config not found"})
 		return
 	}
@@ -75,7 +76,7 @@ func (h *GUIHandler) EmailServerVerifySender(c *gin.Context) {
 		c.HTML(http.StatusInternalServerError, "email_sender_check", gin.H{"Error": "Failed to load the SMTP config"})
 		return
 	}
-	if config == nil {
+	if config == nil || !h.emailServerInActiveOrganization(c, config) {
 		c.HTML(http.StatusNotFound, "email_sender_check", gin.H{"Error": "SMTP config not found"})
 		return
 	}

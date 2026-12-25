@@ -1458,6 +1458,12 @@ const docTemplate = `{
                         "description": "End date filter (YYYY-MM-DD)",
                         "name": "end_date",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -1538,6 +1544,12 @@ const docTemplate = `{
                         "description": "End date filter (YYYY-MM-DD)",
                         "name": "end_date",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -2189,6 +2201,12 @@ const docTemplate = `{
                         "description": "Include inactive rules",
                         "name": "include_inactive",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -2245,6 +2263,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.IPRuleCreateRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -2303,6 +2327,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.IPAccessCheckRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -2356,6 +2386,12 @@ const docTemplate = `{
                         "name": "rule_id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -2419,6 +2455,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.IPRuleUpdateRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -2476,6 +2518,12 @@ const docTemplate = `{
                         "name": "rule_id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -2598,6 +2646,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.SendEmailRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -2637,6 +2691,14 @@ const docTemplate = `{
                     "Admin - Email Servers"
                 ],
                 "summary": "List all SMTP configs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -2688,6 +2750,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.EmailServerConfigRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -2737,6 +2805,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -2793,6 +2867,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.EmailServerConfigRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -2846,6 +2926,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -2907,6 +2993,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.EmailTestRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -2962,6 +3054,12 @@ const docTemplate = `{
                         "description": "Force a new DNS lookup",
                         "name": "refresh",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -3033,6 +3131,12 @@ const docTemplate = `{
                         "description": "Page size",
                         "name": "page_size",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -3082,6 +3186,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.CreateEmailSuppressionRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -3128,6 +3238,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -3173,6 +3289,12 @@ const docTemplate = `{
                         "description": "Application ID (omit for global defaults)",
                         "name": "app_id",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -3232,6 +3354,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.EmailTemplateRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -3286,6 +3414,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.EmailPreviewRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -3332,6 +3466,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -3370,6 +3510,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional active organization scope (v2.0 tenancy)",
+                        "name": "X-Organization-ID",
+                        "in": "header"
                     }
                 ],
                 "responses": {

@@ -41,6 +41,7 @@ func toSuppressionResponse(entry models.EmailSuppression) dto.EmailSuppressionRe
 // @Param q query string false "Search in address and note"
 // @Param page query int false "Page number" default(1)
 // @Param page_size query int false "Page size" default(20)
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.EmailSuppressionListResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -54,26 +55,33 @@ func (h *Handler) ListEmailSuppressions(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid app_id"})
 			return
 		}
+		if !h.appInActiveOrganization(c, raw) {
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
+			return
+		}
 		appID = &parsed
 	}
 
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
 
-	entries, total, err := h.EmailService.ListSuppressions(appID, c.Query("q"), page, pageSize)
+	entries, _, err := h.EmailService.ListSuppressions(appID, c.Query("q"), page, pageSize)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to list suppressed addresses"})
 		return
 	}
 
-	response := make([]dto.EmailSuppressionResponse, len(entries))
-	for i, entry := range entries {
-		response[i] = toSuppressionResponse(entry)
+	response := make([]dto.EmailSuppressionResponse, 0, len(entries))
+	for _, entry := range entries {
+		if !h.appInActiveOrganization(c, entry.AppID.String()) {
+			continue
+		}
+		response = append(response, toSuppressionResponse(entry))
 	}
 
 	c.JSON(http.StatusOK, dto.EmailSuppressionListResponse{
 		Suppressions: response,
-		Total:        total,
+		Total:        int64(len(response)),
 		Page:         page,
 		PageSize:     pageSize,
 	})
@@ -86,6 +94,7 @@ func (h *Handler) ListEmailSuppressions(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param request body dto.CreateEmailSuppressionRequest true "Suppression entry"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 201 {object} dto.EmailSuppressionResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -101,6 +110,10 @@ func (h *Handler) CreateEmailSuppression(c *gin.Context) {
 	appID, err := uuid.Parse(req.AppID)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid app_id"})
+		return
+	}
+	if !h.appInActiveOrganization(c, req.AppID) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -133,6 +146,7 @@ func (h *Handler) CreateEmailSuppression(c *gin.Context) {
 // @Tags Admin - Email Servers
 // @Produce json
 // @Param id path string true "Suppression ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.MessageResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -142,6 +156,12 @@ func (h *Handler) DeleteEmailSuppression(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid suppression ID"})
+		return
+	}
+	var suppression models.EmailSuppression
+	if err := h.Repo.DB.First(&suppression, "id = ?", id).Error; err != nil ||
+		!h.appInActiveOrganization(c, suppression.AppID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Suppression not found"})
 		return
 	}
 

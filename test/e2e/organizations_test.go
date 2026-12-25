@@ -222,6 +222,26 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 		t.Fatalf("the global permissions registry should stay visible, got %d", status)
 	}
 
+	// Email, IP-rule and activity-log admin endpoints respect the org scope.
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/email-templates?app_id="+defaultAppID, nil, orgID); status != http.StatusNotFound {
+		t.Fatalf("email templates of another organization's app should be 404, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/email-templates?app_id="+defaultAppID, nil, defaultOrganizationID); status != http.StatusOK {
+		t.Fatalf("email templates in the active organization should be 200, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/email-suppressions?app_id="+defaultAppID, nil, orgID); status != http.StatusNotFound {
+		t.Fatalf("email suppressions of another organization's app should be 404, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/apps/"+defaultAppID+"/ip-rules", nil, orgID); status != http.StatusNotFound {
+		t.Fatalf("IP rules of another organization's app should be 404, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/apps/"+defaultAppID+"/ip-rules", nil, defaultOrganizationID); status != http.StatusOK {
+		t.Fatalf("IP rules in the active organization should be 200, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/activity-logs", nil, orgID); status != http.StatusOK {
+		t.Fatalf("activity logs under an organization header should be 200, got %d", status)
+	}
+
 	// Rename the organisation; the update is reflected in the response.
 	status, orgBody = adminCall(t, http.MethodPut, "/admin/organizations/"+orgID, map[string]any{
 		"name":        orgName + " renamed",

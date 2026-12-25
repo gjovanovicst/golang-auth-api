@@ -594,6 +594,7 @@ func (h *Handler) DeleteEmailType(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Application ID"
 // @Param request body dto.SendEmailRequest true "Send Email Data"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.SendEmailResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -604,6 +605,10 @@ func (h *Handler) SendCustomEmail(c *gin.Context) {
 	appID, err := uuid.Parse(appIDStr)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid App ID"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -686,6 +691,10 @@ func (h *Handler) GetEmailServerConfig(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid App ID"})
 		return
 	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
+		return
+	}
 
 	config, err := h.EmailService.GetServerConfig(appID)
 	if err != nil {
@@ -718,6 +727,10 @@ func (h *Handler) SaveEmailServerConfig(c *gin.Context) {
 	appID, err := uuid.Parse(appIDStr)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid App ID"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -767,6 +780,10 @@ func (h *Handler) DeleteEmailServerConfig(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid App ID"})
 		return
 	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
+		return
+	}
 
 	if err := h.EmailService.DeleteServerConfig(appID); err != nil {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to delete email config"})
@@ -785,6 +802,7 @@ func (h *Handler) DeleteEmailServerConfig(c *gin.Context) {
 // @Description Retrieve all SMTP server configurations across all applications
 // @Tags Admin - Email Servers
 // @Produce json
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {array} dto.EmailServerConfigResponse
 // @Failure 500 {object} dto.ErrorResponse
 // @Security AdminApiKey
@@ -795,8 +813,14 @@ func (h *Handler) ListAllEmailServerConfigs(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to list email server configs"})
 		return
 	}
+	scoped := make([]models.EmailServerConfig, 0, len(configs))
+	for i := range configs {
+		if h.emailServerInActiveOrganization(c, &configs[i]) {
+			scoped = append(scoped, configs[i])
+		}
+	}
 
-	c.JSON(http.StatusOK, gin.H{"data": configs})
+	c.JSON(http.StatusOK, gin.H{"data": scoped})
 }
 
 // GetEmailServerConfigByID returns a single SMTP config by its ID
@@ -805,6 +829,7 @@ func (h *Handler) ListAllEmailServerConfigs(c *gin.Context) {
 // @Tags Admin - Email Servers
 // @Produce json
 // @Param id path string true "Config ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.EmailServerConfigResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
@@ -823,7 +848,7 @@ func (h *Handler) GetEmailServerConfigByID(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to get email server config"})
 		return
 	}
-	if config == nil {
+	if config == nil || !h.emailServerInActiveOrganization(c, config) {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Email server config not found"})
 		return
 	}
@@ -849,6 +874,10 @@ func (h *Handler) ListEmailServerConfigsByApp(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid App ID"})
 		return
 	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
+		return
+	}
 
 	configs, err := h.EmailService.GetServerConfigsByApp(appID)
 	if err != nil {
@@ -867,6 +896,7 @@ func (h *Handler) ListEmailServerConfigsByApp(c *gin.Context) {
 // @Produce json
 // @Param app_id query string true "Application ID"
 // @Param config body dto.EmailServerConfigRequest true "SMTP Config"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 201 {object} map[string]string
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -882,6 +912,10 @@ func (h *Handler) CreateEmailServerConfig(c *gin.Context) {
 	appID, err := uuid.Parse(appIDStr)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid App ID"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -921,6 +955,7 @@ func (h *Handler) CreateEmailServerConfig(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Config ID"
 // @Param config body dto.EmailServerConfigRequest true "SMTP Config"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
@@ -941,7 +976,7 @@ func (h *Handler) UpdateEmailServerConfigByID(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to get email server config"})
 		return
 	}
-	if existing == nil {
+	if existing == nil || !h.emailServerInActiveOrganization(c, existing) {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Email server config not found"})
 		return
 	}
@@ -979,6 +1014,7 @@ func (h *Handler) UpdateEmailServerConfigByID(c *gin.Context) {
 // @Tags Admin - Email Servers
 // @Produce json
 // @Param id path string true "Config ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -989,6 +1025,15 @@ func (h *Handler) DeleteEmailServerConfigByID(c *gin.Context) {
 	id, err := uuid.Parse(idStr)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid config ID"})
+		return
+	}
+	existing, err := h.EmailService.GetServerConfigByID(id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to get email server config"})
+		return
+	}
+	if existing == nil || !h.emailServerInActiveOrganization(c, existing) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Email server config not found"})
 		return
 	}
 
@@ -1008,6 +1053,7 @@ func (h *Handler) DeleteEmailServerConfigByID(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Config ID"
 // @Param request body dto.EmailTestRequest true "Test Email Data"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -1018,6 +1064,16 @@ func (h *Handler) SendTestEmailByConfigID(c *gin.Context) {
 	id, err := uuid.Parse(idStr)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid config ID"})
+		return
+	}
+
+	config, err := h.EmailService.GetServerConfigByID(id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to get email server config"})
+		return
+	}
+	if config == nil || !h.emailServerInActiveOrganization(c, config) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Email server config not found"})
 		return
 	}
 
@@ -1045,6 +1101,7 @@ func (h *Handler) SendTestEmailByConfigID(c *gin.Context) {
 // @Tags Admin - Email
 // @Produce json
 // @Param app_id query string false "Application ID (omit for global defaults)"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {array} dto.EmailTemplateResponse
 // @Failure 500 {object} dto.ErrorResponse
 // @Security AdminApiKey
@@ -1067,6 +1124,10 @@ func (h *Handler) ListEmailTemplates(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid App ID"})
 		return
 	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
+		return
+	}
 
 	templates, err := h.EmailService.GetTemplatesByApp(appID)
 	if err != nil {
@@ -1083,6 +1144,7 @@ func (h *Handler) ListEmailTemplates(c *gin.Context) {
 // @Tags Admin - Email
 // @Produce json
 // @Param id path string true "Template ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.EmailTemplateResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Security AdminApiKey
@@ -1096,7 +1158,7 @@ func (h *Handler) GetEmailTemplate(c *gin.Context) {
 	}
 
 	tmpl, err := h.EmailService.GetTemplateByID(id)
-	if err != nil || tmpl == nil {
+	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Template not found"})
 		return
 	}
@@ -1113,6 +1175,7 @@ func (h *Handler) GetEmailTemplate(c *gin.Context) {
 // @Param app_id query string false "Application ID (omit for global default)"
 // @Param email_type_id query string true "Email Type ID"
 // @Param template body dto.EmailTemplateRequest true "Template Data"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -1160,6 +1223,10 @@ func (h *Handler) SaveEmailTemplate(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid app_id"})
 			return
 		}
+		if !h.appInActiveOrganization(c, appIDStr) {
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
+			return
+		}
 		if err := h.EmailService.SaveAppTemplate(appID, emailTypeID, tmpl); err != nil {
 			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to save template"})
 			return
@@ -1175,6 +1242,7 @@ func (h *Handler) SaveEmailTemplate(c *gin.Context) {
 // @Tags Admin - Email
 // @Produce json
 // @Param id path string true "Template ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -1185,6 +1253,11 @@ func (h *Handler) DeleteEmailTemplate(c *gin.Context) {
 	id, err := uuid.Parse(idStr)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid template ID"})
+		return
+	}
+	tmpl, err := h.EmailService.GetTemplateByID(id)
+	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Template not found"})
 		return
 	}
 
@@ -1203,6 +1276,7 @@ func (h *Handler) DeleteEmailTemplate(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param preview body dto.EmailPreviewRequest true "Preview Data"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.EmailPreviewResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -1253,6 +1327,10 @@ func (h *Handler) SendTestEmail(c *gin.Context) {
 	appID, err := uuid.Parse(appIDStr)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid App ID"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -1306,6 +1384,7 @@ func (h *Handler) ListWellKnownVariables(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Application ID"
 // @Param include_inactive query bool false "Include inactive rules" default(false)
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.IPRuleListResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -1320,6 +1399,10 @@ func (h *Handler) ListIPRules(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid application ID"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -1355,6 +1438,7 @@ func (h *Handler) ListIPRules(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Application ID"
 // @Param request body dto.IPRuleCreateRequest true "IP rule data"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 201 {object} dto.IPRuleResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -1369,6 +1453,10 @@ func (h *Handler) CreateIPRule(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid application ID"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -1413,6 +1501,7 @@ func (h *Handler) CreateIPRule(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Application ID"
 // @Param rule_id path string true "IP Rule ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.IPRuleResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
@@ -1427,6 +1516,10 @@ func (h *Handler) GetIPRule(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid application ID"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -1460,6 +1553,7 @@ func (h *Handler) GetIPRule(c *gin.Context) {
 // @Param id path string true "Application ID"
 // @Param rule_id path string true "IP Rule ID"
 // @Param request body dto.IPRuleUpdateRequest true "Updated IP rule data"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.IPRuleResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
@@ -1475,6 +1569,10 @@ func (h *Handler) UpdateIPRule(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid application ID"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -1545,6 +1643,7 @@ func (h *Handler) UpdateIPRule(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Application ID"
 // @Param rule_id path string true "IP Rule ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.MessageResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
@@ -1560,6 +1659,10 @@ func (h *Handler) DeleteIPRule(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid application ID"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -1601,6 +1704,7 @@ func (h *Handler) DeleteIPRule(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Application ID"
 // @Param request body dto.IPAccessCheckRequest true "IP address to check"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.IPAccessCheckResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 503 {object} dto.ErrorResponse
@@ -1615,6 +1719,10 @@ func (h *Handler) CheckIPAccess(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid application ID"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 

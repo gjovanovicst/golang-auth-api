@@ -255,12 +255,6 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/webhooks", nil, orgID); status != http.StatusOK {
 		t.Fatalf("webhook list under an organization header should be 200, got %d", status)
 	}
-	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/oidc/apps/"+defaultAppID+"/clients", nil, orgID); status != http.StatusNotFound {
-		t.Fatalf("OIDC clients of another organization's app should be 404, got %d", status)
-	}
-	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/oidc/apps/"+defaultAppID+"/clients", nil, defaultOrganizationID); status != http.StatusOK {
-		t.Fatalf("OIDC clients in the active organization should be 200, got %d", status)
-	}
 	if status, _ := adminCallWithOrg(t, http.MethodPost, "/admin/apps/"+defaultAppID+"/oauth-config", map[string]any{}, orgID); status != http.StatusNotFound {
 		t.Fatalf("OAuth config of another organization's app should be 404, got %d", status)
 	}

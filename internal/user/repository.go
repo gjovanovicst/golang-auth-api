@@ -1,9 +1,11 @@
 package user
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/gjovanovicst/auth_api/pkg/models"
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -15,8 +17,34 @@ func NewRepository(db *gorm.DB) *Repository {
 	return &Repository{DB: db}
 }
 
+// CreateUser creates a user identity and its direct membership in the application, and
+// backfills the organisation derived from app -> tenant. Existing auth still uses
+// users.app_id + email until the identity switch migration, but every new user already
+// gets complete org-identity foundation rows.
 func (r *Repository) CreateUser(user *models.User) error {
-	return r.DB.Create(user).Error
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		if user.OrganizationID == uuid.Nil {
+			var organizationIDStr string
+			if err := tx.Raw(`SELECT t.organization_id
+				FROM applications a JOIN tenants t ON t.id = a.tenant_id
+				WHERE a.id = ?`, user.AppID).Scan(&organizationIDStr).Error; err != nil {
+				return err
+			}
+			organizationID, parseErr := uuid.Parse(organizationIDStr)
+			if parseErr != nil || organizationID == uuid.Nil {
+				return fmt.Errorf("application %s has no organization", user.AppID)
+			}
+			user.OrganizationID = organizationID
+		}
+		if err := tx.Create(user).Error; err != nil {
+			return err
+		}
+		return tx.Create(&models.UserAppMembership{
+			UserID: user.ID,
+			AppID:  user.AppID,
+			Source: "registration",
+		}).Error
+	})
 }
 
 func (r *Repository) GetUserByEmail(appID, email string) (*models.User, error) {
@@ -111,7 +139,17 @@ func (r *Repository) DeleteUser(userID string) error {
 		if err := tx.Exec("DELETE FROM activity_logs WHERE user_id = ?", userID).Error; err != nil {
 			return err
 		}
-		// 6. Finally hard-delete the user row
+		// 6. team memberships and org-identity membership rows (v2.0)
+		if err := tx.Exec("DELETE FROM team_members WHERE user_id = ?", userID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec("DELETE FROM user_app_memberships WHERE user_id = ?", userID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec("DELETE FROM user_aliases WHERE old_user_id = ? OR canonical_user_id = ?", userID, userID).Error; err != nil {
+			return err
+		}
+		// 7. Finally hard-delete the user row
 		return tx.Where("id = ?", userID).Delete(&models.User{}).Error
 	})
 }

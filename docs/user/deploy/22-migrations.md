@@ -98,6 +98,17 @@ explicitly so AutoMigrate-only databases stay consistent. User rows remain
 application-scoped until the org-level identity migration; team-member user ids are
 preserved/remapped by that migration.
 
+`20261230_org_user_identity_foundation.sql` is the first, non-breaking step of the
+org-level user identity migration: it adds `users.organization_id` (backfilled from
+app → tenant and made NOT NULL), creates `user_app_memberships` and backfills one direct
+membership per existing user, creates `user_aliases` for the upcoming merge of duplicate
+org identities, and adds a non-unique `(organization_id, lower(email))` index (it becomes
+unique after duplicates are merged in the following breaking migration). New users created
+through registration, social login or admin import already store their organisation and a
+membership. Authentication/token semantics stay application-scoped until that next
+migration; `users.app_id` is still present and authoritative for existing auth. The
+migration is transactional with a rollback script.
+
 ## Checking the schema
 
 ```bash

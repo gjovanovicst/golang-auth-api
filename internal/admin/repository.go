@@ -1791,6 +1791,17 @@ func (r *Repository) ImportUsers(appID string, rows []dto.UserImportRow) (dto.Us
 		return result, fmt.Errorf("invalid app_id %q: %w", appID, err)
 	}
 
+	var organizationIDStr string
+	if err := r.DB.Raw(`SELECT t.organization_id
+		FROM applications a JOIN tenants t ON t.id = a.tenant_id
+		WHERE a.id = ?`, appUUID).Scan(&organizationIDStr).Error; err != nil {
+		return result, err
+	}
+	organizationID, parseErr := uuid.Parse(organizationIDStr)
+	if parseErr != nil || organizationID == uuid.Nil {
+		return result, fmt.Errorf("application %s has no organization", appID)
+	}
+
 	for i, row := range rows {
 		rowNum := i + 1
 		normalizedEmail := strings.ToLower(strings.TrimSpace(row.Email))
@@ -1819,18 +1830,28 @@ func (r *Repository) ImportUsers(appID string, rows []dto.UserImportRow) (dto.Us
 		}
 
 		user := models.User{
-			ID:            uuid.New(),
-			AppID:         appUUID,
-			Email:         normalizedEmail,
-			Name:          strings.TrimSpace(row.Name),
-			FirstName:     strings.TrimSpace(row.FirstName),
-			LastName:      strings.TrimSpace(row.LastName),
-			Locale:        strings.TrimSpace(row.Locale),
-			PasswordHash:  "",
-			EmailVerified: false,
-			IsActive:      true,
+			ID:             uuid.New(),
+			AppID:          appUUID,
+			OrganizationID: organizationID,
+			Email:          normalizedEmail,
+			Name:           strings.TrimSpace(row.Name),
+			FirstName:      strings.TrimSpace(row.FirstName),
+			LastName:       strings.TrimSpace(row.LastName),
+			Locale:         strings.TrimSpace(row.Locale),
+			PasswordHash:   "",
+			EmailVerified:  false,
+			IsActive:       true,
 		}
-		if err := r.DB.Create(&user).Error; err != nil {
+		if err := r.DB.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Create(&user).Error; err != nil {
+				return err
+			}
+			return tx.Create(&models.UserAppMembership{
+				UserID: user.ID,
+				AppID:  appUUID,
+				Source: "admin",
+			}).Error
+		}); err != nil {
 			result.Errors = append(result.Errors, dto.UserImportRowError{
 				Row:   rowNum,
 				Email: row.Email,

@@ -155,7 +155,10 @@ organisation-level identity migration lands; that migration preserves user ids a
 merged rows, and SCIM Groups will map to these teams afterwards. Team role grants apply to
 the member's user id in the application (access to applications where that user has no
 account yet still depends on the identity migration). The role grants, cache/session
-invalidation and SCIM-ready team model are already in place.
+invalidation and SCIM-ready team model are already in place. The org-identity foundation
+(`users.organization_id`, `user_app_memberships`, `user_aliases`, migration `20261230`) is
+in place and new users receive an organisation and membership; the breaking merge/auth
+switch follows in the next v2.0 step.
 
 The admin membership API (`/admin/organizations/{id}/admins`) is super-admin only (org
 owners manage memberships in the GUI); the last owner guard applies to both surfaces.

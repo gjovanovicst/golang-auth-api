@@ -16,9 +16,9 @@
                 <div class="col-md-4">
                     <label for="keyType" class="form-label small text-muted">Key Type</label>
                     <select class="form-select" id="keyType" name="key_type" required
-                            onchange="document.getElementById('appSelectGroup').style.display = this.value === 'app' ? 'block' : 'none'; document.getElementById('keyAppId').required = this.value === 'app';">
+                            onchange="document.getElementById('appSelectGroup').style.display = this.value === 'app' ? 'block' : 'none'; document.getElementById('adminSelectGroup').style.display = this.value === 'admin' ? 'block' : 'none'; document.getElementById('keyAppId').required = this.value === 'app';">
                         <option value="">Select type...</option>
-                        <option value="admin">Admin Key (full admin API access)</option>
+                        <option value="admin">Admin Key (admin API access)</option>
                         <option value="app">App Key (per-application access)</option>
                     </select>
                 </div>
@@ -30,6 +30,22 @@
                         <option value="{{.ID}}">{{.Name}} ({{.TenantName}})</option>
                         {{end}}
                     </select>
+                </div>
+                <div class="col-md-4" id="adminSelectGroup" style="display: none;">
+                    <label for="keyOrgId" class="form-label small text-muted">Organization scope</label>
+                    {{if .IsSuperAdmin}}
+                    <select class="form-select" id="keyOrgId" name="organization_id">
+                        <option value="">Global (super-admin)</option>
+                        {{range .Organizations}}
+                        <option value="{{.ID}}">{{.Name}}</option>
+                        {{end}}
+                    </select>
+                    <div class="form-text">Global keys keep full access; an organization-bound key is limited to that organization.</div>
+                    {{else}}
+                    <input type="hidden" name="organization_id" value="{{.ActiveOrgID}}">
+                    <input type="text" class="form-control" value="{{.ActiveOrgName}}" disabled>
+                    <div class="form-text">Admin keys you create are bound to the active organization.</div>
+                    {{end}}
                 </div>
             </div>
             <div class="row g-3 mt-0">

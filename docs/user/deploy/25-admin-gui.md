@@ -31,7 +31,8 @@ per IP.
 | Page | Use it for |
 |---|---|
 | **Dashboard** | Counts (users, tenants, applications), recent activity — scoped to the active organization |
-| **Organizations** | Create, edit and delete organisations, the top-level tenancy boundary (v2.0). Each tenant belongs to one organization; an organization can only be deleted once it owns no tenants. |
+| **Organizations** | Create, edit and delete organisations, the top-level tenancy boundary (v2.0). Super-admin only. Each tenant belongs to one organization; an organization can only be deleted once it owns no tenants. |
+| **Org Admins** | Manage the active organization's admin memberships (owner/admin). Organization owners and super-admins can create org admins, add existing admins, change roles and remove memberships; the last owner cannot be demoted or removed. |
 | **Tenants** | Create tenants under an organization and see their owning organization and application count. |
 | **Applications** | Create/edit applications in six tabs: General, Authentication (2FA, passkeys, magic link, SMS, password policy), Security (lockout, delay, CAPTCHA, rate limits), Email (action-link paths, provider bounce webhooks, DSN/ARF mailbox), Branding and Advanced (OIDC provider, audit retention, token TTLs); OAuth providers, frontend URLs |
 | **Users** | Search, inspect, deactivate, unlock, revoke sessions, delete; import/export CSV. The list, detail, import/export, trusted devices, social links, passkeys and user sessions are scoped to the active organization. |
@@ -43,7 +44,7 @@ per IP.
 | **OIDC Clients** | Clients for the built-in OIDC provider; secret rotation; metadata export/import; signing-key rotation. Scoped to the active organization. |
 | **Session Groups** | Cross-app SSO groups and their member applications. Scoped to the active organization's tenants and applications. |
 | **Sessions** | All active sessions per app; revoke one or all for a user. Scoped to the active organization's applications. |
-| **API Keys** | Admin and per-app keys, scopes, expiry, usage. App keys are scoped to the active organization; global admin keys remain super-admin only. |
+| **API Keys** | Admin and per-app keys, scopes, expiry, usage. App keys and org-bound admin keys are scoped to the active organization; global admin keys are visible/manageable by super-admins only. Org admins can create admin keys bound to their active organization but not global keys. |
 | **IP Rules** | Allow/deny rules evaluated before authentication. Scoped to the active organization's applications. |
 | **Logs** | Activity log with filters, CSV/JSON export and the audit-retention preset. Logs are scoped to the active organization; the retention preset stays global. |
 | **Settings** | DB-backed settings (CORS, 2FA defaults, brute force, trusted-device cookie) with their source (env / DB / default) |
@@ -58,15 +59,17 @@ Organizations sit above tenants: a tenant belongs to exactly one organization an
 cannot be moved between organizations. The migration creates one organization per existing
 tenant (the default tenant keeps the well-known default organization id) and every admin
 account becomes a super-admin; the **Organizations** page and the admin API
-`/admin/organizations` list, create, update and delete organizations. A tenant created
+`/admin/organizations` (both super-admin only) list, create, update and delete
+organizations. A tenant created
 without an explicit organization in the admin API (`organization_id`) uses the default
 organization. An organization can only be deleted when it owns no tenants.
 
 The **Tenants**, **Applications** and **Users** pages have an **Organization** selector.
-The selected organization is remembered in the `gui_active_org` cookie (falling back to
-the default organization when it is stale or unknown), the pages, filters and forms are
-scoped by it, and a tenant, application or user of another organization answers 404 even
-when its URL is opened directly. New tenants and applications are created in the active
+The selected organization is remembered in the `gui_active_org` cookie (a stale or unknown
+value falls back to the default organization for super-admins and to one of the admin's
+memberships for org admins), the pages, filters and forms are scoped by it, and a tenant,
+application or user of another organization answers 404 even when its URL is opened
+directly. New tenants and applications are created in the active
 organization. The organization action on the Organizations page switches the active
 organization and opens its tenants.
 
@@ -75,17 +78,19 @@ and its detail view, activate/deactivate, unlock, import, export, trusted-device
 account, passkey and user-session actions reject users from another organization. Import
 targets must be applications of the active organization.
 
-The Dashboard counts, recent activity, API Keys page (app keys and app selectors) and the
-Sessions page (list, filters, detail and revoke actions) are scoped to the active
-organization as well; global admin API keys stay visible/manageable only as super-admin
-keys. A key, session or app from another organization answers 404.
+The Dashboard counts, recent activity, API Keys page (app keys, org-bound admin keys and
+app selectors) and the Sessions page (list, filters, detail and revoke actions) are scoped
+to the active organization as well; global admin API keys stay visible/manageable only as
+super-admin keys. A key, session or app from another organization answers 404. Org admins
+can create admin API keys bound to their active organization; only super-admins can create
+a global (super-admin) key. Org-bound keys are never visible to another organization.
 
 Roles, User Roles and Session Groups are scoped too: the roles/user-roles app selectors
 and user search use the active organization's applications, foreign roles, role
 assignments, users, session groups or apps answer 404, and session-group tenants/apps are
 limited to the active organization. The Permissions registry is deployment-global and
-stays visible; creating permissions remains a super-admin concern when org-scoped admins
-are enabled.
+stays visible; creating permissions is super-admin only. Org admins can still use the
+permission list in the role editor.
 
 Email server configs, email templates, suppressions, IP rules and activity logs are scoped
 to the active organization: app selectors list only its applications, per-app resources of
@@ -103,20 +108,41 @@ The admin API applies the same scope when the optional `X-Organization-ID` heade
 `GET /admin/users/export`, `POST /admin/users/import`, the trusted-device endpoints,
 `/admin/rbac/*` roles/user-roles endpoints, the email server/template/suppression endpoints,
 the app-scoped send-email/email-config/email-test endpoints, the IP-rule endpoints,
-`/admin/activity-logs`, `/admin/webhooks*`, the webhook endpoints under `/admin/apps/{app_id}/`,
-the `/admin/oidc/apps/{id}/*` client endpoints and `POST /admin/apps/{id}/oauth-config`
-(the permissions registry, email types and email variables stay global) honour it, a tenant
-created under the header inherits that organization, an `organization_id` in the request
-body that conflicts with the header is rejected, and a cross-organization app, tenant, user,
-role, config, template, suppression, rule, log, webhook or OIDC client answers 404/400.
-`ADMIN_ACTION` audit entries carry `organization_id` when the request has an active
-organization.
+`/admin/activity-logs`, `/admin/webhooks*`, `/admin/webhooks/apps/{app_id}` (including
+deliveries), the `/admin/oidc/apps/{id}/*` client endpoints and
+`POST /admin/apps/{id}/oauth-config` (the permissions registry, email types and email
+variables stay global) honour it, a tenant created under the header inherits that
+organization, an `organization_id` in the request body that conflicts with the header is
+rejected, and a cross-organization app, tenant, user, role, config, template, suppression,
+rule, log, webhook or OIDC client answers 404/400. `ADMIN_ACTION` audit entries carry
+`organization_id` when the request has an active organization.
 
-This is an incremental step: the remaining admin pages (permissions registry, email types,
-settings) still show their global data, and **admin accounts are
-all super-admins**; org-scoped admin accounts, teams, org-level user identities and SCIM
-follow later in v2.0 (manually demoted admin accounts only reach logout and My Account
-until the remaining surfaces are scoped). The full design is in the
+**Organization-scoped admin keys.** DB admin keys can be bound to one organization. Such
+a key implicitly targets its organization (no `X-Organization-ID` needed), rejects a
+conflicting header with 400, and is not a super-admin key: it can use the org-scoped
+endpoints above but gets 403 on super-admin-only operations (organization CRUD, admin
+membership endpoints, `POST /admin/rbac/permissions`, email-type writes and `/metrics`).
+The static `ADMIN_API_KEY`, older DB admin keys without an organization and keys created
+as "Global (super-admin)" remain super-admin keys. GUI-created org admins may create keys
+bound only to their active organization.
+
+**Admin roles.** All existing admin accounts became super-admins. New org admins are
+members of one or more organizations with role `admin` (manage resources inside the org)
+or `owner` (also manage the org's admin memberships). In the GUI, super-admins use the
+organization selector to see every organization; other admins only see organizations they
+are members of, and the selected organization comes from their membership set. System-wide
+pages (Organizations, Permissions, Email Types, Settings, Monitoring) are super-admin only;
+the **Org Admins** page is limited to super-admins and owners. Org admins can still use
+global registries where a scoped page needs them (for example the permission list in the
+role editor and email types in the template editor), but cannot create or edit them.
+
+The admin membership API (`/admin/organizations/{id}/admins`) is super-admin only (org
+owners manage memberships in the GUI); the last owner guard applies to both surfaces.
+Deleting an organization removes its admin memberships and org-bound admin keys.
+Organization metadata editing by owners is not enabled yet.
+
+This is an incremental step: teams, org-level user identities and SCIM still follow later
+in v2.0; organization metadata remains super-admin managed. The full design is in the
 [v2.0 tenancy design](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/design/v2-tenancy.md).
 
 Two pages are reachable from the email area rather than the sidebar:

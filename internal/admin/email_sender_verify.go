@@ -40,7 +40,7 @@ func (h *Handler) VerifySenderDomain(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to load the email server config"})
 		return
 	}
-	if config == nil || !h.emailServerInActiveOrganization(c, config) {
+	if config == nil || !h.canManageEmailServer(c, config) {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Email server config not found"})
 		return
 	}
@@ -76,7 +76,7 @@ func (h *GUIHandler) EmailServerVerifySender(c *gin.Context) {
 		c.HTML(http.StatusInternalServerError, "email_sender_check", gin.H{"Error": "Failed to load the SMTP config"})
 		return
 	}
-	if config == nil || !h.emailServerInActiveOrganization(c, config) {
+	if config == nil || !h.canManageEmailServer(c, config) {
 		c.HTML(http.StatusNotFound, "email_sender_check", gin.H{"Error": "SMTP config not found"})
 		return
 	}

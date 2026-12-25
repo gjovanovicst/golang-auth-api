@@ -153,6 +153,13 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link sidebar-link{{if eq .ActivePage "admins"}} active{{end}}" href="/gui/admins"
+                       data-page="admins"
+                       hx-get="/gui/admins" hx-target="#page-content" hx-select="#page-content" hx-swap="outerHTML show:no-scroll" hx-push-url="true">
+                        <i class="bi bi-person-gear"></i> Org Admins
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link sidebar-link{{if eq .ActivePage "tenants"}} active{{end}}" href="/gui/tenants"
                        data-page="tenants"
                        hx-get="/gui/tenants" hx-target="#page-content" hx-select="#page-content" hx-swap="outerHTML show:no-scroll" hx-push-url="true">
@@ -403,6 +410,8 @@
             // Update page title
             var titleMap = {
                 'dashboard': 'Dashboard',
+                'organizations': 'Organizations',
+                'admins': 'Organization Admins',
                 'tenants': 'Tenants',
                 'applications': 'Applications',
                 'users': 'Users',

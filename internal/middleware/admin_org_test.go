@@ -97,6 +97,123 @@ func TestGUIOrgMiddlewareResolvesCookieAndFallsBack(t *testing.T) {
 	}
 }
 
+type fakeMembershipLookup struct {
+	*fakeOrganizationLookup
+	memberships map[uuid.UUID][]models.AdminOrgMembership
+}
+
+func (f *fakeMembershipLookup) ListAdminOrgMemberships(adminID uuid.UUID) ([]models.AdminOrgMembership, error) {
+	return f.memberships[adminID], nil
+}
+
+func runOrgAdminGUIRequest(t *testing.T, lookup OrganizationLookup, adminID uuid.UUID, path, cookie string) (int, uuid.UUID, string) {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	var gotOrg uuid.UUID
+	var gotRole string
+	router.Use(func(c *gin.Context) {
+		c.Set(web.GUISuperAdminKey, false)
+		c.Set(web.GUIAdminIDKey, adminID.String())
+		c.Next()
+	}, GUIOrgMiddleware(lookup))
+	router.GET(path, func(c *gin.Context) {
+		if raw, ok := c.Get(web.ActiveOrganizationIDKey); ok {
+			gotOrg, _ = raw.(uuid.UUID)
+		}
+		gotRole = c.GetString(web.GUIOrgRoleKey)
+		c.Status(http.StatusOK)
+	})
+
+	request := httptest.NewRequest(http.MethodGet, path, nil)
+	if cookie != "" {
+		request.AddCookie(&http.Cookie{Name: web.AdminActiveOrgCookie, Value: cookie})
+	}
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, request)
+	return recorder.Code, gotOrg, gotRole
+}
+
+func TestGUIOrgMiddlewareOrgAdminAccess(t *testing.T) {
+	base, acmeID := newOrgLookup()
+	defaultID := uuid.MustParse(models.DefaultOrganizationID)
+	adminID := uuid.New()
+	lookup := &fakeMembershipLookup{
+		fakeOrganizationLookup: base,
+		memberships: map[uuid.UUID][]models.AdminOrgMembership{
+			adminID: {{AdminID: adminID, OrganizationID: acmeID, Role: "admin"}},
+		},
+	}
+	ownerID := uuid.New()
+	ownerLookup := &fakeMembershipLookup{
+		fakeOrganizationLookup: base,
+		memberships: map[uuid.UUID][]models.AdminOrgMembership{
+			ownerID: {{AdminID: ownerID, OrganizationID: defaultID, Role: "owner"}},
+		},
+	}
+
+	if status, org, role := runOrgAdminGUIRequest(t, lookup, adminID, "/gui/tenants", ""); status != http.StatusOK || org != acmeID || role != "admin" {
+		t.Fatalf("org admin scoped page: status=%d org=%s role=%q", status, org, role)
+	}
+	if status, org, role := runOrgAdminGUIRequest(t, lookup, adminID, "/gui/tenants", defaultID.String()); status != http.StatusOK || org != acmeID || role != "admin" {
+		t.Fatalf("non-member cookie should fall back to a membership: status=%d org=%s role=%q", status, org, role)
+	}
+	for _, path := range []string{"/gui/settings", "/gui/organizations", "/gui/permissions", "/gui/email-types", "/gui/monitoring", "/gui/admins"} {
+		if status, _, _ := runOrgAdminGUIRequest(t, lookup, adminID, path, ""); status != http.StatusForbidden {
+			t.Fatalf("org admin %s: status=%d, want 403", path, status)
+		}
+	}
+	if status, org, role := runOrgAdminGUIRequest(t, ownerLookup, ownerID, "/gui/admins", ""); status != http.StatusOK || org != defaultID || role != "owner" {
+		t.Fatalf("org owner admin page: status=%d org=%s role=%q", status, org, role)
+	}
+	if status, _, _ := runOrgAdminGUIRequest(t, ownerLookup, ownerID, "/gui/settings", ""); status != http.StatusForbidden {
+		t.Fatalf("org owner settings: status=%d, want 403", status)
+	}
+	if status, _, _ := runOrgAdminGUIRequest(t, &fakeMembershipLookup{fakeOrganizationLookup: base}, adminID, "/gui/tenants", ""); status != http.StatusForbidden {
+		t.Fatalf("admin without membership: status=%d, want 403", status)
+	}
+	if status, _, _ := runOrgAdminGUIRequest(t, &fakeMembershipLookup{fakeOrganizationLookup: base}, adminID, "/gui/my-account", ""); status != http.StatusOK {
+		t.Fatalf("admin without membership personal page: status=%d, want 200", status)
+	}
+}
+
+func TestAdminOrgMiddlewareOrgBoundKeyImplicitScope(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	lookup, orgID := newOrgLookup()
+
+	run := func(keyOrg uuid.UUID, header string) (int, uuid.UUID) {
+		router := gin.New()
+		router.Use(func(c *gin.Context) {
+			c.Set(web.ApiKeyOrganizationIDKey, keyOrg)
+			c.Next()
+		}, AdminOrgMiddleware(lookup))
+		var got uuid.UUID
+		router.GET("/admin/tenants", func(c *gin.Context) {
+			if raw, ok := c.Get(web.ActiveOrganizationIDKey); ok {
+				got, _ = raw.(uuid.UUID)
+			}
+			c.Status(http.StatusOK)
+		})
+		request := httptest.NewRequest(http.MethodGet, "/admin/tenants", nil)
+		if header != "" {
+			request.Header.Set(web.AdminOrganizationHeader, header)
+		}
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, request)
+		return recorder.Code, got
+	}
+
+	if status, got := run(orgID, ""); status != http.StatusOK || got != orgID {
+		t.Fatalf("org-bound key without header: status=%d org=%s", status, got)
+	}
+	if status, got := run(orgID, orgID.String()); status != http.StatusOK || got != orgID {
+		t.Fatalf("org-bound key with matching header: status=%d org=%s", status, got)
+	}
+	if status, _ := run(orgID, uuid.NewString()); status != http.StatusBadRequest {
+		t.Fatalf("org-bound key with conflicting header: status=%d, want 400", status)
+	}
+}
+
 func TestAdminOrgMiddlewareSetsHeaderScope(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	lookup, orgID := newOrgLookup()

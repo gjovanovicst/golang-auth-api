@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/internal/metrics"
 	"github.com/gjovanovicst/auth_api/pkg/dto"
+	"github.com/gjovanovicst/auth_api/web"
 	goredis "github.com/go-redis/redis/v8"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
@@ -276,6 +277,11 @@ func checkSMTP(addr string) dto.ComponentStatus {
 // @Failure      401  {object}  dto.ErrorResponse
 // @Router       /metrics [get]
 func (h *Handler) Metrics(c *gin.Context) {
+	if raw, _ := c.Get(web.AdminSuperAdminKey); raw != true {
+		c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: "Metrics require a super-admin API key"})
+		return
+	}
+
 	// Collect DB connection pool stats at scrape time so they reflect current state
 	h.collectDBPoolMetrics()
 

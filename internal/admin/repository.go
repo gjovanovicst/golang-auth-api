@@ -89,7 +89,18 @@ func (r *Repository) UpdateOrganization(id, name, description string) error {
 }
 
 func (r *Repository) DeleteOrganization(id string) error {
-	return r.DB.Where("id = ?", id).Delete(&models.Organization{}).Error
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		// Clean up org bindings explicitly so AutoMigrate-only databases (which may not
+		// have the SQL foreign keys) behave like migrated ones. Org-bound admin keys must
+		// never survive as global keys.
+		if err := tx.Where("organization_id = ?", id).Delete(&models.AdminOrgMembership{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("organization_id = ? AND app_id IS NULL", id).Delete(&models.ApiKey{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("id = ?", id).Delete(&models.Organization{}).Error
+	})
 }
 
 func (r *Repository) CountTenantsByOrganization(id string) (int64, error) {
@@ -1242,24 +1253,169 @@ func (r *Repository) ExportActivityLogs(eventType, severity, appID, search, star
 }
 
 // ============================================================
+// Admin Organisation Membership (v2.0)
+// ============================================================
+
+// OrganizationAdminItem is an admin account's membership in one organization.
+type OrganizationAdminItem struct {
+	AdminID        uuid.UUID  `json:"admin_id"`
+	Username       string     `json:"username"`
+	Email          string     `json:"email"`
+	Role           string     `json:"role"`
+	IsSuperAdmin   bool       `json:"is_super_admin"`
+	LastLoginAt    *time.Time `json:"last_login_at"`
+	MembershipFrom time.Time  `json:"created_at"`
+}
+
+// ListAdminOrgMemberships returns all organisation memberships of an admin.
+func (r *Repository) ListAdminOrgMemberships(adminID uuid.UUID) ([]models.AdminOrgMembership, error) {
+	var memberships []models.AdminOrgMembership
+	err := r.DB.Where("admin_id = ?", adminID).Find(&memberships).Error
+	return memberships, err
+}
+
+// GetAdminOrgMembership returns one admin's membership in one organization, or nil.
+func (r *Repository) GetAdminOrgMembership(adminID, organizationID uuid.UUID) (*models.AdminOrgMembership, error) {
+	var membership models.AdminOrgMembership
+	if err := r.DB.Where("admin_id = ? AND organization_id = ?", adminID, organizationID).First(&membership).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &membership, nil
+}
+
+// ListOrganizationsForAdmin returns the organizations an admin is a member of.
+func (r *Repository) ListOrganizationsForAdmin(adminID uuid.UUID) ([]models.Organization, error) {
+	var organizations []models.Organization
+	err := r.DB.Model(&models.Organization{}).
+		Joins("JOIN admin_org_memberships ON admin_org_memberships.organization_id = organizations.id").
+		Where("admin_org_memberships.admin_id = ?", adminID).
+		Order("organizations.name asc").
+		Find(&organizations).Error
+	return organizations, err
+}
+
+// ListOrganizationAdmins returns the admin memberships of one organization.
+func (r *Repository) ListOrganizationAdmins(organizationID string) ([]OrganizationAdminItem, error) {
+	var items []OrganizationAdminItem
+	err := r.DB.Model(&models.AdminOrgMembership{}).
+		Select(`admin_org_memberships.admin_id,
+			admin_accounts.username, admin_accounts.email,
+			admin_org_memberships.role,
+			admin_accounts.is_super_admin,
+			admin_accounts.last_login_at,
+			admin_org_memberships.created_at`).
+		Joins("JOIN admin_accounts ON admin_accounts.id = admin_org_memberships.admin_id").
+		Where("admin_org_memberships.organization_id = ?", organizationID).
+		Order("admin_org_memberships.created_at asc").
+		Scan(&items).Error
+	return items, err
+}
+
+// CountOrganizationOwners returns how many owners an organization has.
+func (r *Repository) CountOrganizationOwners(organizationID string) (int64, error) {
+	var count int64
+	err := r.DB.Model(&models.AdminOrgMembership{}).
+		Where("organization_id = ? AND role = ?", organizationID, "owner").
+		Count(&count).Error
+	return count, err
+}
+
+// AddOrganizationAdmin adds an admin account to an organization with the given role.
+func (r *Repository) AddOrganizationAdmin(adminID, organizationID uuid.UUID, role string) error {
+	return r.DB.Create(&models.AdminOrgMembership{
+		AdminID:        adminID,
+		OrganizationID: organizationID,
+		Role:           role,
+	}).Error
+}
+
+// UpdateOrganizationAdminRole changes an existing membership's role.
+func (r *Repository) UpdateOrganizationAdminRole(adminID, organizationID uuid.UUID, role string) error {
+	return r.DB.Model(&models.AdminOrgMembership{}).
+		Where("admin_id = ? AND organization_id = ?", adminID, organizationID).
+		Update("role", role).Error
+}
+
+// RemoveOrganizationAdmin removes an admin's membership from an organization.
+func (r *Repository) RemoveOrganizationAdmin(adminID, organizationID uuid.UUID) error {
+	return r.DB.Where("admin_id = ? AND organization_id = ?", adminID, organizationID).
+		Delete(&models.AdminOrgMembership{}).Error
+}
+
+// FindAdminAccountByIdentifier resolves an admin account by username or email.
+func (r *Repository) FindAdminAccountByIdentifier(identifier string) (*models.AdminAccount, error) {
+	var account models.AdminAccount
+	if err := r.DB.Where("username = ? OR email = ?", identifier, identifier).First(&account).Error; err != nil {
+		return nil, err
+	}
+	return &account, nil
+}
+
+// GetAdminAccountByID loads an admin account by id.
+func (r *Repository) GetAdminAccountByID(id string) (*models.AdminAccount, error) {
+	var account models.AdminAccount
+	if err := r.DB.First(&account, "id = ?", id).Error; err != nil {
+		return nil, err
+	}
+	return &account, nil
+}
+
+// CreateOrgAdminAccount creates a non-super admin account and its membership in one
+// organization in a single transaction. The initial password must already be hashed.
+func (r *Repository) CreateOrgAdminAccount(username, email, passwordHash string, organizationID uuid.UUID, role string) (*models.AdminAccount, error) {
+	var account models.AdminAccount
+	err := r.DB.Transaction(func(tx *gorm.DB) error {
+		account = models.AdminAccount{
+			Username:     username,
+			Email:        email,
+			PasswordHash: passwordHash,
+			IsSuperAdmin: false,
+		}
+		if err := tx.Create(&account).Error; err != nil {
+			return err
+		}
+		// IsSuperAdmin has a gorm default of true for legacy accounts; GORM applies the
+		// default to the zero value on insert, so force the org-admin flag explicitly.
+		if err := tx.Model(&account).Update("is_super_admin", false).Error; err != nil {
+			return err
+		}
+		account.IsSuperAdmin = false
+		return tx.Create(&models.AdminOrgMembership{
+			AdminID:        account.ID,
+			OrganizationID: organizationID,
+			Role:           role,
+		}).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &account, nil
+}
+
+// ============================================================
 // API Key Operations (Admin GUI - full CRUD)
 // ============================================================
 
 // ApiKeyListItem represents an API key row in the admin GUI list view.
 type ApiKeyListItem struct {
-	ID         uuid.UUID  `json:"id"`
-	KeyType    string     `json:"key_type"`
-	Name       string     `json:"name"`
-	KeyPrefix  string     `json:"key_prefix"`
-	KeySuffix  string     `json:"key_suffix"`
-	Scopes     string     `json:"scopes"`
-	AppID      *uuid.UUID `json:"app_id"`
-	AppName    string     `json:"app_name"`
-	TenantName string     `json:"tenant_name"`
-	ExpiresAt  *time.Time `json:"expires_at"`
-	LastUsedAt *time.Time `json:"last_used_at"`
-	IsRevoked  bool       `json:"is_revoked"`
-	CreatedAt  time.Time  `json:"created_at"`
+	ID               uuid.UUID  `json:"id"`
+	KeyType          string     `json:"key_type"`
+	Name             string     `json:"name"`
+	KeyPrefix        string     `json:"key_prefix"`
+	KeySuffix        string     `json:"key_suffix"`
+	Scopes           string     `json:"scopes"`
+	AppID            *uuid.UUID `json:"app_id"`
+	AppName          string     `json:"app_name"`
+	TenantName       string     `json:"tenant_name"`
+	OrganizationID   *uuid.UUID `json:"organization_id"`
+	OrganizationName string     `json:"organization_name"`
+	ExpiresAt        *time.Time `json:"expires_at"`
+	LastUsedAt       *time.Time `json:"last_used_at"`
+	IsRevoked        bool       `json:"is_revoked"`
+	CreatedAt        time.Time  `json:"created_at"`
 }
 
 // CreateApiKey inserts a new API key record.
@@ -1269,18 +1425,24 @@ func (r *Repository) CreateApiKey(apiKey *models.ApiKey) error {
 
 // ListApiKeys returns a paginated list of API keys with optional type filter. When
 // organizationID is non-empty, app keys are limited to applications of that organization;
-// global admin keys (no app) stay visible (they are super-admin only until org-bound keys
-// land).
-func (r *Repository) ListApiKeys(page, pageSize int, keyType string, organizationID string) ([]ApiKeyListItem, int64, error) {
+// admin keys bound to that organization are visible, and global admin keys (no
+// organization) are visible only when includeGlobalAdminKeys is true (super-admins).
+func (r *Repository) ListApiKeys(page, pageSize int, keyType string, organizationID string, includeGlobalAdminKeys bool) ([]ApiKeyListItem, int64, error) {
 	var items []ApiKeyListItem
 	var total int64
 
 	// Build base conditions for reuse in both count and data queries
 	applyFilters := func(q *gorm.DB) *gorm.DB {
 		q = q.Joins("LEFT JOIN applications ON applications.id = api_keys.app_id").
-			Joins("LEFT JOIN tenants ON tenants.id = applications.tenant_id")
-		if organizationID != "" {
-			q = q.Where("(api_keys.app_id IS NULL OR tenants.organization_id = ?)", organizationID)
+			Joins("LEFT JOIN tenants ON tenants.id = applications.tenant_id").
+			Joins("LEFT JOIN organizations ON organizations.id = api_keys.organization_id")
+		switch {
+		case organizationID != "" && includeGlobalAdminKeys:
+			q = q.Where("((api_keys.app_id IS NOT NULL AND tenants.organization_id = ?) OR (api_keys.app_id IS NULL AND (api_keys.organization_id = ? OR api_keys.organization_id IS NULL)))", organizationID, organizationID)
+		case organizationID != "":
+			q = q.Where("((api_keys.app_id IS NOT NULL AND tenants.organization_id = ?) OR (api_keys.app_id IS NULL AND api_keys.organization_id = ?))", organizationID, organizationID)
+		case !includeGlobalAdminKeys:
+			q = q.Where("api_keys.app_id IS NOT NULL")
 		}
 		if keyType != "" {
 			q = q.Where("api_keys.key_type = ?", keyType)
@@ -1298,11 +1460,12 @@ func (r *Repository) ListApiKeys(page, pageSize int, keyType string, organizatio
 	dataQuery := applyFilters(r.DB.Model(&models.ApiKey{}).
 		Select(`api_keys.id, api_keys.key_type, api_keys.name,
 			api_keys.key_prefix, api_keys.key_suffix, api_keys.scopes,
-			api_keys.app_id, api_keys.expires_at,
+			api_keys.app_id, api_keys.organization_id, api_keys.expires_at,
 			api_keys.last_used_at, api_keys.is_revoked,
 			api_keys.created_at,
 			COALESCE(applications.name, '') as app_name,
-			COALESCE(tenants.name, '') as tenant_name`))
+			COALESCE(tenants.name, '') as tenant_name,
+			COALESCE(organizations.name, '') as organization_name`))
 
 	offset := (page - 1) * pageSize
 	if err := dataQuery.Order("api_keys.created_at desc").Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {

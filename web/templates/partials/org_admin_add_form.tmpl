@@ -1,0 +1,45 @@
+{{define "org_admin_add_form"}}
+<div class="card border-0 shadow-sm border-start border-primary border-3">
+    <div class="card-body">
+        <h6 class="fw-bold mb-3">
+            <i class="bi bi-person-check me-2"></i>Add Existing Admin to {{.Organization.Name}}
+        </h6>
+        {{if .Error}}
+        <div class="alert alert-danger py-2 small">{{.Error}}</div>
+        {{end}}
+        <form hx-post="/gui/admins/add"
+              hx-target="#admin-add-form-container"
+              hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label for="admIdentifier" class="form-label small text-muted">Admin username or email</label>
+                    <input type="text" class="form-control" id="admIdentifier" name="identifier"
+                           value="{{.Identifier}}" placeholder="Existing admin account" required>
+                </div>
+                <div class="col-md-3">
+                    <label for="admAddRole" class="form-label small text-muted">Role in {{.Organization.Name}}</label>
+                    <select class="form-select" id="admAddRole" name="role" required>
+                        <option value="admin" {{if or (eq .Role "") (eq .Role "admin")}}selected{{end}}>Admin</option>
+                        <option value="owner" {{if eq .Role "owner"}}selected{{end}}>Owner</option>
+                    </select>
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg me-1"></i>Add to organization
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary"
+                            hx-get="/gui/admins/form-cancel"
+                            hx-target="#admin-add-form-container"
+                            hx-swap="innerHTML">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+            <div class="form-text mt-2">
+                Super-admins already have access to every organization and do not need a membership.
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}

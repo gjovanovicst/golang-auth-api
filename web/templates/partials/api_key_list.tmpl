@@ -50,8 +50,12 @@
                             <span>{{.AppName}}</span>
                             <br>
                             <small class="text-muted">{{.TenantName}}</small>
+                            {{else if .OrganizationName}}
+                            <span class="small">Organization</span>
+                            <br>
+                            <small class="text-muted">{{.OrganizationName}}</small>
                             {{else}}
-                            <span class="text-muted">-</span>
+                            <span class="text-muted">Global</span>
                             {{end}}
                         </td>
                         <td>

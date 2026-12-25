@@ -1,0 +1,68 @@
+{{define "org_admin_list"}}
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        {{if .Admins}}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="">
+                    <tr>
+                        <th class="ps-3">Admin</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Added</th>
+                        <th class="pe-3 text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Admins}}
+                    <tr>
+                        <td class="ps-3">
+                            <span class="fw-semibold">{{.Username}}</span>
+                            {{if eq .AdminID.String $.CurrentAdminID}}<span class="badge bg-info bg-opacity-10 text-info ms-1">you</span>{{end}}
+                            {{if .IsSuperAdmin}}<span class="badge bg-danger bg-opacity-10 text-danger ms-1">super</span>{{end}}
+                        </td>
+                        <td><small class="text-muted">{{.Email}}</small></td>
+                        <td>
+                            {{if eq .Role "owner"}}
+                            <span class="badge bg-primary bg-opacity-10 text-primary"><i class="bi bi-star-fill me-1"></i>Owner</span>
+                            {{else}}
+                            <span class="badge bg-secondary bg-opacity-10 text-secondary"><i class="bi bi-person me-1"></i>Admin</span>
+                            {{end}}
+                        </td>
+                        <td><small class="text-muted" title="{{formatDateTimeFull .MembershipFrom}}">{{timeAgo .MembershipFrom}}</small></td>
+                        <td class="pe-3 text-end">
+                            <form class="d-inline-flex align-items-center gap-1"
+                                  hx-put="/gui/admins/{{.AdminID}}/role"
+                                  hx-target="#admin-action-result"
+                                  hx-swap="innerHTML">
+                                <select class="form-select form-select-sm" name="role" aria-label="Role for {{.Username}}">
+                                    <option value="admin" {{if eq .Role "admin"}}selected{{end}}>Admin</option>
+                                    <option value="owner" {{if eq .Role "owner"}}selected{{end}}>Owner</option>
+                                </select>
+                                <button type="submit" class="btn btn-outline-primary btn-sm" title="Save role">
+                                    <i class="bi bi-check-lg"></i>
+                                </button>
+                            </form>
+                            <button class="btn btn-outline-danger btn-sm ms-1"
+                                    hx-delete="/gui/admins/{{.AdminID}}"
+                                    hx-target="#admin-action-result"
+                                    hx-swap="innerHTML"
+                                    hx-confirm="Remove {{.Username}} from {{$.Organization.Name}}?"
+                                    title="Remove from organization">
+                                <i class="bi bi-person-dash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+        {{else}}
+        <div class="card-body text-center py-5 text-muted">
+            <i class="bi bi-people fs-1"></i>
+            <p class="mt-2 mb-0">No organization admins yet. Create one or add an existing admin above.</p>
+        </div>
+        {{end}}
+    </div>
+</div>
+{{end}}

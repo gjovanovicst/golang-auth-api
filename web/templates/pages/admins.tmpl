@@ -1,0 +1,62 @@
+{{define "admins"}}
+{{template "base" .}}
+{{end}}
+
+{{define "title"}}Organization Admins{{end}}
+
+{{define "content"}}
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h4 class="mb-0 fw-bold">
+        <i class="bi bi-person-gear me-2"></i>Organization Admins
+    </h4>
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary btn-sm"
+                hx-get="/gui/admins/new"
+                hx-target="#admin-form-container"
+                hx-swap="innerHTML">
+            <i class="bi bi-person-plus me-1"></i>Create Admin
+        </button>
+        <button class="btn btn-outline-primary btn-sm"
+                hx-get="/gui/admins/add"
+                hx-target="#admin-add-form-container"
+                hx-swap="innerHTML">
+            <i class="bi bi-person-check me-1"></i>Add Existing Admin
+        </button>
+    </div>
+</div>
+
+<!-- Active organization selector (sets gui_active_org) -->
+<div id="org-switcher"
+     hx-get="/gui/org-switcher"
+     hx-trigger="load"
+     hx-target="this"
+     hx-swap="innerHTML"></div>
+
+<p class="text-muted small mb-3">
+    Manage who can access <strong>{{.Data.ActiveOrgName}}</strong>. Organization
+    <strong>owners</strong> can manage these memberships; organization <strong>admins</strong>
+    can manage the organization's tenants, applications, users, keys, logs and other resources
+    but not its admin list. Super-admins always have access to every organization.
+</p>
+
+<div id="admin-action-result"></div>
+
+<!-- Form containers (populated by HTMX) -->
+<div id="admin-form-container" class="mb-3"></div>
+<div id="admin-add-form-container" class="mb-3"></div>
+
+<!-- Organization admin table (loaded via HTMX) -->
+<div id="admin-list"
+     hx-get="/gui/admins/list"
+     hx-trigger="load, adminListRefresh from:body"
+     hx-swap="innerHTML">
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-4">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2 mb-0 text-muted small">Loading organization admins...</p>
+        </div>
+    </div>
+</div>
+{{end}}

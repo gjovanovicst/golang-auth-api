@@ -609,6 +609,10 @@ func main() {
 		adminRoutes.GET("/organizations/:id", adminHandler.GetOrganization)
 		adminRoutes.PUT("/organizations/:id", adminHandler.UpdateOrganization)
 		adminRoutes.DELETE("/organizations/:id", adminHandler.DeleteOrganization)
+		adminRoutes.GET("/organizations/:id/admins", adminHandler.ListOrganizationAdmins)
+		adminRoutes.POST("/organizations/:id/admins", adminHandler.CreateOrganizationAdmin)
+		adminRoutes.PUT("/organizations/:id/admins/:admin_id", adminHandler.UpdateOrganizationAdmin)
+		adminRoutes.DELETE("/organizations/:id/admins/:admin_id", adminHandler.DeleteOrganizationAdmin)
 		adminRoutes.POST("/tenants", adminHandler.CreateTenant)
 		adminRoutes.GET("/tenants", adminHandler.ListTenants)
 		adminRoutes.POST("/apps", adminHandler.CreateApp)
@@ -766,6 +770,17 @@ func main() {
 			guiAuth.PUT("/organizations/:id", guiHandler.OrganizationUpdate)
 			guiAuth.GET("/organizations/:id/delete", guiHandler.OrganizationDeleteConfirm)
 			guiAuth.DELETE("/organizations/:id", guiHandler.OrganizationDelete)
+
+			// Organization admin membership management
+			guiAuth.GET("/admins", guiHandler.AdminsPage)
+			guiAuth.GET("/admins/list", guiHandler.AdminList)
+			guiAuth.GET("/admins/new", guiHandler.AdminCreateForm)
+			guiAuth.POST("/admins", guiHandler.AdminCreate)
+			guiAuth.GET("/admins/add", guiHandler.AdminAddForm)
+			guiAuth.POST("/admins/add", guiHandler.AdminAdd)
+			guiAuth.GET("/admins/form-cancel", guiHandler.AdminFormCancel)
+			guiAuth.PUT("/admins/:admin_id/role", guiHandler.AdminUpdateRole)
+			guiAuth.DELETE("/admins/:admin_id", guiHandler.AdminRemove)
 
 			// Tenant management
 			guiAuth.GET("/tenants", guiHandler.TenantPage)

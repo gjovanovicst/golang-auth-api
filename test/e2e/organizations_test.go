@@ -4,6 +4,8 @@ package e2e
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -25,6 +27,12 @@ func adminCall(t *testing.T, method, path string, payload any) (int, map[string]
 // X-Organization-ID scope header.
 func adminCallWithOrg(t *testing.T, method, path string, payload any, organizationID string) (int, map[string]any) {
 	t.Helper()
+	return adminCallWithKey(t, method, path, payload, os.Getenv("ADMIN_API_KEY"), organizationID)
+}
+
+// adminCallWithKey performs an admin API request with an explicit admin API key.
+func adminCallWithKey(t *testing.T, method, path string, payload any, apiKey, organizationID string) (int, map[string]any) {
+	t.Helper()
 
 	var body io.Reader
 	if payload != nil {
@@ -39,7 +47,7 @@ func adminCallWithOrg(t *testing.T, method, path string, payload any, organizati
 	if err != nil {
 		t.Fatalf("build %s %s: %v", method, path, err)
 	}
-	req.Header.Set("X-Admin-API-Key", os.Getenv("ADMIN_API_KEY"))
+	req.Header.Set("X-Admin-API-Key", apiKey)
 	if organizationID != "" {
 		req.Header.Set("X-Organization-ID", organizationID)
 	}
@@ -257,6 +265,99 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 	}
 	if status, _ := adminCallWithOrg(t, http.MethodPost, "/admin/apps/"+defaultAppID+"/oauth-config", map[string]any{}, orgID); status != http.StatusNotFound {
 		t.Fatalf("OAuth config of another organization's app should be 404, got %d", status)
+	}
+
+	// Organization admin membership: a super-admin creates a non-super org owner;
+	// the sole owner cannot be removed; the membership is listed.
+	adminSuffix := strings.ToLower(strings.ReplaceAll(uuid.NewString(), "-", ""))[:8]
+	orgAdminUsername := "e2eorgadmin" + adminSuffix
+	orgAdminEmail := orgAdminUsername + "@example.com"
+	status, orgAdminBody := adminCall(t, http.MethodPost, "/admin/organizations/"+orgID+"/admins", map[string]any{
+		"username": orgAdminUsername,
+		"email":    orgAdminEmail,
+		"password": "OrgAdmin!Pass12345",
+		"role":     "owner",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("create org admin: status %d, body %v", status, orgAdminBody)
+	}
+	orgAdminID, _ := orgAdminBody["admin_id"].(string)
+	if orgAdminID == "" || orgAdminBody["role"] != "owner" || orgAdminBody["is_super_admin"] != false {
+		t.Fatalf("unexpected org admin response: %v", orgAdminBody)
+	}
+	var orgAdminIsSuper bool
+	if err := db.Raw("SELECT is_super_admin FROM admin_accounts WHERE id = ?", orgAdminID).Scan(&orgAdminIsSuper).Error; err != nil {
+		t.Fatalf("read org admin super flag: %v", err)
+	}
+	if orgAdminIsSuper {
+		t.Fatalf("org admin must not be a super-admin in the database")
+	}
+	t.Cleanup(func() {
+		_ = db.Exec("DELETE FROM admin_org_memberships WHERE admin_id = ?", orgAdminID).Error
+		_ = db.Exec("DELETE FROM admin_accounts WHERE username = ?", orgAdminUsername).Error
+	})
+	if status, _ := adminCall(t, http.MethodDelete, "/admin/organizations/"+orgID+"/admins/"+orgAdminID, nil); status != http.StatusConflict {
+		t.Fatalf("removing the sole organization owner should be 409, got %d", status)
+	}
+	status, orgAdminsBody := adminCall(t, http.MethodGet, "/admin/organizations/"+orgID+"/admins", nil)
+	if status != http.StatusOK {
+		t.Fatalf("list org admins: status %d, body %v", status, orgAdminsBody)
+	}
+	if admins, _ := orgAdminsBody["admins"].([]any); len(admins) != 1 {
+		t.Fatalf("expected exactly one org admin membership, got %v", orgAdminsBody["admins"])
+	}
+
+	// An organization-bound admin key implicitly targets its organization, rejects a
+	// conflicting X-Organization-ID, and cannot use super-admin-only endpoints.
+	orgKey := "e2e-org-key-" + uuid.NewString()
+	keySum := sha256.Sum256([]byte(orgKey))
+	keyHash := hex.EncodeToString(keySum[:])
+	if err := db.Exec(`INSERT INTO api_keys (key_type, name, key_hash, key_prefix, key_suffix, scopes, organization_id, is_revoked) VALUES ('admin', ?, ?, 'e2eorg', 'key', '', ?, false)`,
+		"E2E org-bound key", keyHash, orgID).Error; err != nil {
+		t.Fatalf("insert org-bound admin key: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = db.Exec("DELETE FROM api_keys WHERE key_hash = ?", keyHash).Error
+	})
+	status, scopedTenantsBody := adminCallWithKey(t, http.MethodGet, "/admin/tenants?page=1&page_size=100", nil, orgKey, "")
+	if status != http.StatusOK {
+		t.Fatalf("org-bound key list tenants: status %d, body %v", status, scopedTenantsBody)
+	}
+	scopedTenants, _ := scopedTenantsBody["data"].([]any)
+	if len(scopedTenants) != 2 {
+		t.Fatalf("org-bound key should see exactly the 2 tenants of its organization, got %v", scopedTenants)
+	}
+	for _, raw := range scopedTenants {
+		tenant, _ := raw.(map[string]any)
+		if tenant["organization_id"] != orgID {
+			t.Fatalf("org-bound key leaked another organization's tenant: %v", tenant)
+		}
+	}
+	if status, _ := adminCallWithKey(t, http.MethodGet, "/admin/tenants", nil, orgKey, defaultOrganizationID); status != http.StatusBadRequest {
+		t.Fatalf("org-bound key with a conflicting organization header should be 400, got %d", status)
+	}
+	if status, _ := adminCallWithKey(t, http.MethodGet, "/admin/tenants", nil, orgKey, orgID); status != http.StatusOK {
+		t.Fatalf("org-bound key with its own organization header should be 200, got %d", status)
+	}
+	for _, testCase := range []struct {
+		method string
+		path   string
+		body   map[string]any
+	}{
+		{http.MethodGet, "/admin/organizations", nil},
+		{http.MethodPost, "/admin/rbac/permissions", map[string]any{"resource": "e2e", "action": "read"}},
+		{http.MethodPost, "/admin/email-types", map[string]any{"code": "e2e_type", "name": "E2E Type"}},
+		{http.MethodPost, "/admin/organizations/" + orgID + "/admins", map[string]any{"admin_id": orgAdminID, "role": "admin"}},
+	} {
+		if status, _ := adminCallWithKey(t, testCase.method, testCase.path, testCase.body, orgKey, ""); status != http.StatusForbidden {
+			t.Fatalf("org-bound key %s %s should be 403, got %d", testCase.method, testCase.path, status)
+		}
+	}
+	if status, _ := adminCallWithKey(t, http.MethodGet, "/admin/rbac/permissions", nil, orgKey, ""); status != http.StatusOK {
+		t.Fatalf("org-bound key should read the permissions registry, got %d", status)
+	}
+	if status, _ := adminCallWithKey(t, http.MethodGet, "/admin/email-types", nil, orgKey, ""); status != http.StatusOK {
+		t.Fatalf("org-bound key should read email types, got %d", status)
 	}
 
 	// Rename the organisation; the update is reflected in the response.

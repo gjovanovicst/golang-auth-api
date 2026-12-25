@@ -2544,7 +2544,7 @@ func (h *GUIHandler) ApiKeyList(c *gin.Context) {
 
 	keyType := c.Query("key_type")
 
-	keys, total, err := h.Repo.ListApiKeys(page, pageSize, keyType, guiActiveOrganizationID(c))
+	keys, total, err := h.Repo.ListApiKeys(page, pageSize, keyType, guiActiveOrganizationID(c), h.guiIsSuperAdmin(c))
 	if err != nil {
 		c.HTML(http.StatusInternalServerError, "api_key_list", gin.H{
 			"Keys":  nil,
@@ -2575,7 +2575,11 @@ func (h *GUIHandler) ApiKeyCreateForm(c *gin.Context) {
 	}
 
 	c.HTML(http.StatusOK, "api_key_form", gin.H{
-		"Apps": apps,
+		"Apps":          apps,
+		"IsSuperAdmin":  h.guiIsSuperAdmin(c),
+		"Organizations": h.repoAllOrganizations(),
+		"ActiveOrgID":   guiActiveOrganizationID(c),
+		"ActiveOrgName": activeOrganizationName(c),
 	})
 }
 
@@ -2599,6 +2603,44 @@ func (h *GUIHandler) ApiKeyCreate(c *gin.Context) {
 		c.String(http.StatusBadRequest,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid key type. Must be "admin" or "app".<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
+	}
+
+	// Admin keys may be bound to an organisation. A super-admin may create global keys
+	// (no organization_id) or bind a key to any existing organization; an org admin can
+	// only create a key bound to the active organization. App keys never carry an
+	// organization id (they are scoped through app_id).
+	organizationIDStr := strings.TrimSpace(c.PostForm("organization_id"))
+	var organizationID *uuid.UUID
+	if keyType == KeyTypeAdmin {
+		if h.guiIsSuperAdmin(c) {
+			if organizationIDStr != "" {
+				parsedOrgID, parseErr := uuid.Parse(organizationIDStr)
+				if parseErr != nil {
+					c.String(http.StatusBadRequest,
+						`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid organization ID.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+					return
+				}
+				if _, orgErr := h.Repo.GetOrganizationByID(parsedOrgID.String()); orgErr != nil {
+					c.String(http.StatusBadRequest,
+						`<div class="alert alert-danger alert-dismissible fade show" role="alert">Organization not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+					return
+				}
+				organizationID = &parsedOrgID
+			}
+		} else {
+			activeID := activeOrganizationID(c)
+			if activeID == uuid.Nil {
+				c.String(http.StatusBadRequest,
+					`<div class="alert alert-danger alert-dismissible fade show" role="alert">No active organization.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+				return
+			}
+			if organizationIDStr != "" && organizationIDStr != activeID.String() {
+				c.String(http.StatusBadRequest,
+					`<div class="alert alert-danger alert-dismissible fade show" role="alert">Organization-scoped admins can only create keys for their active organization.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+				return
+			}
+			organizationID = &activeID
+		}
 	}
 
 	// App keys require an application ID
@@ -2662,15 +2704,16 @@ func (h *GUIHandler) ApiKeyCreate(c *gin.Context) {
 
 	// Create the DB record
 	apiKey := &models.ApiKey{
-		KeyType:     keyType,
-		Name:        name,
-		Description: description,
-		Scopes:      scopes,
-		KeyHash:     keyHash,
-		KeyPrefix:   keyPrefix,
-		KeySuffix:   keySuffix,
-		AppID:       appID,
-		ExpiresAt:   expiresAt,
+		KeyType:        keyType,
+		Name:           name,
+		Description:    description,
+		Scopes:         scopes,
+		KeyHash:        keyHash,
+		KeyPrefix:      keyPrefix,
+		KeySuffix:      keySuffix,
+		AppID:          appID,
+		OrganizationID: organizationID,
+		ExpiresAt:      expiresAt,
 	}
 	if err := h.Repo.CreateApiKey(apiKey); err != nil {
 		c.String(http.StatusInternalServerError,
@@ -2682,13 +2725,20 @@ func (h *GUIHandler) ApiKeyCreate(c *gin.Context) {
 	c.Header("HX-Trigger", "apiKeyListRefresh")
 
 	// Render the "key created" partial with the raw key (shown once)
+	organizationName := ""
+	if organizationID != nil {
+		if org, orgErr := h.Repo.GetOrganizationByID(organizationID.String()); orgErr == nil {
+			organizationName = org.Name
+		}
+	}
 	c.HTML(http.StatusOK, "api_key_created", gin.H{
-		"RawKey":    rawKey,
-		"Name":      name,
-		"KeyType":   keyType,
-		"Scopes":    scopes,
-		"AppName":   appName,
-		"ExpiresAt": expiresAtDisplay,
+		"RawKey":           rawKey,
+		"Name":             name,
+		"KeyType":          keyType,
+		"Scopes":           scopes,
+		"AppName":          appName,
+		"OrganizationName": organizationName,
+		"ExpiresAt":        expiresAtDisplay,
 	})
 }
 
@@ -2738,7 +2788,7 @@ func (h *GUIHandler) ApiKeyRevoke(c *gin.Context) {
 	pageSize := 20
 	keyType := c.Query("key_type")
 
-	keys, total, err := h.Repo.ListApiKeys(page, pageSize, keyType, guiActiveOrganizationID(c))
+	keys, total, err := h.Repo.ListApiKeys(page, pageSize, keyType, guiActiveOrganizationID(c), h.guiIsSuperAdmin(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to refresh list.</div>`)
@@ -2803,7 +2853,7 @@ func (h *GUIHandler) ApiKeyDelete(c *gin.Context) {
 	pageSize := 20
 	keyType := c.Query("key_type")
 
-	keys, total, err := h.Repo.ListApiKeys(page, pageSize, keyType, guiActiveOrganizationID(c))
+	keys, total, err := h.Repo.ListApiKeys(page, pageSize, keyType, guiActiveOrganizationID(c), h.guiIsSuperAdmin(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to refresh list.</div>`)
@@ -3217,6 +3267,11 @@ func (h *GUIHandler) EmailServerCreate(c *gin.Context) {
 		}
 		appIDPtr = &appID
 	}
+	if appIDPtr == nil && !h.guiIsSuperAdmin(c) {
+		c.String(http.StatusForbidden,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Only super-admins can create global SMTP configuration.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 
 	smtpPort, _ := strconv.Atoi(smtpPortStr)
 	if smtpPort <= 0 {
@@ -3264,7 +3319,7 @@ func (h *GUIHandler) EmailServerEditForm(c *gin.Context) {
 	}
 
 	found, err := h.EmailService.GetServerConfigByID(id)
-	if err != nil || found == nil || !h.emailServerInActiveOrganization(c, found) {
+	if err != nil || found == nil || !h.canManageEmailServer(c, found) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">SMTP config not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
@@ -3307,7 +3362,7 @@ func (h *GUIHandler) EmailServerUpdate(c *gin.Context) {
 
 	// Get existing config to preserve password if not provided
 	existing, err := h.EmailService.GetServerConfigByID(id)
-	if err != nil || existing == nil || !h.emailServerInActiveOrganization(c, existing) {
+	if err != nil || existing == nil || !h.canManageEmailServer(c, existing) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">SMTP config not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
@@ -3346,6 +3401,11 @@ func (h *GUIHandler) EmailServerUpdate(c *gin.Context) {
 			return
 		}
 		appIDPtr = &appID
+	}
+	if appIDPtr == nil && !h.guiIsSuperAdmin(c) {
+		c.String(http.StatusForbidden,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Only super-admins can manage global SMTP configuration.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
 	}
 
 	smtpPort, _ := strconv.Atoi(smtpPortStr)
@@ -3402,7 +3462,7 @@ func (h *GUIHandler) EmailServerDeleteConfirm(c *gin.Context) {
 		return
 	}
 	config, err := h.EmailService.GetServerConfigByID(id)
-	if err != nil || config == nil || !h.emailServerInActiveOrganization(c, config) {
+	if err != nil || config == nil || !h.canManageEmailServer(c, config) {
 		c.String(http.StatusNotFound,
 			`<div class="modal-body"><div class="alert alert-danger">SMTP config not found.</div></div>`)
 		return
@@ -3427,7 +3487,7 @@ func (h *GUIHandler) EmailServerDelete(c *gin.Context) {
 	}
 
 	config, err := h.EmailService.GetServerConfigByID(id)
-	if err != nil || config == nil || !h.emailServerInActiveOrganization(c, config) {
+	if err != nil || config == nil || !h.canManageEmailServer(c, config) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger">SMTP config not found.</div>`)
 		return
@@ -3469,7 +3529,7 @@ func (h *GUIHandler) EmailServerSendTest(c *gin.Context) {
 		return
 	}
 	config, err := h.EmailService.GetServerConfigByID(configID)
-	if err != nil || config == nil || !h.emailServerInActiveOrganization(c, config) {
+	if err != nil || config == nil || !h.canManageEmailServer(c, config) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show mb-0" role="alert"><i class="bi bi-exclamation-triangle me-2"></i>SMTP config not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
@@ -3748,6 +3808,12 @@ func (h *GUIHandler) EmailTemplateCreate(c *gin.Context) {
 		}
 	}
 
+	if appIDStr == "" && !h.guiIsSuperAdmin(c) {
+		c.String(http.StatusForbidden,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Only super-admins can create global email templates.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
+
 	tmpl := &models.EmailTemplate{
 		Name:           name,
 		Subject:        subject,
@@ -3803,7 +3869,7 @@ func (h *GUIHandler) EmailTemplateEditForm(c *gin.Context) {
 	}
 
 	tmpl, err := h.EmailService.GetTemplateByID(id)
-	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
+	if err != nil || tmpl == nil || !h.canManageEmailTemplate(c, tmpl) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Template not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
@@ -3855,7 +3921,7 @@ func (h *GUIHandler) EmailTemplateUpdate(c *gin.Context) {
 	}
 
 	tmpl, err := h.EmailService.GetTemplateByID(id)
-	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
+	if err != nil || tmpl == nil || !h.canManageEmailTemplate(c, tmpl) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Template not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
@@ -3935,7 +4001,7 @@ func (h *GUIHandler) EmailTemplateDeleteConfirm(c *gin.Context) {
 	}
 
 	tmpl, err := h.EmailService.GetTemplateByID(id)
-	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
+	if err != nil || tmpl == nil || !h.canManageEmailTemplate(c, tmpl) {
 		c.String(http.StatusNotFound,
 			`<div class="modal-body"><div class="alert alert-danger">Template not found.</div></div>`)
 		return
@@ -3959,7 +4025,7 @@ func (h *GUIHandler) EmailTemplateDelete(c *gin.Context) {
 		return
 	}
 	tmpl, err := h.EmailService.GetTemplateByID(id)
-	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
+	if err != nil || tmpl == nil || !h.canManageEmailTemplate(c, tmpl) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger">Template not found.</div>`)
 		return
@@ -3988,7 +4054,7 @@ func (h *GUIHandler) EmailTemplateResetConfirm(c *gin.Context) {
 	}
 
 	tmpl, err := h.EmailService.GetTemplateByID(id)
-	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
+	if err != nil || tmpl == nil || !h.canManageEmailTemplate(c, tmpl) {
 		c.String(http.StatusNotFound,
 			`<div class="modal-body"><div class="alert alert-danger">Template not found.</div></div>`)
 		return
@@ -4019,7 +4085,7 @@ func (h *GUIHandler) EmailTemplateReset(c *gin.Context) {
 		return
 	}
 	tmpl, err := h.EmailService.GetTemplateByID(id)
-	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
+	if err != nil || tmpl == nil || !h.canManageEmailTemplate(c, tmpl) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger">Template not found.</div>`)
 		return

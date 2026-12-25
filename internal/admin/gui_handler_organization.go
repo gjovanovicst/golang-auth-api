@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/gjovanovicst/auth_api/web"
+	"github.com/google/uuid"
 )
 
 // OrgSwitcher renders the active-organization selector shown on the Tenants and
@@ -16,7 +17,19 @@ import (
 // page; the server validates the value on every request.
 // GET /gui/org-switcher
 func (h *GUIHandler) OrgSwitcher(c *gin.Context) {
-	organizations, err := h.Repo.ListAllOrganizations()
+	var organizations []models.Organization
+	var err error
+	if h.guiIsSuperAdmin(c) {
+		organizations, err = h.Repo.ListAllOrganizations()
+	} else {
+		adminID, parseErr := uuid.Parse(getAdminID(c))
+		if parseErr != nil {
+			c.String(http.StatusForbidden,
+				`<div class="alert alert-danger small">No organization membership.</div>`)
+			return
+		}
+		organizations, err = h.Repo.ListOrganizationsForAdmin(adminID)
+	}
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger small">Failed to load organizations.</div>`)

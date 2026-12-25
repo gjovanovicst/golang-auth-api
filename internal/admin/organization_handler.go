@@ -34,6 +34,9 @@ func organizationResponse(organization *models.Organization, tenantCount int64) 
 // @Security AdminApiKey
 // @Router /admin/organizations [post]
 func (h *Handler) CreateOrganization(c *gin.Context) {
+	if !h.requireSuperAdmin(c) {
+		return
+	}
 	var req dto.CreateOrganizationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})
@@ -70,6 +73,9 @@ func (h *Handler) CreateOrganization(c *gin.Context) {
 // @Security AdminApiKey
 // @Router /admin/organizations [get]
 func (h *Handler) ListOrganizations(c *gin.Context) {
+	if !h.requireSuperAdmin(c) {
+		return
+	}
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	if page < 1 {
 		page = 1
@@ -119,6 +125,9 @@ func (h *Handler) ListOrganizations(c *gin.Context) {
 // @Security AdminApiKey
 // @Router /admin/organizations/{id} [get]
 func (h *Handler) GetOrganization(c *gin.Context) {
+	if !h.requireSuperAdmin(c) {
+		return
+	}
 	organization, err := h.Repo.GetOrganizationByID(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Organization not found"})
@@ -147,6 +156,9 @@ func (h *Handler) GetOrganization(c *gin.Context) {
 // @Security AdminApiKey
 // @Router /admin/organizations/{id} [put]
 func (h *Handler) UpdateOrganization(c *gin.Context) {
+	if !h.requireSuperAdmin(c) {
+		return
+	}
 	var req dto.UpdateOrganizationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})
@@ -191,6 +203,9 @@ func (h *Handler) UpdateOrganization(c *gin.Context) {
 // @Security AdminApiKey
 // @Router /admin/organizations/{id} [delete]
 func (h *Handler) DeleteOrganization(c *gin.Context) {
+	if !h.requireSuperAdmin(c) {
+		return
+	}
 	organization, err := h.Repo.GetOrganizationByID(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Organization not found"})

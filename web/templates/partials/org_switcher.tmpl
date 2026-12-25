@@ -1,0 +1,14 @@
+{{define "org_switcher"}}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <label for="activeOrgSelect" class="form-label mb-0 small text-muted text-nowrap">
+        <i class="bi bi-buildings me-1"></i>Organization:
+    </label>
+    <select class="form-select form-select-sm" id="activeOrgSelect" style="max-width: 320px;"
+            onchange="document.cookie='gui_active_org='+encodeURIComponent(this.value)+'; path=/; max-age=2592000'; window.location.reload();">
+        {{range .Organizations}}
+        <option value="{{.ID}}" {{if eq (printf "%s" .ID) $.ActiveOrganizationID}}selected{{end}}>{{.Name}}</option>
+        {{end}}
+    </select>
+    <span class="small text-muted">Tenants and applications are filtered by this organization.</span>
+</div>
+{{end}}

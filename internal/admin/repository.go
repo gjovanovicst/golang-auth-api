@@ -114,16 +114,26 @@ func (r *Repository) GetTenantByID(id string) (*models.Tenant, error) {
 	return &tenant, nil
 }
 
-func (r *Repository) ListTenants(page, pageSize int) ([]models.Tenant, int64, error) {
+// ListTenants returns paginated tenants. When organizationID is non-empty, only tenants
+// owned by that organization are returned.
+func (r *Repository) ListTenants(page, pageSize int, organizationID string) ([]models.Tenant, int64, error) {
 	var tenants []models.Tenant
 	var total int64
 
-	if err := r.DB.Model(&models.Tenant{}).Count(&total).Error; err != nil {
+	countQuery := r.DB.Model(&models.Tenant{})
+	if organizationID != "" {
+		countQuery = countQuery.Where("organization_id = ?", organizationID)
+	}
+	if err := countQuery.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
 	offset := (page - 1) * pageSize
-	if err := r.DB.Limit(pageSize).Offset(offset).Order("created_at desc").Find(&tenants).Error; err != nil {
+	query := r.DB.Model(&models.Tenant{})
+	if organizationID != "" {
+		query = query.Where("organization_id = ?", organizationID)
+	}
+	if err := query.Limit(pageSize).Offset(offset).Order("created_at desc").Find(&tenants).Error; err != nil {
 		return nil, 0, err
 	}
 
@@ -142,26 +152,33 @@ type TenantListItem struct {
 }
 
 // ListTenantsWithAppCount returns paginated tenants with their application counts.
-func (r *Repository) ListTenantsWithAppCount(page, pageSize int) ([]TenantListItem, int64, error) {
+// When organizationID is non-empty, only tenants owned by that organization are returned.
+func (r *Repository) ListTenantsWithAppCount(page, pageSize int, organizationID string) ([]TenantListItem, int64, error) {
 	var total int64
-	if err := r.DB.Model(&models.Tenant{}).Count(&total).Error; err != nil {
+	countQuery := r.DB.Model(&models.Tenant{})
+	if organizationID != "" {
+		countQuery = countQuery.Where("organization_id = ?", organizationID)
+	}
+	if err := countQuery.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
 	var items []TenantListItem
 	offset := (page - 1) * pageSize
 
-	err := r.DB.Model(&models.Tenant{}).
+	query := r.DB.Model(&models.Tenant{}).
 		Select("tenants.id, tenants.organization_id, COALESCE(organizations.name, '') AS organization_name, tenants.name, tenants.created_at, tenants.updated_at, COUNT(applications.id) as app_count").
 		Joins("LEFT JOIN organizations ON organizations.id = tenants.organization_id").
 		Joins("LEFT JOIN applications ON applications.tenant_id = tenants.id").
 		Group("tenants.id, organizations.name").
 		Order("tenants.created_at desc").
 		Limit(pageSize).
-		Offset(offset).
-		Scan(&items).Error
+		Offset(offset)
+	if organizationID != "" {
+		query = query.Where("tenants.organization_id = ?", organizationID)
+	}
 
-	if err != nil {
+	if err := query.Scan(&items).Error; err != nil {
 		return nil, 0, err
 	}
 
@@ -300,11 +317,16 @@ type AppListItem struct {
 }
 
 // ListAppsWithDetails returns paginated applications with tenant name and OAuth config count.
-// If tenantID is non-empty, results are filtered to that tenant.
-func (r *Repository) ListAppsWithDetails(page, pageSize int, tenantID string) ([]AppListItem, int64, error) {
+// If tenantID is non-empty, results are filtered to that tenant. If organizationID is
+// non-empty, results are filtered to applications of tenants owned by that organization.
+func (r *Repository) ListAppsWithDetails(page, pageSize int, tenantID string, organizationID string) ([]AppListItem, int64, error) {
 	var total int64
 
 	countQuery := r.DB.Model(&models.Application{})
+	if organizationID != "" {
+		countQuery = countQuery.Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+			Where("tenants.organization_id = ?", organizationID)
+	}
 	if tenantID != "" {
 		countQuery = countQuery.Where("applications.tenant_id = ?", tenantID)
 	}
@@ -330,6 +352,9 @@ func (r *Repository) ListAppsWithDetails(page, pageSize int, tenantID string) ([
 		Limit(pageSize).
 		Offset(offset)
 
+	if organizationID != "" {
+		query = query.Where("tenants.organization_id = ?", organizationID)
+	}
 	if tenantID != "" {
 		query = query.Where("applications.tenant_id = ?", tenantID)
 	}
@@ -339,6 +364,42 @@ func (r *Repository) ListAppsWithDetails(page, pageSize int, tenantID string) ([
 	}
 
 	return items, total, nil
+}
+
+// ListTenantsByOrganization returns every tenant owned by one organization, for scoped
+// selectors and forms.
+func (r *Repository) ListTenantsByOrganization(organizationID string) ([]models.Tenant, error) {
+	var tenants []models.Tenant
+	if err := r.DB.Where("organization_id = ?", organizationID).Order("name asc").Find(&tenants).Error; err != nil {
+		return nil, err
+	}
+	return tenants, nil
+}
+
+// TenantBelongsToOrganization reports whether a tenant is owned by the organization.
+func (r *Repository) TenantBelongsToOrganization(tenantID, organizationID string) (bool, error) {
+	var count int64
+	err := r.DB.Model(&models.Tenant{}).
+		Where("id = ? AND organization_id = ?", tenantID, organizationID).
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+// AppBelongsToOrganization reports whether an application belongs to a tenant owned by
+// the organization.
+func (r *Repository) AppBelongsToOrganization(appID, organizationID string) (bool, error) {
+	var count int64
+	err := r.DB.Model(&models.Application{}).
+		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("applications.id = ? AND tenants.organization_id = ?", appID, organizationID).
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
 }
 
 // BruteForceAppSettings holds per-application brute-force override values.

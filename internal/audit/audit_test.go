@@ -91,6 +91,25 @@ func TestAdminActionDefaultsForAPIAndGlobalOperations(t *testing.T) {
 	}
 }
 
+func TestAdminActionIncludesActiveOrganization(t *testing.T) {
+	entries := captureEntries(t)
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/admin/tenants", nil)
+	organizationID := uuid.New()
+	c.Set(web.ActiveOrganizationIDKey, organizationID)
+	appID := uuid.New()
+
+	AdminAction(c, "tenant.create", appID, "/admin/tenants", nil)
+
+	if len(*entries) != 1 {
+		t.Fatalf("expected one entry, got %d", len(*entries))
+	}
+	if (*entries)[0].details["organization_id"] != organizationID.String() {
+		t.Fatalf("organization_id detail: %v", (*entries)[0].details["organization_id"])
+	}
+}
+
 func TestAdminMutationMiddlewareAuditsEachArea(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	appID := uuid.New()

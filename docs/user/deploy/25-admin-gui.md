@@ -58,13 +58,30 @@ cannot be moved between organizations. The migration creates one organization pe
 tenant (the default tenant keeps the well-known default organization id) and every admin
 account becomes a super-admin; the **Organizations** page and the admin API
 `/admin/organizations` list, create, update and delete organizations. A tenant created
-without an explicit organization (the admin API `organization_id` field or the tenant
-create form) uses the default organization. An organization can only be deleted when it
-owns no tenants.
+without an explicit organization in the admin API (`organization_id`) uses the default
+organization. An organization can only be deleted when it owns no tenants.
 
-Org-scoped admin accounts, teams, org-level user identities and SCIM follow later in
-v2.0; until they land every authenticated admin remains a super-admin with the same access
-as before. The full design is in the [v2.0 tenancy design](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/design/v2-tenancy.md).
+The **Tenants** and **Applications** pages have an **Organization** selector. The selected
+organization is remembered in the `gui_active_org` cookie (falling back to the default
+organization when it is stale or unknown), the pages and forms are filtered by it, and a
+tenant or application of another organization answers 404 even when its URL is opened
+directly. New tenants and applications are created in the active organization. The
+organization action on the Organizations page switches the active organization and opens
+its tenants.
+
+The admin API applies the same scope when the optional `X-Organization-ID` header is sent:
+`GET/POST /admin/tenants`, `POST /admin/apps` and `GET /admin/apps/{id}` honour it, a
+tenant created under the header inherits that organization, an `organization_id` in the
+request body that conflicts with the header is rejected, and a cross-organization app or
+tenant answers 404/400. `ADMIN_ACTION` audit entries carry `organization_id` when the
+request has an active organization.
+
+This is an incremental step: the other admin pages (users, roles, email, webhooks, OIDC,
+API keys, IP rules, logs, settings) still show their global data, and **admin accounts are
+all super-admins**; org-scoped admin accounts, teams, org-level user identities and SCIM
+follow later in v2.0 (manually demoted admin accounts only reach logout and My Account
+until the remaining surfaces are scoped). The full design is in the
+[v2.0 tenancy design](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/design/v2-tenancy.md).
 
 Two pages are reachable from the email area rather than the sidebar:
 

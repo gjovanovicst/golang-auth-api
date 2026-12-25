@@ -45,6 +45,7 @@ func GUIAuthMiddleware(sessionValidator web.SessionValidator) gin.HandlerFunc {
 		c.Set(web.GUIAdminIDKey, account.ID.String())
 		c.Set(web.GUIAdminUsernameKey, account.Username)
 		c.Set(web.GUISessionIDKey, sessionID)
+		c.Set(web.GUISuperAdminKey, account.IsSuperAdmin)
 
 		c.Next()
 	}

@@ -1,0 +1,64 @@
+package admin
+
+import (
+	"github.com/gin-gonic/gin"
+	"github.com/gjovanovicst/auth_api/pkg/models"
+	"github.com/gjovanovicst/auth_api/web"
+	"github.com/google/uuid"
+)
+
+// activeOrganizationID returns the organization resolved by the admin organisation
+// middleware. It is uuid.Nil when an admin API request carried no X-Organization-ID
+// (global super-admin scope).
+func activeOrganizationID(c *gin.Context) uuid.UUID {
+	if raw, ok := c.Get(web.ActiveOrganizationIDKey); ok {
+		if organizationID, ok := raw.(uuid.UUID); ok {
+			return organizationID
+		}
+	}
+	return uuid.Nil
+}
+
+// activeOrganizationIDString returns the active organization as a string, or "" for the
+// unscoped (global) admin API scope.
+func activeOrganizationIDString(c *gin.Context) string {
+	organizationID := activeOrganizationID(c)
+	if organizationID == uuid.Nil {
+		return ""
+	}
+	return organizationID.String()
+}
+
+func activeOrganizationName(c *gin.Context) string {
+	if raw, ok := c.Get(web.ActiveOrganizationNameKey); ok {
+		if name, ok := raw.(string); ok {
+			return name
+		}
+	}
+	return ""
+}
+
+// guiActiveOrganizationID returns the active GUI organization, falling back to the
+// default organization if the middleware did not run (defensive; every guiAuth route runs
+// GUIOrgMiddleware).
+func guiActiveOrganizationID(c *gin.Context) string {
+	if organizationID := activeOrganizationIDString(c); organizationID != "" {
+		return organizationID
+	}
+	return models.DefaultOrganizationID
+}
+
+// tenantInActiveOrganization reports whether a tenant belongs to the active GUI
+// organization. Unknown ids and tenants of other organizations both return false so
+// callers answer 404.
+func (h *GUIHandler) tenantInActiveOrganization(c *gin.Context, tenantID string) bool {
+	belongs, err := h.Repo.TenantBelongsToOrganization(tenantID, guiActiveOrganizationID(c))
+	return err == nil && belongs
+}
+
+// appInActiveOrganization reports whether an application belongs to a tenant of the
+// active GUI organization.
+func (h *GUIHandler) appInActiveOrganization(c *gin.Context, appID string) bool {
+	belongs, err := h.Repo.AppBelongsToOrganization(appID, guiActiveOrganizationID(c))
+	return err == nil && belongs
+}

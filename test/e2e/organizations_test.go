@@ -11,10 +11,19 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // adminCall performs an admin API request with the static ADMIN_API_KEY.
 func adminCall(t *testing.T, method, path string, payload any) (int, map[string]any) {
+	t.Helper()
+	return adminCallWithOrg(t, method, path, payload, "")
+}
+
+// adminCallWithOrg performs an admin API request and optionally sets the
+// X-Organization-ID scope header.
+func adminCallWithOrg(t *testing.T, method, path string, payload any, organizationID string) (int, map[string]any) {
 	t.Helper()
 
 	var body io.Reader
@@ -31,6 +40,9 @@ func adminCall(t *testing.T, method, path string, payload any) (int, map[string]
 		t.Fatalf("build %s %s: %v", method, path, err)
 	}
 	req.Header.Set("X-Admin-API-Key", os.Getenv("ADMIN_API_KEY"))
+	if organizationID != "" {
+		req.Header.Set("X-Organization-ID", organizationID)
+	}
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -126,6 +138,53 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 		t.Fatalf("deleting an organization with tenants: expected 409, got %d", status)
 	}
 
+	// With X-Organization-ID set, a tenant created without organization_id inherits the
+	// active organization.
+	status, tenant2Body := adminCallWithOrg(t, http.MethodPost, "/admin/tenants", map[string]any{
+		"name": "E2E Tenant Two for " + orgName,
+	}, orgID)
+	if status != http.StatusCreated {
+		t.Fatalf("create tenant with organization header: status %d, body %v", status, tenant2Body)
+	}
+	tenant2ID, _ := tenant2Body["id"].(string)
+	if tenant2ID == "" || tenant2Body["organization_id"] != orgID {
+		t.Fatalf("tenant must inherit the active organization: %v", tenant2Body)
+	}
+
+	// Listing tenants under the header returns only that organization's tenants.
+	status, listBody := adminCallWithOrg(t, http.MethodGet, "/admin/tenants?page=1&page_size=100", nil, orgID)
+	if status != http.StatusOK {
+		t.Fatalf("list tenants with organization header: status %d, body %v", status, listBody)
+	}
+	listed, _ := listBody["data"].([]any)
+	if len(listed) != 2 {
+		t.Fatalf("expected exactly the 2 tenants of the new organization, got %v", listed)
+	}
+	for _, raw := range listed {
+		tenant, _ := raw.(map[string]any)
+		if tenant["organization_id"] != orgID {
+			t.Fatalf("tenant list leaked another organization's tenant: %v", tenant)
+		}
+	}
+
+	// Application endpoints respect the organization scope: the default app is invisible
+	// from the new organization but visible under its own organization.
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/apps/"+defaultAppID, nil, orgID); status != http.StatusNotFound {
+		t.Fatalf("app of another organization should be 404, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/apps/"+defaultAppID, nil, defaultOrganizationID); status != http.StatusOK {
+		t.Fatalf("app in the active organization should be 200, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodPost, "/admin/apps", map[string]any{
+		"tenant_id": defaultTenant,
+		"name":      "E2E App in wrong organization",
+	}, orgID); status != http.StatusBadRequest {
+		t.Fatalf("creating an app for another organization's tenant should be 400, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/tenants", nil, uuid.NewString()); status != http.StatusBadRequest {
+		t.Fatalf("unknown organization header should be 400, got %d", status)
+	}
+
 	// Rename the organisation; the update is reflected in the response.
 	status, orgBody = adminCall(t, http.MethodPut, "/admin/organizations/"+orgID, map[string]any{
 		"name":        orgName + " renamed",
@@ -135,10 +194,12 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 		t.Fatalf("update organization: status %d, body %v", status, orgBody)
 	}
 
-	// Remove the test tenant (the admin API has no tenant delete endpoint yet), then the
+	// Remove the test tenants (the admin API has no tenant delete endpoint yet), then the
 	// organisation can be deleted.
-	if err := db.Exec("DELETE FROM tenants WHERE id = ?", tenantID).Error; err != nil {
-		t.Fatalf("delete test tenant: %v", err)
+	for _, id := range []string{tenantID, tenant2ID} {
+		if err := db.Exec("DELETE FROM tenants WHERE id = ?", id).Error; err != nil {
+			t.Fatalf("delete test tenant %s: %v", id, err)
+		}
 	}
 	if status, body := adminCall(t, http.MethodDelete, "/admin/organizations/"+orgID, nil); status != http.StatusNoContent {
 		t.Fatalf("delete empty organization: status %d, body %v", status, body)

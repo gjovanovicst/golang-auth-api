@@ -595,6 +595,8 @@ func main() {
 	// Remove the general AuthMiddleware and replace with AdminAuthMiddleware
 	// Admin routes shouldn't require user tokens, but a specific admin key
 	adminRoutes.Use(middleware.AdminAuthMiddleware(adminRepo))
+	// Optional X-Organization-ID scoping for tenancy endpoints (v2.0).
+	adminRoutes.Use(middleware.AdminOrgMiddleware(adminRepo))
 	// Record every successful admin mutation (ADMIN_ACTION) in the activity log.
 	adminRoutes.Use(audit.AdminMutationMiddleware())
 	{
@@ -741,6 +743,9 @@ func main() {
 		// Authenticated GUI routes
 		guiAuth := gui.Group("/")
 		guiAuth.Use(middleware.GUIAuthMiddleware(accountService))
+		// Resolve the active organization for the admin GUI (guarded super-admin only
+		// until the remaining admin surfaces are org-scoped).
+		guiAuth.Use(middleware.GUIOrgMiddleware(adminRepo))
 		guiAuth.Use(middleware.CSRFMiddleware(accountService))
 		// Record every successful GUI mutation (ADMIN_ACTION) in the activity log.
 		guiAuth.Use(audit.AdminMutationMiddleware())
@@ -751,6 +756,7 @@ func main() {
 			guiAuth.GET("/logout", guiHandler.Logout)
 
 			// Organisation management (v2.0)
+			guiAuth.GET("/org-switcher", guiHandler.OrgSwitcher)
 			guiAuth.GET("/organizations", guiHandler.OrganizationPage)
 			guiAuth.GET("/organizations/list", guiHandler.OrganizationList)
 			guiAuth.GET("/organizations/new", guiHandler.OrganizationCreateForm)
@@ -1045,6 +1051,7 @@ func main() {
 		// Admin OIDC client management (JSON API, protected by Admin API key)
 		adminOIDC := r.Group("/admin/oidc/apps/:id/clients")
 		adminOIDC.Use(middleware.AdminAuthMiddleware(adminRepo))
+		adminOIDC.Use(middleware.AdminOrgMiddleware(adminRepo))
 		adminOIDC.Use(audit.AdminMutationMiddleware())
 		{
 			adminOIDC.POST("", oidcHandler.AdminCreateClient)
@@ -1060,6 +1067,7 @@ func main() {
 		// Admin OIDC signing-key rotation (JSON API, protected by Admin API key)
 		adminOIDCKey := r.Group("/admin/oidc/apps/:id/signing-key")
 		adminOIDCKey.Use(middleware.AdminAuthMiddleware(adminRepo))
+		adminOIDCKey.Use(middleware.AdminOrgMiddleware(adminRepo))
 		adminOIDCKey.Use(audit.AdminMutationMiddleware())
 		{
 			adminOIDCKey.POST("/rotate", oidcHandler.AdminRotateSigningKey)

@@ -39,6 +39,11 @@
                             <small class="text-muted" title="{{formatDateTimeFull .UpdatedAt}}">{{timeAgo .UpdatedAt}}</small>
                         </td>
                         <td class="pe-3 text-end">
+                            <a class="btn btn-outline-secondary btn-sm me-1" href="/gui/tenants"
+                               onclick="document.cookie='gui_active_org={{.ID}}; path=/; max-age=2592000';"
+                               title="Open this organization's tenants">
+                                <i class="bi bi-building"></i>
+                            </a>
                             <button class="btn btn-outline-primary btn-sm me-1"
                                     hx-get="/gui/organizations/{{.ID}}/edit"
                                     hx-target="#organization-form-container"

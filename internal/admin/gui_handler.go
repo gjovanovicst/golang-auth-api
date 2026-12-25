@@ -294,7 +294,7 @@ func (h *GUIHandler) TenantList(c *gin.Context) {
 	}
 	pageSize := 10
 
-	tenants, total, err := h.Repo.ListTenantsWithAppCount(page, pageSize)
+	tenants, total, err := h.Repo.ListTenantsWithAppCount(page, pageSize, activeOrganizationIDString(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to load tenants.</div>`)
@@ -321,46 +321,26 @@ func (h *GUIHandler) TenantList(c *gin.Context) {
 // TenantCreateForm returns the empty create form HTML fragment for HTMX.
 // GET /gui/tenants/new
 func (h *GUIHandler) TenantCreateForm(c *gin.Context) {
-	organizations, err := h.Repo.ListAllOrganizations()
-	if err != nil {
-		c.String(http.StatusInternalServerError,
-			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to load organizations.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
-		return
+	organizationID := activeOrganizationID(c)
+	if organizationID == uuid.Nil {
+		organizationID = uuid.MustParse(models.DefaultOrganizationID)
 	}
-
-	type organizationOption struct {
-		ID   string
-		Name string
-	}
-	options := make([]organizationOption, 0, len(organizations))
-	for _, organization := range organizations {
-		options = append(options, organizationOption{
-			ID:   organization.ID.String(),
-			Name: organization.Name,
-		})
-	}
-
-	selectedOrganization := models.DefaultOrganizationID
-	foundDefault := false
-	for _, option := range options {
-		if option.ID == selectedOrganization {
-			foundDefault = true
-			break
+	organizationName := activeOrganizationName(c)
+	if organizationName == "" {
+		if organization, err := h.Repo.GetOrganizationByID(organizationID.String()); err == nil {
+			organizationName = organization.Name
 		}
-	}
-	if !foundDefault && len(options) > 0 {
-		selectedOrganization = options[0].ID
 	}
 
 	type formData struct {
-		ID             string
-		Name           string
-		OrganizationID string
-		Organizations  []organizationOption
+		ID               string
+		Name             string
+		OrganizationID   string
+		OrganizationName string
 	}
 	c.HTML(http.StatusOK, "tenant_form", formData{
-		OrganizationID: selectedOrganization,
-		Organizations:  options,
+		OrganizationID:   organizationID.String(),
+		OrganizationName: organizationName,
 	})
 }
 
@@ -374,15 +354,10 @@ func (h *GUIHandler) TenantCreate(c *gin.Context) {
 		return
 	}
 
-	organizationID := uuid.MustParse(models.DefaultOrganizationID)
-	if rawOrganizationID := strings.TrimSpace(c.PostForm("organization_id")); rawOrganizationID != "" {
-		parsed, parseErr := uuid.Parse(rawOrganizationID)
-		if parseErr != nil {
-			c.String(http.StatusBadRequest,
-				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid organization.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
-			return
-		}
-		organizationID = parsed
+	// The active organization (organization selector on the Tenants page) owns new tenants.
+	organizationID := activeOrganizationID(c)
+	if organizationID == uuid.Nil {
+		organizationID = uuid.MustParse(models.DefaultOrganizationID)
 	}
 	if _, orgErr := h.Repo.GetOrganizationByID(organizationID.String()); orgErr != nil {
 		c.String(http.StatusBadRequest,
@@ -406,6 +381,11 @@ func (h *GUIHandler) TenantCreate(c *gin.Context) {
 // GET /gui/tenants/:id/edit
 func (h *GUIHandler) TenantEditForm(c *gin.Context) {
 	id := c.Param("id")
+	if !h.tenantInActiveOrganization(c, id) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Tenant not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 	tenant, err := h.Repo.GetTenantByID(id)
 	if err != nil {
 		c.String(http.StatusNotFound,
@@ -442,6 +422,11 @@ func (h *GUIHandler) TenantUpdate(c *gin.Context) {
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Tenant name is required.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
+	if !h.tenantInActiveOrganization(c, id) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Tenant not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 
 	if err := h.Repo.UpdateTenant(id, name); err != nil {
 		c.String(http.StatusInternalServerError,
@@ -458,6 +443,11 @@ func (h *GUIHandler) TenantUpdate(c *gin.Context) {
 // GET /gui/tenants/:id/delete
 func (h *GUIHandler) TenantDeleteConfirm(c *gin.Context) {
 	id := c.Param("id")
+	if !h.tenantInActiveOrganization(c, id) {
+		c.String(http.StatusNotFound,
+			`<div class="modal-body"><div class="alert alert-danger">Tenant not found.</div></div>`)
+		return
+	}
 	tenant, err := h.Repo.GetTenantByID(id)
 	if err != nil {
 		c.String(http.StatusNotFound,
@@ -479,6 +469,11 @@ func (h *GUIHandler) TenantDeleteConfirm(c *gin.Context) {
 // DELETE /gui/tenants/:id
 func (h *GUIHandler) TenantDelete(c *gin.Context) {
 	id := c.Param("id")
+	if !h.tenantInActiveOrganization(c, id) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Tenant not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 	if err := h.Repo.DeleteTenant(id); err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to delete tenant.</div>`)
@@ -491,7 +486,7 @@ func (h *GUIHandler) TenantDelete(c *gin.Context) {
 	// Re-fetch and render the updated tenant list
 	page := 1
 	pageSize := 10
-	tenants, total, err := h.Repo.ListTenantsWithAppCount(page, pageSize)
+	tenants, total, err := h.Repo.ListTenantsWithAppCount(page, pageSize, activeOrganizationIDString(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Tenant deleted but failed to refresh list.</div>`)
@@ -526,8 +521,8 @@ func (h *GUIHandler) TenantFormCancel(c *gin.Context) {
 // AppPage renders the application management page.
 // GET /gui/applications
 func (h *GUIHandler) AppPage(c *gin.Context) {
-	// Load all tenants for the filter dropdown
-	tenants, err := h.Repo.ListAllTenants()
+	// Load the tenants of the active organization for the filter dropdown
+	tenants, err := h.Repo.ListTenantsByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		tenants = nil // Degrade gracefully; filter just won't have options
 	}
@@ -553,7 +548,7 @@ func (h *GUIHandler) AppList(c *gin.Context) {
 	pageSize := 10
 	tenantID := c.Query("tenant_id")
 
-	apps, total, err := h.Repo.ListAppsWithDetails(page, pageSize, tenantID)
+	apps, total, err := h.Repo.ListAppsWithDetails(page, pageSize, tenantID, guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to load applications.</div>`)
@@ -582,7 +577,7 @@ func (h *GUIHandler) AppList(c *gin.Context) {
 // AppCreateForm returns the empty create form HTML fragment for HTMX.
 // GET /gui/applications/new
 func (h *GUIHandler) AppCreateForm(c *gin.Context) {
-	tenants, err := h.Repo.ListAllTenants()
+	tenants, err := h.Repo.ListTenantsByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to load tenants.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
@@ -745,6 +740,11 @@ func (h *GUIHandler) AppCreate(c *gin.Context) {
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid tenant ID.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
+	if belongs, belongErr := h.Repo.TenantBelongsToOrganization(parsedTenantID.String(), guiActiveOrganizationID(c)); belongErr != nil || !belongs {
+		c.String(http.StatusBadRequest,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Tenant not found in the active organization.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 
 	app := &models.Application{
 		TenantID:             parsedTenantID,
@@ -878,6 +878,11 @@ func (h *GUIHandler) AppCreate(c *gin.Context) {
 // GET /gui/applications/:id/edit
 func (h *GUIHandler) AppEditForm(c *gin.Context) {
 	id := c.Param("id")
+	if !h.appInActiveOrganization(c, id) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 	app, err := h.Repo.GetAppByID(id)
 	if err != nil {
 		c.String(http.StatusNotFound,
@@ -885,7 +890,7 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 		return
 	}
 
-	tenants, err := h.Repo.ListAllTenants()
+	tenants, err := h.Repo.ListTenantsByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to load tenants.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
@@ -1153,6 +1158,11 @@ func (h *GUIHandler) AppEditForm(c *gin.Context) {
 // PUT /gui/applications/:id
 func (h *GUIHandler) AppUpdate(c *gin.Context) {
 	id := c.Param("id")
+	if !h.appInActiveOrganization(c, id) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 	name := strings.TrimSpace(c.PostForm("name"))
 	description := strings.TrimSpace(c.PostForm("description"))
 	frontendURL := strings.TrimSpace(c.PostForm("frontend_url"))
@@ -1516,7 +1526,7 @@ func parseAppAuditRetention(raw string) *int {
 func (h *GUIHandler) AppDeleteConfirm(c *gin.Context) {
 	id := c.Param("id")
 	app, err := h.Repo.GetAppByID(id)
-	if err != nil {
+	if err != nil || !h.appInActiveOrganization(c, id) {
 		c.String(http.StatusNotFound,
 			`<div class="modal-body"><div class="alert alert-danger">Application not found.</div></div>`)
 		return
@@ -1536,6 +1546,11 @@ func (h *GUIHandler) AppDeleteConfirm(c *gin.Context) {
 // DELETE /gui/applications/:id
 func (h *GUIHandler) AppDelete(c *gin.Context) {
 	id := c.Param("id")
+	if !h.appInActiveOrganization(c, id) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 	if err := h.Repo.DeleteApp(id); err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to delete application.</div>`)
@@ -1548,7 +1563,7 @@ func (h *GUIHandler) AppDelete(c *gin.Context) {
 	// Re-fetch and render the updated application list
 	page := 1
 	pageSize := 10
-	apps, total, err := h.Repo.ListAppsWithDetails(page, pageSize, "")
+	apps, total, err := h.Repo.ListAppsWithDetails(page, pageSize, "", guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Application deleted but failed to refresh list.</div>`)

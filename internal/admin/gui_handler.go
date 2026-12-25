@@ -4906,7 +4906,7 @@ func (h *GUIHandler) MyAccountPasskeyRename(c *gin.Context) {
 // RolesPage renders the roles management page.
 // GET /gui/roles
 func (h *GUIHandler) RolesPage(c *gin.Context) {
-	apps, err := h.RBACService.Repo.ListAllApps()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		apps = nil
 	}
@@ -4929,6 +4929,11 @@ func (h *GUIHandler) RoleList(c *gin.Context) {
 	if appID == "" {
 		c.String(http.StatusBadRequest,
 			`<div class="alert alert-warning">Please select an application.</div>`)
+		return
+	}
+	if !h.appInActiveOrganization(c, appID) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger">Application not found.</div>`)
 		return
 	}
 
@@ -4993,6 +4998,11 @@ func (h *GUIHandler) RoleCreate(c *gin.Context) {
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application and role name are required.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
+	if !h.appInActiveOrganization(c, appID) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 
 	if _, err := h.RBACService.CreateRole(appID, name, description); err != nil {
 		c.String(http.StatusInternalServerError,
@@ -5009,7 +5019,7 @@ func (h *GUIHandler) RoleCreate(c *gin.Context) {
 func (h *GUIHandler) RoleEditForm(c *gin.Context) {
 	id := c.Param("id")
 	role, err := h.RBACService.GetRoleByID(id)
-	if err != nil {
+	if err != nil || !h.appInActiveOrganization(c, role.AppID.String()) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Role not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
@@ -5032,6 +5042,11 @@ func (h *GUIHandler) RoleEditForm(c *gin.Context) {
 // PUT /gui/roles/:id
 func (h *GUIHandler) RoleUpdate(c *gin.Context) {
 	id := c.Param("id")
+	if _, ok := h.roleInActiveOrganization(c, id); !ok {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Role not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 	name := strings.TrimSpace(c.PostForm("name"))
 	description := strings.TrimSpace(c.PostForm("description"))
 
@@ -5055,8 +5070,8 @@ func (h *GUIHandler) RoleUpdate(c *gin.Context) {
 // GET /gui/roles/:id/delete
 func (h *GUIHandler) RoleDeleteConfirm(c *gin.Context) {
 	id := c.Param("id")
-	role, err := h.RBACService.GetRoleByID(id)
-	if err != nil {
+	role, ok := h.roleInActiveOrganization(c, id)
+	if !ok {
 		c.String(http.StatusNotFound,
 			`<div class="modal-body"><div class="alert alert-danger">Role not found.</div></div>`)
 		return
@@ -5078,8 +5093,8 @@ func (h *GUIHandler) RoleDelete(c *gin.Context) {
 	id := c.Param("id")
 
 	// Get the role first to know the app ID for refreshing the list
-	role, err := h.RBACService.GetRoleByID(id)
-	if err != nil {
+	role, ok := h.roleInActiveOrganization(c, id)
+	if !ok {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger">Role not found.</div>`)
 		return
@@ -5141,8 +5156,8 @@ func (h *GUIHandler) RoleFormCancel(c *gin.Context) {
 func (h *GUIHandler) RolePermissions(c *gin.Context) {
 	roleID := c.Param("id")
 
-	role, err := h.RBACService.GetRoleByID(roleID)
-	if err != nil {
+	role, ok := h.roleInActiveOrganization(c, roleID)
+	if !ok {
 		c.String(http.StatusNotFound,
 			`<div class="modal-body"><div class="alert alert-danger">Role not found.</div></div>`)
 		return
@@ -5198,6 +5213,12 @@ func (h *GUIHandler) RolePermissions(c *gin.Context) {
 func (h *GUIHandler) RolePermissionsUpdate(c *gin.Context) {
 	roleID := c.Param("id")
 	permissionIDs := c.PostFormArray("permission_ids")
+
+	if _, ok := h.roleInActiveOrganization(c, roleID); !ok {
+		c.String(http.StatusNotFound,
+			`<div class="modal-body"><div class="alert alert-danger">Role not found.</div></div>`)
+		return
+	}
 
 	if err := h.RBACService.SetRolePermissions(roleID, permissionIDs); err != nil {
 		c.String(http.StatusInternalServerError,
@@ -5292,7 +5313,7 @@ func (h *GUIHandler) PermissionFormCancel(c *gin.Context) {
 // UserRolesPage renders the user-roles management page.
 // GET /gui/user-roles
 func (h *GUIHandler) UserRolesPage(c *gin.Context) {
-	apps, err := h.RBACService.Repo.ListAllApps()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		apps = nil
 	}
@@ -5317,6 +5338,11 @@ func (h *GUIHandler) UserRoleList(c *gin.Context) {
 			`<div class="alert alert-warning">Please select an application.</div>`)
 		return
 	}
+	if !h.appInActiveOrganization(c, appID) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger">Application not found.</div>`)
+		return
+	}
 
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	h.renderUserRoleList(c, appID, page)
@@ -5325,13 +5351,13 @@ func (h *GUIHandler) UserRoleList(c *gin.Context) {
 // UserRoleCreateForm returns the assign role form HTML fragment for HTMX.
 // GET /gui/user-roles/new
 func (h *GUIHandler) UserRoleCreateForm(c *gin.Context) {
-	apps, err := h.RBACService.Repo.ListAllApps()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		apps = nil
 	}
 
 	type formData struct {
-		Apps []models.Application
+		Apps []AppWithTenant
 	}
 	c.HTML(http.StatusOK, "user_role_form", formData{Apps: apps})
 }
@@ -5346,6 +5372,16 @@ func (h *GUIHandler) UserRoleCreate(c *gin.Context) {
 	if appID == "" || userID == "" || roleID == "" {
 		c.String(http.StatusBadRequest,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application, user ID, and role are all required.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
+	if !h.appInActiveOrganization(c, appID) || !h.userInActiveOrganization(c, userID) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger">Application or user not found.</div>`)
+		return
+	}
+	if role, ok := h.roleInActiveOrganization(c, roleID); !ok || role.AppID.String() != appID {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger">Role not found.</div>`)
 		return
 	}
 
@@ -5375,6 +5411,19 @@ func (h *GUIHandler) UserRoleUpdate(c *gin.Context) {
 			`<div class="alert alert-danger">Missing required parameters.</div>`)
 		return
 	}
+	if !h.appInActiveOrganization(c, appID) || !h.userInActiveOrganization(c, userID) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger">Application or user not found.</div>`)
+		return
+	}
+	for _, roleID := range []string{oldRoleID, newRoleID} {
+		role, ok := h.roleInActiveOrganization(c, roleID)
+		if !ok || role.AppID.String() != appID {
+			c.String(http.StatusNotFound,
+				`<div class="alert alert-danger">Role not found.</div>`)
+			return
+		}
+	}
 
 	// No-op if role did not change.
 	if oldRoleID == newRoleID {
@@ -5402,6 +5451,11 @@ func (h *GUIHandler) UserRoleUpdate(c *gin.Context) {
 
 // renderUserRoleList fetches the user-role list for an app and renders it as an HTMX fragment.
 func (h *GUIHandler) renderUserRoleList(c *gin.Context, appID string, page int) {
+	if !h.appInActiveOrganization(c, appID) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger">Application not found.</div>`)
+		return
+	}
 	if page < 1 {
 		page = 1
 	}
@@ -5448,6 +5502,10 @@ func (h *GUIHandler) UserRoleRolesForApp(c *gin.Context) {
 		c.String(http.StatusOK, `<option value="">-- Select App first --</option>`)
 		return
 	}
+	if !h.appInActiveOrganization(c, appID) {
+		c.String(http.StatusOK, `<option value="">-- Application not found --</option>`)
+		return
+	}
 
 	roles, err := h.RBACService.GetRolesByAppID(appID)
 	if err != nil {
@@ -5473,12 +5531,16 @@ func (h *GUIHandler) UserRoleSearchUsers(c *gin.Context) {
 		c.String(http.StatusOK, `<div class="list-group-item text-muted small">Select an application first.</div>`)
 		return
 	}
+	if !h.appInActiveOrganization(c, appID) {
+		c.String(http.StatusOK, `<div class="list-group-item text-danger small">Application not found.</div>`)
+		return
+	}
 	if len(q) < 2 {
 		c.String(http.StatusOK, `<div class="list-group-item text-muted small">Type at least 2 characters to search.</div>`)
 		return
 	}
 
-	users, _, err := h.Repo.ListUsersWithDetails(1, 10, appID, q, "")
+	users, _, err := h.Repo.ListUsersWithDetails(1, 10, appID, q, guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusOK, `<div class="list-group-item text-danger small">Error searching users.</div>`)
 		return
@@ -5519,6 +5581,21 @@ func escapeHTML(s string) string {
 // UserRoleRevokeConfirm returns the revoke confirmation modal body for HTMX.
 // GET /gui/user-roles/revoke?user_id=X&role_id=X&app_id=X&user_email=X&role_name=X
 func (h *GUIHandler) UserRoleRevokeConfirm(c *gin.Context) {
+	userID := c.Query("user_id")
+	roleID := c.Query("role_id")
+	appID := c.Query("app_id")
+	if !h.appInActiveOrganization(c, appID) || !h.userInActiveOrganization(c, userID) {
+		c.String(http.StatusNotFound,
+			`<div class="modal-body"><div class="alert alert-danger">User role assignment not found.</div></div>`)
+		return
+	}
+	role, ok := h.roleInActiveOrganization(c, roleID)
+	if !ok || role.AppID.String() != appID {
+		c.String(http.StatusNotFound,
+			`<div class="modal-body"><div class="alert alert-danger">User role assignment not found.</div></div>`)
+		return
+	}
+
 	type revokeData struct {
 		UserID    string
 		RoleID    string
@@ -5527,9 +5604,9 @@ func (h *GUIHandler) UserRoleRevokeConfirm(c *gin.Context) {
 		RoleName  string
 	}
 	c.HTML(http.StatusOK, "user_role_revoke_confirm", revokeData{
-		UserID:    c.Query("user_id"),
-		RoleID:    c.Query("role_id"),
-		AppID:     c.Query("app_id"),
+		UserID:    userID,
+		RoleID:    roleID,
+		AppID:     appID,
 		UserEmail: c.Query("user_email"),
 		RoleName:  c.Query("role_name"),
 	})
@@ -5545,6 +5622,16 @@ func (h *GUIHandler) UserRoleRevoke(c *gin.Context) {
 	if userID == "" || roleID == "" || appID == "" {
 		c.String(http.StatusBadRequest,
 			`<div class="alert alert-danger">Missing required parameters.</div>`)
+		return
+	}
+	if !h.appInActiveOrganization(c, appID) || !h.userInActiveOrganization(c, userID) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger">User role assignment not found.</div>`)
+		return
+	}
+	if role, ok := h.roleInActiveOrganization(c, roleID); !ok || role.AppID.String() != appID {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger">User role assignment not found.</div>`)
 		return
 	}
 
@@ -7734,7 +7821,7 @@ func (h *GUIHandler) SessionGroupList(c *gin.Context) {
 	}
 	pageSize := 10
 
-	groups, total, err := h.Repo.ListSessionGroups(page, pageSize)
+	groups, total, err := h.Repo.ListSessionGroups(page, pageSize, guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to load session groups.</div>`)
@@ -7761,7 +7848,7 @@ func (h *GUIHandler) SessionGroupList(c *gin.Context) {
 // SessionGroupCreateForm returns the empty create form HTML fragment for HTMX.
 // GET /gui/session-groups/new
 func (h *GUIHandler) SessionGroupCreateForm(c *gin.Context) {
-	tenants, err := h.Repo.ListAllTenants()
+	tenants, err := h.Repo.ListTenantsByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		tenants = nil
 	}
@@ -7799,6 +7886,11 @@ func (h *GUIHandler) SessionGroupCreate(c *gin.Context) {
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid tenant selected.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
+	if !h.tenantInActiveOrganization(c, tenantUUID.String()) {
+		c.String(http.StatusBadRequest,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Tenant not found in the active organization.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 
 	sg := &models.SessionGroup{
 		TenantID:     tenantUUID,
@@ -7827,14 +7919,14 @@ func (h *GUIHandler) SessionGroupFormCancel(c *gin.Context) {
 // GET /gui/session-groups/:id/edit
 func (h *GUIHandler) SessionGroupEditForm(c *gin.Context) {
 	id := c.Param("id")
-	sg, err := h.Repo.GetSessionGroupByID(id)
-	if err != nil {
+	sg, ok := h.sessionGroupInActiveOrganization(c, id)
+	if !ok {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Session group not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
 
-	tenants, err := h.Repo.ListAllTenants()
+	tenants, err := h.Repo.ListTenantsByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		tenants = nil
 	}
@@ -7861,6 +7953,11 @@ func (h *GUIHandler) SessionGroupEditForm(c *gin.Context) {
 // PUT /gui/session-groups/:id
 func (h *GUIHandler) SessionGroupUpdate(c *gin.Context) {
 	id := c.Param("id")
+	if _, ok := h.sessionGroupInActiveOrganization(c, id); !ok {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Session group not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 	name := strings.TrimSpace(c.PostForm("name"))
 	if name == "" {
 		c.String(http.StatusBadRequest,
@@ -7885,8 +7982,8 @@ func (h *GUIHandler) SessionGroupUpdate(c *gin.Context) {
 // GET /gui/session-groups/:id/delete
 func (h *GUIHandler) SessionGroupDeleteConfirm(c *gin.Context) {
 	id := c.Param("id")
-	sg, err := h.Repo.GetSessionGroupByID(id)
-	if err != nil {
+	sg, ok := h.sessionGroupInActiveOrganization(c, id)
+	if !ok {
 		c.String(http.StatusNotFound,
 			`<div class="modal-body"><div class="alert alert-danger">Session group not found.</div></div>`)
 		return
@@ -7906,6 +8003,11 @@ func (h *GUIHandler) SessionGroupDeleteConfirm(c *gin.Context) {
 // DELETE /gui/session-groups/:id
 func (h *GUIHandler) SessionGroupDelete(c *gin.Context) {
 	id := c.Param("id")
+	if _, ok := h.sessionGroupInActiveOrganization(c, id); !ok {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Session group not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 	if err := h.Repo.DeleteSessionGroup(id); err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to delete session group.</div>`)
@@ -7916,7 +8018,7 @@ func (h *GUIHandler) SessionGroupDelete(c *gin.Context) {
 
 	page := 1
 	pageSize := 10
-	groups, total, err := h.Repo.ListSessionGroups(page, pageSize)
+	groups, total, err := h.Repo.ListSessionGroups(page, pageSize, guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Session group deleted but failed to refresh list.</div>`)
@@ -7944,8 +8046,8 @@ func (h *GUIHandler) SessionGroupDelete(c *gin.Context) {
 // GET /gui/session-groups/:id/apps
 func (h *GUIHandler) SessionGroupApps(c *gin.Context) {
 	id := c.Param("id")
-	sg, err := h.Repo.GetSessionGroupByID(id)
-	if err != nil {
+	sg, ok := h.sessionGroupInActiveOrganization(c, id)
+	if !ok {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger">Session group not found.</div>`)
 		return
@@ -7962,7 +8064,7 @@ func (h *GUIHandler) SessionGroupApps(c *gin.Context) {
 		addedIDs[a.AppID.String()] = true
 	}
 
-	allApps, err := h.Repo.ListAllAppsWithTenantName()
+	allApps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		allApps = nil
 	}
@@ -7999,6 +8101,16 @@ func (h *GUIHandler) SessionGroupAddApp(c *gin.Context) {
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Please select an application.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
+	if _, ok := h.sessionGroupInActiveOrganization(c, groupID); !ok {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Session group not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
+	if !h.appInActiveOrganization(c, appID) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 
 	if err := h.Repo.AddAppToSessionGroup(groupID, appID); err != nil {
 		c.String(http.StatusInternalServerError,
@@ -8016,6 +8128,16 @@ func (h *GUIHandler) SessionGroupAddApp(c *gin.Context) {
 func (h *GUIHandler) SessionGroupRemoveApp(c *gin.Context) {
 	groupID := c.Param("id")
 	appID := c.Param("app_id")
+	if _, ok := h.sessionGroupInActiveOrganization(c, groupID); !ok {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Session group not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
+	if !h.appInActiveOrganization(c, appID) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 
 	if err := h.Repo.RemoveAppFromSessionGroup(groupID, appID); err != nil {
 		c.String(http.StatusInternalServerError,

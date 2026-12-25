@@ -17,6 +17,13 @@
     </button>
 </div>
 
+<!-- Active organization selector (sets gui_active_org) -->
+<div id="org-switcher"
+     hx-get="/gui/org-switcher"
+     hx-trigger="load"
+     hx-target="this"
+     hx-swap="innerHTML"></div>
+
 <!-- App filter -->
 {{if .Data}}
 <div class="mb-3">

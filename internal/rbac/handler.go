@@ -6,8 +6,49 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/pkg/dto"
+	"github.com/gjovanovicst/auth_api/web"
 	"github.com/google/uuid"
 )
+
+// activeOrganizationID returns the organization set by the admin API organization
+// middleware, or "" for the global super-admin scope.
+func activeOrganizationID(c *gin.Context) string {
+	if raw, ok := c.Get(web.ActiveOrganizationIDKey); ok {
+		if id, ok := raw.(uuid.UUID); ok && id != uuid.Nil {
+			return id.String()
+		}
+	}
+	return ""
+}
+
+// appInActiveOrganization reports whether an application belongs to the active admin API
+// organization; without X-Organization-ID (global scope) it is always true.
+func (h *Handler) appInActiveOrganization(c *gin.Context, appID string) bool {
+	organizationID := activeOrganizationID(c)
+	if organizationID == "" {
+		return true
+	}
+	belongs, err := h.Service.Repo.AppBelongsToOrganization(appID, organizationID)
+	return err == nil && belongs
+}
+
+func (h *Handler) roleInActiveOrganization(c *gin.Context, roleID string) bool {
+	organizationID := activeOrganizationID(c)
+	if organizationID == "" {
+		return true
+	}
+	belongs, err := h.Service.Repo.RoleBelongsToOrganization(roleID, organizationID)
+	return err == nil && belongs
+}
+
+func (h *Handler) userInActiveOrganization(c *gin.Context, userID string) bool {
+	organizationID := activeOrganizationID(c)
+	if organizationID == "" {
+		return true
+	}
+	belongs, err := h.Service.Repo.UserBelongsToOrganization(userID, organizationID)
+	return err == nil && belongs
+}
 
 // Handler serves RBAC admin API endpoints (JSON).
 type Handler struct {
@@ -29,6 +70,7 @@ func NewHandler(service *Service) *Handler {
 // @Tags Admin - RBAC
 // @Produce json
 // @Param app_id query string true "Application ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]interface{}
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -38,6 +80,10 @@ func (h *Handler) ListRoles(c *gin.Context) {
 	appID := c.Query("app_id")
 	if appID == "" {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "app_id query parameter is required"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -78,6 +124,7 @@ func (h *Handler) ListRoles(c *gin.Context) {
 // @Tags Admin - RBAC
 // @Produce json
 // @Param id path string true "Role ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.RoleResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
@@ -85,6 +132,10 @@ func (h *Handler) ListRoles(c *gin.Context) {
 // @Router /admin/rbac/roles/{id} [get]
 func (h *Handler) GetRole(c *gin.Context) {
 	id := c.Param("id")
+	if !h.roleInActiveOrganization(c, id) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Role not found"})
+		return
+	}
 	role, err := h.Service.GetRoleByID(id)
 	if err != nil {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Role not found"})
@@ -119,6 +170,7 @@ func (h *Handler) GetRole(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param role body dto.CreateRoleRequest true "Role Data"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 201 {object} dto.RoleResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -128,6 +180,11 @@ func (h *Handler) CreateRole(c *gin.Context) {
 	var req dto.CreateRoleRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})
+		return
+	}
+
+	if !h.appInActiveOrganization(c, req.AppID) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -156,6 +213,7 @@ func (h *Handler) CreateRole(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Role ID"
 // @Param role body dto.UpdateRoleRequest true "Role Update Data"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -163,6 +221,10 @@ func (h *Handler) CreateRole(c *gin.Context) {
 // @Router /admin/rbac/roles/{id} [put]
 func (h *Handler) UpdateRole(c *gin.Context) {
 	id := c.Param("id")
+	if !h.roleInActiveOrganization(c, id) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Role not found"})
+		return
+	}
 
 	var req dto.UpdateRoleRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -184,6 +246,7 @@ func (h *Handler) UpdateRole(c *gin.Context) {
 // @Tags Admin - RBAC
 // @Produce json
 // @Param id path string true "Role ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -191,6 +254,10 @@ func (h *Handler) UpdateRole(c *gin.Context) {
 // @Router /admin/rbac/roles/{id} [delete]
 func (h *Handler) DeleteRole(c *gin.Context) {
 	id := c.Param("id")
+	if !h.roleInActiveOrganization(c, id) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Role not found"})
+		return
+	}
 
 	if err := h.Service.DeleteRole(id); err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Failed to delete role: " + err.Error()})
@@ -215,6 +282,10 @@ func (h *Handler) DeleteRole(c *gin.Context) {
 // @Router /admin/rbac/roles/{id}/permissions [put]
 func (h *Handler) SetRolePermissions(c *gin.Context) {
 	id := c.Param("id")
+	if !h.roleInActiveOrganization(c, id) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Role not found"})
+		return
+	}
 
 	var req dto.SetRolePermissionsRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -308,6 +379,7 @@ func (h *Handler) CreatePermission(c *gin.Context) {
 // @Param app_id query string true "Application ID"
 // @Param page query int false "Page number" default(1)
 // @Param page_size query int false "Page size" default(20)
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]interface{}
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -317,6 +389,10 @@ func (h *Handler) ListUserRoles(c *gin.Context) {
 	appID := c.Query("app_id")
 	if appID == "" {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "app_id query parameter is required"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -352,6 +428,7 @@ func (h *Handler) ListUserRoles(c *gin.Context) {
 // @Produce json
 // @Param app_id query string true "Application ID"
 // @Param assignment body dto.AssignRoleRequest true "Assignment Data"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -367,6 +444,10 @@ func (h *Handler) AssignRole(c *gin.Context) {
 	var req dto.AssignRoleRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID) || !h.roleInActiveOrganization(c, req.RoleID) || !h.userInActiveOrganization(c, req.UserID) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application, role or user not found"})
 		return
 	}
 
@@ -398,6 +479,7 @@ func (h *Handler) AssignRole(c *gin.Context) {
 // @Param app_id query string true "Application ID"
 // @Param user_id query string true "User ID"
 // @Param role_id query string true "Role ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -410,6 +492,10 @@ func (h *Handler) RevokeRole(c *gin.Context) {
 
 	if appID == "" || userID == "" || roleID == "" {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "app_id, user_id, and role_id query parameters are required"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID) || !h.roleInActiveOrganization(c, roleID) || !h.userInActiveOrganization(c, userID) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application, role or user not found"})
 		return
 	}
 
@@ -428,6 +514,7 @@ func (h *Handler) RevokeRole(c *gin.Context) {
 // @Produce json
 // @Param app_id query string true "Application ID"
 // @Param user_id query string true "User ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.UserRolesResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -439,6 +526,10 @@ func (h *Handler) GetUserRoles(c *gin.Context) {
 
 	if appID == "" || userID == "" {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "app_id and user_id query parameters are required"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID) || !h.userInActiveOrganization(c, userID) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application or user not found"})
 		return
 	}
 

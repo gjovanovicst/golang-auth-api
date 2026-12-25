@@ -83,6 +83,35 @@ func (h *GUIHandler) apiKeyInActiveOrganization(c *gin.Context, apiKey *models.A
 	return h.appInActiveOrganization(c, apiKey.AppID.String())
 }
 
+// roleInActiveOrganization loads a role and reports whether its application belongs to
+// the active GUI organization.
+func (h *GUIHandler) roleInActiveOrganization(c *gin.Context, roleID string) (*models.Role, bool) {
+	if h.RBACService == nil {
+		return nil, false
+	}
+	role, err := h.RBACService.GetRoleByID(roleID)
+	if err != nil {
+		return nil, false
+	}
+	if !h.appInActiveOrganization(c, role.AppID.String()) {
+		return nil, false
+	}
+	return role, true
+}
+
+// sessionGroupInActiveOrganization loads a session group and reports whether its tenant
+// belongs to the active GUI organization.
+func (h *GUIHandler) sessionGroupInActiveOrganization(c *gin.Context, groupID string) (*models.SessionGroup, bool) {
+	sessionGroup, err := h.Repo.GetSessionGroupByID(groupID)
+	if err != nil {
+		return nil, false
+	}
+	if !h.tenantInActiveOrganization(c, sessionGroup.TenantID.String()) {
+		return nil, false
+	}
+	return sessionGroup, true
+}
+
 // userInActiveOrganization reports whether a user's application belongs to the active
 // admin API organization. Without X-Organization-ID (global super-admin scope) it is true.
 func (h *Handler) userInActiveOrganization(c *gin.Context, userID string) bool {

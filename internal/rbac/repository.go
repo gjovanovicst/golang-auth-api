@@ -16,6 +16,50 @@ func NewRepository(db *gorm.DB) *Repository {
 	return &Repository{DB: db}
 }
 
+// AppBelongsToOrganization reports whether an application belongs to a tenant of the
+// organization.
+func (r *Repository) AppBelongsToOrganization(appID, organizationID string) (bool, error) {
+	var count int64
+	err := r.DB.Model(&models.Application{}).
+		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("applications.id = ? AND tenants.organization_id = ?", appID, organizationID).
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+// RoleBelongsToOrganization reports whether a role's application belongs to the
+// organization.
+func (r *Repository) RoleBelongsToOrganization(roleID, organizationID string) (bool, error) {
+	var count int64
+	err := r.DB.Model(&models.Role{}).
+		Joins("JOIN applications ON applications.id = roles.app_id").
+		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("roles.id = ? AND tenants.organization_id = ?", roleID, organizationID).
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+// UserBelongsToOrganization reports whether a user's application belongs to the
+// organization.
+func (r *Repository) UserBelongsToOrganization(userID, organizationID string) (bool, error) {
+	var count int64
+	err := r.DB.Model(&models.User{}).
+		Joins("JOIN applications ON applications.id = users.app_id").
+		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("users.id = ? AND tenants.organization_id = ?", userID, organizationID).
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
 // ============================================================
 // Role Operations
 // ============================================================

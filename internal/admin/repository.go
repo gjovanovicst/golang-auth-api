@@ -1695,26 +1695,35 @@ func (r *Repository) GetSessionGroupByID(id string) (*models.SessionGroup, error
 }
 
 // ListSessionGroups returns paginated session groups with tenant name and app count.
-func (r *Repository) ListSessionGroups(page, pageSize int) ([]SessionGroupListItem, int64, error) {
+// When organizationID is non-empty only session groups of that organization's tenants
+// are returned.
+func (r *Repository) ListSessionGroups(page, pageSize int, organizationID string) ([]SessionGroupListItem, int64, error) {
 	var total int64
-	if err := r.DB.Model(&models.SessionGroup{}).Count(&total).Error; err != nil {
+	countQuery := r.DB.Model(&models.SessionGroup{})
+	if organizationID != "" {
+		countQuery = countQuery.Joins("JOIN tenants ON tenants.id = session_groups.tenant_id").
+			Where("tenants.organization_id = ?", organizationID)
+	}
+	if err := countQuery.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
 	var items []SessionGroupListItem
 	offset := (page - 1) * pageSize
 
-	err := r.DB.Model(&models.SessionGroup{}).
+	query := r.DB.Model(&models.SessionGroup{}).
 		Select("session_groups.id, session_groups.tenant_id, tenants.name as tenant_name, session_groups.name, session_groups.description, session_groups.global_logout, session_groups.created_at, COUNT(session_group_apps.app_id) as app_count").
 		Joins("LEFT JOIN tenants ON tenants.id = session_groups.tenant_id").
 		Joins("LEFT JOIN session_group_apps ON session_group_apps.session_group_id = session_groups.id").
 		Group("session_groups.id, tenants.name").
 		Order("session_groups.created_at desc").
 		Limit(pageSize).
-		Offset(offset).
-		Scan(&items).Error
+		Offset(offset)
+	if organizationID != "" {
+		query = query.Where("tenants.organization_id = ?", organizationID)
+	}
 
-	if err != nil {
+	if err := query.Scan(&items).Error; err != nil {
 		return nil, 0, err
 	}
 	return items, total, nil

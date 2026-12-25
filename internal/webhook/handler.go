@@ -8,9 +8,50 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/pkg/dto"
 	"github.com/gjovanovicst/auth_api/pkg/models"
+	"github.com/gjovanovicst/auth_api/web"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
+
+// activeOrganizationID returns the organization set by the admin API organization
+// middleware, or "" for the global super-admin scope.
+func activeOrganizationID(c *gin.Context) string {
+	if raw, ok := c.Get(web.ActiveOrganizationIDKey); ok {
+		if id, ok := raw.(uuid.UUID); ok && id != uuid.Nil {
+			return id.String()
+		}
+	}
+	return ""
+}
+
+// appInActiveOrganization reports whether an application belongs to the active
+// organization; without X-Organization-ID (global scope) it is always true.
+func (h *Handler) appInActiveOrganization(c *gin.Context, appID string) bool {
+	organizationID := activeOrganizationID(c)
+	if organizationID == "" {
+		return true
+	}
+	belongs, err := h.Service.AppBelongsToOrganization(appID, organizationID)
+	return err == nil && belongs
+}
+
+func (h *Handler) endpointInActiveOrganization(c *gin.Context, endpointID string) bool {
+	organizationID := activeOrganizationID(c)
+	if organizationID == "" {
+		return true
+	}
+	belongs, err := h.Service.EndpointBelongsToOrganization(endpointID, organizationID)
+	return err == nil && belongs
+}
+
+func (h *Handler) deliveryInActiveOrganization(c *gin.Context, deliveryID string) bool {
+	organizationID := activeOrganizationID(c)
+	if organizationID == "" {
+		return true
+	}
+	belongs, err := h.Service.DeliveryBelongsToOrganization(deliveryID, organizationID)
+	return err == nil && belongs
+}
 
 // Handler exposes webhook management endpoints.
 // It serves both the Admin API (X-Admin-API-Key) and the App API (X-App-API-Key).
@@ -129,13 +170,14 @@ func writeRedeliverError(c *gin.Context, err error) {
 // @Produce json
 // @Param page query int false "Page number" default(1)
 // @Param page_size query int false "Page size" default(20)
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.WebhookEndpointListResponse
 // @Failure 500 {object} dto.ErrorResponse
 // @Security AdminApiKey
 // @Router /admin/webhooks [get]
 func (h *Handler) AdminListEndpoints(c *gin.Context) {
 	page, pageSize := parsePage(c)
-	endpoints, total, err := h.Service.ListAllEndpoints(page, pageSize)
+	endpoints, total, err := h.Service.ListAllEndpointsInOrganization(page, pageSize, activeOrganizationID(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to list webhook endpoints"})
 		return
@@ -161,16 +203,21 @@ func (h *Handler) AdminListEndpoints(c *gin.Context) {
 // @Produce json
 // @Param app_id path string true "Application ID"
 // @Param request body dto.CreateWebhookRequest true "Webhook endpoint details"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 201 {object} dto.CreateWebhookResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 409 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
 // @Security AdminApiKey
-// @Router /admin/apps/{app_id}/webhooks [post]
+// @Router /admin/webhooks/apps/{app_id} [post]
 func (h *Handler) AdminCreateEndpoint(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("app_id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid app_id"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 
@@ -204,15 +251,20 @@ func (h *Handler) AdminCreateEndpoint(c *gin.Context) {
 // @Param app_id path string true "Application ID"
 // @Param page query int false "Page number" default(1)
 // @Param page_size query int false "Page size" default(20)
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.WebhookEndpointListResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
 // @Security AdminApiKey
-// @Router /admin/apps/{app_id}/webhooks [get]
+// @Router /admin/webhooks/apps/{app_id} [get]
 func (h *Handler) AdminListEndpointsByApp(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("app_id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid app_id"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 	page, pageSize := parsePage(c)
@@ -242,6 +294,7 @@ func (h *Handler) AdminListEndpointsByApp(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Webhook Endpoint ID"
 // @Param request body dto.ToggleWebhookRequest true "Active state"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.MessageResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -251,6 +304,10 @@ func (h *Handler) AdminToggleEndpoint(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid endpoint ID"})
+		return
+	}
+	if !h.endpointInActiveOrganization(c, id.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Webhook endpoint not found"})
 		return
 	}
 
@@ -273,6 +330,7 @@ func (h *Handler) AdminToggleEndpoint(c *gin.Context) {
 // @Tags Webhooks
 // @Produce json
 // @Param id path string true "Webhook Endpoint ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.MessageResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -282,6 +340,10 @@ func (h *Handler) AdminDeleteEndpoint(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid endpoint ID"})
+		return
+	}
+	if !h.endpointInActiveOrganization(c, id.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Webhook endpoint not found"})
 		return
 	}
 	if err := h.Service.DeleteEndpoint(id); err != nil {
@@ -297,6 +359,7 @@ func (h *Handler) AdminDeleteEndpoint(c *gin.Context) {
 // @Tags Webhooks
 // @Produce json
 // @Param id path string true "Webhook endpoint ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.CreateWebhookResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
@@ -307,6 +370,10 @@ func (h *Handler) AdminRotateEndpointSecret(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid webhook id"})
+		return
+	}
+	if !h.endpointInActiveOrganization(c, id.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Webhook endpoint not found"})
 		return
 	}
 
@@ -339,6 +406,7 @@ func (h *Handler) AdminRotateEndpointSecret(c *gin.Context) {
 // @Param q query string false "Free-text search in the response body"
 // @Param from query string false "Lower bound, YYYY-MM-DD or RFC 3339"
 // @Param to query string false "Upper bound, YYYY-MM-DD (whole day) or RFC 3339"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.WebhookDeliveryListResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -348,6 +416,10 @@ func (h *Handler) AdminListDeliveriesByEndpoint(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid endpoint ID"})
+		return
+	}
+	if !h.endpointInActiveOrganization(c, id.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Webhook endpoint not found"})
 		return
 	}
 	page, pageSize := parsePage(c)
@@ -386,15 +458,20 @@ func (h *Handler) AdminListDeliveriesByEndpoint(c *gin.Context) {
 // @Param q query string false "Free-text search in the response body"
 // @Param from query string false "Lower bound, YYYY-MM-DD or RFC 3339"
 // @Param to query string false "Upper bound, YYYY-MM-DD (whole day) or RFC 3339"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.WebhookDeliveryListResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
 // @Security AdminApiKey
-// @Router /admin/apps/{app_id}/webhook-deliveries [get]
+// @Router /admin/webhooks/apps/{app_id}/deliveries [get]
 func (h *Handler) AdminListDeliveriesByApp(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("app_id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid app_id"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Application not found"})
 		return
 	}
 	page, pageSize := parsePage(c)
@@ -426,6 +503,7 @@ func (h *Handler) AdminListDeliveriesByApp(c *gin.Context) {
 // @Tags Webhooks
 // @Produce json
 // @Param id path string true "Delivery ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 202 {object} dto.WebhookRedeliverResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
@@ -437,6 +515,10 @@ func (h *Handler) AdminRedeliverDelivery(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid delivery ID"})
+		return
+	}
+	if !h.deliveryInActiveOrganization(c, id.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Webhook delivery not found"})
 		return
 	}
 
@@ -462,6 +544,7 @@ func (h *Handler) AdminRedeliverDelivery(c *gin.Context) {
 // @Tags Webhooks
 // @Produce json
 // @Param id path string true "Webhook Endpoint ID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 202 {object} dto.WebhookBulkRedeliverResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
@@ -473,6 +556,10 @@ func (h *Handler) AdminRedeliverFailedDeliveries(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid endpoint ID"})
+		return
+	}
+	if !h.endpointInActiveOrganization(c, id.String()) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Webhook endpoint not found"})
 		return
 	}
 

@@ -166,6 +166,64 @@ func (h *Handler) emailServerInActiveOrganization(c *gin.Context, config *models
 	return h.appInActiveOrganization(c, config.AppID.String())
 }
 
+// oauthConfigInActiveOrganization reports whether an OAuth provider config belongs to an
+// application of the active GUI organization.
+func (h *GUIHandler) oauthConfigInActiveOrganization(c *gin.Context, config *models.OAuthProviderConfig) bool {
+	if config == nil {
+		return false
+	}
+	return h.appInActiveOrganization(c, config.AppID.String())
+}
+
+// oidcClientInActiveOrganization loads an OIDC client and reports whether its
+// application belongs to the active GUI organization.
+func (h *GUIHandler) oidcClientInActiveOrganization(c *gin.Context, clientID string) (*models.OIDCClient, bool) {
+	if h.OIDCService == nil {
+		return nil, false
+	}
+	id, err := uuid.Parse(clientID)
+	if err != nil {
+		return nil, false
+	}
+	client, err := h.OIDCService.GetClient(id)
+	if err != nil || client == nil {
+		return nil, false
+	}
+	if !h.appInActiveOrganization(c, client.AppID.String()) {
+		return nil, false
+	}
+	return client, true
+}
+
+// webhookEndpointInActiveOrganization reports whether a webhook endpoint belongs to an
+// application of the active GUI organization.
+func (h *GUIHandler) webhookEndpointInActiveOrganization(c *gin.Context, ep *models.WebhookEndpoint) bool {
+	if ep == nil {
+		return false
+	}
+	return h.appInActiveOrganization(c, ep.AppID.String())
+}
+
+// endpointInActiveOrganization reports whether a webhook endpoint belongs to the active
+// GUI organization.
+func (h *GUIHandler) endpointInActiveOrganization(c *gin.Context, endpointID string) bool {
+	if h.WebhookService == nil {
+		return false
+	}
+	belongs, err := h.WebhookService.EndpointBelongsToOrganization(endpointID, guiActiveOrganizationID(c))
+	return err == nil && belongs
+}
+
+// deliveryInActiveOrganization reports whether a webhook delivery belongs to the active
+// GUI organization.
+func (h *GUIHandler) deliveryInActiveOrganization(c *gin.Context, deliveryID string) bool {
+	if h.WebhookService == nil {
+		return false
+	}
+	belongs, err := h.WebhookService.DeliveryBelongsToOrganization(deliveryID, guiActiveOrganizationID(c))
+	return err == nil && belongs
+}
+
 // emailTemplateInActiveOrganization is the admin API equivalent.
 func (h *Handler) emailTemplateInActiveOrganization(c *gin.Context, tmpl *models.EmailTemplate) bool {
 	if tmpl == nil {

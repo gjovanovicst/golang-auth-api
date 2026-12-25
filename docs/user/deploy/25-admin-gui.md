@@ -38,8 +38,9 @@ per IP.
 | **Roles / Permissions / User Roles** | RBAC per application. Roles and user-role assignments (and their app selectors/user search) are scoped to the active organization's applications; the permissions registry is deployment-global. |
 | **Email Servers** | SMTP configurations (global or per app), test sends, the sender-domain check (SPF/DKIM/DMARC) and the per-app [suppression list](21-email.md). Scoped to the active organization (global configs remain super-admin). |
 | **Email Types / Templates** | The template registry, the editor with variable hints and live preview. Templates are scoped to the active organization (global defaults remain super-admin); email types stay deployment-global. |
-| **Webhooks** | Endpoints, events, and a filterable delivery log (status, event, body search, date range) with manual redelivery and dead-letter marking |
-| **OIDC Clients** | Clients for the built-in OIDC provider; secret rotation; metadata export/import; signing-key rotation |
+| **OAuth Config** | Social login provider credentials per application (Google, GitHub, …). Scoped to the active organization's applications. |
+| **Webhooks** | Endpoints, events, and a filterable delivery log (status, event, body search, date range) with manual redelivery and dead-letter marking. Scoped to the active organization. |
+| **OIDC Clients** | Clients for the built-in OIDC provider; secret rotation; metadata export/import; signing-key rotation. Scoped to the active organization. |
 | **Session Groups** | Cross-app SSO groups and their member applications. Scoped to the active organization's tenants and applications. |
 | **Sessions** | All active sessions per app; revoke one or all for a user. Scoped to the active organization's applications. |
 | **API Keys** | Admin and per-app keys, scopes, expiry, usage. App keys are scoped to the active organization; global admin keys remain super-admin only. |
@@ -92,20 +93,27 @@ another organization answer 404, and list endpoints include only its rows (globa
 configs/templates stay visible as super-admin defaults). Email types and the audit-retention
 preset remain deployment-global.
 
+Webhooks, OAuth provider configs and OIDC clients are scoped too: endpoint/client/config
+CRUD, delivery logs, redelivery, secret rotation, metadata export/import and signing-key
+rotation use the active organization's applications and answer 404 for another
+organization's resources. Webhook/OIDC/OAuth pages have the organization selector.
+
 The admin API applies the same scope when the optional `X-Organization-ID` header is sent:
 `GET/POST /admin/tenants`, `POST /admin/apps`, `GET /admin/apps/{id}`,
 `GET /admin/users/export`, `POST /admin/users/import`, the trusted-device endpoints,
 `/admin/rbac/*` roles/user-roles endpoints, the email server/template/suppression endpoints,
-the app-scoped send-email/email-config/email-test endpoints, the IP-rule endpoints and
-`/admin/activity-logs` (the permissions registry, email types and email variables stay
-global) honour it, a tenant created under the header inherits that organization, an
-`organization_id` in the request body that conflicts with the header is rejected, and a
-cross-organization app, tenant, user, role, config, template, suppression, rule or log
-answers 404/400. `ADMIN_ACTION` audit entries carry `organization_id` when the request has
-an active organization.
+the app-scoped send-email/email-config/email-test endpoints, the IP-rule endpoints,
+`/admin/activity-logs`, `/admin/webhooks*`, the webhook endpoints under `/admin/apps/{app_id}/`,
+the `/admin/oidc/apps/{id}/*` client endpoints and `POST /admin/apps/{id}/oauth-config`
+(the permissions registry, email types and email variables stay global) honour it, a tenant
+created under the header inherits that organization, an `organization_id` in the request
+body that conflicts with the header is rejected, and a cross-organization app, tenant, user,
+role, config, template, suppression, rule, log, webhook or OIDC client answers 404/400.
+`ADMIN_ACTION` audit entries carry `organization_id` when the request has an active
+organization.
 
 This is an incremental step: the remaining admin pages (permissions registry, email types,
-webhooks, OAuth provider configs, OIDC clients, settings) still show their global data, and **admin accounts are
+settings) still show their global data, and **admin accounts are
 all super-admins**; org-scoped admin accounts, teams, org-level user identities and SCIM
 follow later in v2.0 (manually demoted admin accounts only reach logout and My Account
 until the remaining surfaces are scoped). The full design is in the

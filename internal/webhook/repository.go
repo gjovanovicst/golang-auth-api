@@ -79,6 +79,72 @@ func (r *Repository) ListAllEndpoints(page, pageSize int) ([]models.WebhookEndpo
 	return endpoints, total, nil
 }
 
+// ListAllEndpointsInOrganization returns all non-deleted webhook endpoints, optionally
+// scoped to an organization's applications (admin use).
+func (r *Repository) ListAllEndpointsInOrganization(page, pageSize int, organizationID string) ([]models.WebhookEndpoint, int64, error) {
+	var endpoints []models.WebhookEndpoint
+	var total int64
+
+	query := r.db.Model(&models.WebhookEndpoint{}).Where("webhook_endpoints.deleted_at IS NULL")
+	if organizationID != "" {
+		query = query.Joins("JOIN applications ON applications.id = webhook_endpoints.app_id").
+			Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+			Where("tenants.organization_id = ?", organizationID)
+	}
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	offset := (page - 1) * pageSize
+	if err := query.Order("webhook_endpoints.created_at DESC").Offset(offset).Limit(pageSize).Find(&endpoints).Error; err != nil {
+		return nil, 0, err
+	}
+	return endpoints, total, nil
+}
+
+// AppBelongsToOrganization reports whether an application belongs to the organization.
+func (r *Repository) AppBelongsToOrganization(appID, organizationID string) (bool, error) {
+	var count int64
+	err := r.db.Model(&models.Application{}).
+		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("applications.id = ? AND tenants.organization_id = ?", appID, organizationID).
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+// EndpointBelongsToOrganization reports whether a webhook endpoint's application belongs
+// to the organization.
+func (r *Repository) EndpointBelongsToOrganization(endpointID, organizationID string) (bool, error) {
+	var count int64
+	err := r.db.Model(&models.WebhookEndpoint{}).
+		Joins("JOIN applications ON applications.id = webhook_endpoints.app_id").
+		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("webhook_endpoints.id = ? AND tenants.organization_id = ? AND webhook_endpoints.deleted_at IS NULL", endpointID, organizationID).
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+// DeliveryBelongsToOrganization reports whether a delivery's application belongs to the
+// organization.
+func (r *Repository) DeliveryBelongsToOrganization(deliveryID, organizationID string) (bool, error) {
+	var count int64
+	err := r.db.Model(&models.WebhookDelivery{}).
+		Joins("JOIN applications ON applications.id = webhook_deliveries.app_id").
+		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("webhook_deliveries.id = ? AND tenants.organization_id = ?", deliveryID, organizationID).
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
 // GetActiveEndpointsForEvent returns all active (non-deleted, is_active=true) endpoints
 // for a given appID and eventType. Used by the dispatch path.
 func (r *Repository) GetActiveEndpointsForEvent(appID uuid.UUID, eventType string) ([]models.WebhookEndpoint, error) {

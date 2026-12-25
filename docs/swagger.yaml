@@ -3294,151 +3294,6 @@ paths:
       summary: Create a new application
       tags:
       - Admin
-  /admin/apps/{app_id}/webhook-deliveries:
-    get:
-      description: Get paginated delivery history for all webhook endpoints of an
-        application
-      parameters:
-      - description: Application ID
-        in: path
-        name: app_id
-        required: true
-        type: string
-      - default: 1
-        description: Page number
-        in: query
-        name: page
-        type: integer
-      - default: 20
-        description: Page size
-        in: query
-        name: page_size
-        type: integer
-      - description: Filter by status
-        enum:
-        - success
-        - failed
-        - pending
-        - dead_letter
-        in: query
-        name: status
-        type: string
-      - description: Filter by event type
-        in: query
-        name: event_type
-        type: string
-      - description: Free-text search in the response body
-        in: query
-        name: q
-        type: string
-      - description: Lower bound, YYYY-MM-DD or RFC 3339
-        in: query
-        name: from
-        type: string
-      - description: Upper bound, YYYY-MM-DD (whole day) or RFC 3339
-        in: query
-        name: to
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/dto.WebhookDeliveryListResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-      security:
-      - AdminApiKey: []
-      summary: List all delivery logs for an app (admin)
-      tags:
-      - Webhooks
-  /admin/apps/{app_id}/webhooks:
-    get:
-      description: Returns all webhook endpoints registered for the given application
-      parameters:
-      - description: Application ID
-        in: path
-        name: app_id
-        required: true
-        type: string
-      - default: 1
-        description: Page number
-        in: query
-        name: page
-        type: integer
-      - default: 20
-        description: Page size
-        in: query
-        name: page_size
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/dto.WebhookEndpointListResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-      security:
-      - AdminApiKey: []
-      summary: List webhook endpoints for an app (admin)
-      tags:
-      - Webhooks
-    post:
-      consumes:
-      - application/json
-      description: Register a new webhook endpoint for an application. Returns the
-        secret only once.
-      parameters:
-      - description: Application ID
-        in: path
-        name: app_id
-        required: true
-        type: string
-      - description: Webhook endpoint details
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/dto.CreateWebhookRequest'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/dto.CreateWebhookResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-      security:
-      - AdminApiKey: []
-      summary: Create webhook endpoint (admin)
-      tags:
-      - Webhooks
   /admin/apps/{id}:
     get:
       consumes:
@@ -3909,6 +3764,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.UpsertOAuthConfigRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4711,6 +4570,10 @@ paths:
         name: id
         required: true
         type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       responses:
         "200":
           description: OK
@@ -4738,6 +4601,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.CreateOIDCClientRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4763,6 +4630,10 @@ paths:
         name: cid
         required: true
         type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       responses:
         "204":
           description: No Content
@@ -4782,6 +4653,10 @@ paths:
         in: path
         name: cid
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       responses:
         "200":
@@ -4813,6 +4688,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.UpdateOIDCClientRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4838,6 +4717,10 @@ paths:
         name: cid
         required: true
         type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       responses:
         "200":
           description: OK
@@ -4857,6 +4740,10 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       responses:
         "200":
@@ -4891,6 +4778,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/oidc.ClientBundle'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4916,6 +4807,10 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       responses:
         "200":
@@ -5844,6 +5739,10 @@ paths:
         in: query
         name: page_size
         type: integer
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -5868,6 +5767,10 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json
@@ -5933,6 +5836,10 @@ paths:
         in: query
         name: to
         type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -5962,6 +5869,10 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json
@@ -6000,6 +5911,10 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json
@@ -6042,6 +5957,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.ToggleWebhookRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -6062,6 +5981,163 @@ paths:
       summary: Toggle webhook endpoint active state (admin)
       tags:
       - Webhooks
+  /admin/webhooks/apps/{app_id}:
+    get:
+      description: Returns all webhook endpoints registered for the given application
+      parameters:
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Page size
+        in: query
+        name: page_size
+        type: integer
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.WebhookEndpointListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List webhook endpoints for an app (admin)
+      tags:
+      - Webhooks
+    post:
+      consumes:
+      - application/json
+      description: Register a new webhook endpoint for an application. Returns the
+        secret only once.
+      parameters:
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      - description: Webhook endpoint details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateWebhookRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.CreateWebhookResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Create webhook endpoint (admin)
+      tags:
+      - Webhooks
+  /admin/webhooks/apps/{app_id}/deliveries:
+    get:
+      description: Get paginated delivery history for all webhook endpoints of an
+        application
+      parameters:
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Page size
+        in: query
+        name: page_size
+        type: integer
+      - description: Filter by status
+        enum:
+        - success
+        - failed
+        - pending
+        - dead_letter
+        in: query
+        name: status
+        type: string
+      - description: Filter by event type
+        in: query
+        name: event_type
+        type: string
+      - description: Free-text search in the response body
+        in: query
+        name: q
+        type: string
+      - description: Lower bound, YYYY-MM-DD or RFC 3339
+        in: query
+        name: from
+        type: string
+      - description: Upper bound, YYYY-MM-DD (whole day) or RFC 3339
+        in: query
+        name: to
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.WebhookDeliveryListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List all delivery logs for an app (admin)
+      tags:
+      - Webhooks
   /admin/webhooks/deliveries/{id}/redeliver:
     post:
       description: Re-sends the stored payload of a delivery as a new attempt with
@@ -6071,6 +6147,10 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json

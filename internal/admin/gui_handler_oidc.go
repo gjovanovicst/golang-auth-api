@@ -85,7 +85,7 @@ func (h *GUIHandler) OIDCClientsPage(c *gin.Context) {
 		return
 	}
 
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		apps = nil // Degrade gracefully
 	}
@@ -119,6 +119,10 @@ func (h *GUIHandler) OIDCClientList(c *gin.Context) {
 	var total int
 
 	if appIDStr != "" {
+		if !h.appInActiveOrganization(c, appIDStr) {
+			c.String(http.StatusNotFound, `<div class="alert alert-danger">Application not found.</div>`)
+			return
+		}
 		appID, err := uuid.Parse(appIDStr)
 		if err != nil {
 			c.String(http.StatusBadRequest, `<div class="alert alert-danger">Invalid application ID.</div>`)
@@ -155,7 +159,7 @@ func (h *GUIHandler) OIDCClientList(c *gin.Context) {
 		}
 	} else {
 		// List all apps and aggregate clients
-		apps, err := h.Repo.ListAllAppsWithTenantName()
+		apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 		if err != nil {
 			c.String(http.StatusInternalServerError, `<div class="alert alert-danger">Failed to load applications.</div>`)
 			return
@@ -218,7 +222,7 @@ func (h *GUIHandler) OIDCClientCreateForm(c *gin.Context) {
 		return
 	}
 
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to load applications.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
@@ -293,6 +297,11 @@ func (h *GUIHandler) OIDCClientCreate(c *gin.Context) {
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid application ID.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 
 	client, plainSecret, err := h.OIDCService.CreateClient(appID, name, description, redirectURIs, grantTypes, scopes, requireConsent, isConfidential, pkceRequired, logoURL, loginTheme, loginPrimaryColor)
 	if err != nil {
@@ -317,21 +326,20 @@ func (h *GUIHandler) OIDCClientEditForm(c *gin.Context) {
 	}
 
 	idStr := c.Param("id")
-	id, err := uuid.Parse(idStr)
-	if err != nil {
+	if _, err := uuid.Parse(idStr); err != nil {
 		c.String(http.StatusBadRequest,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid client ID.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
 
-	client, err := h.OIDCService.GetClient(id)
-	if err != nil {
+	client, ok := h.oidcClientInActiveOrganization(c, idStr)
+	if !ok {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">OIDC client not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
 
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to load applications.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
@@ -371,6 +379,11 @@ func (h *GUIHandler) OIDCClientUpdate(c *gin.Context) {
 	if err != nil {
 		c.String(http.StatusBadRequest,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid client ID.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
+	if _, ok := h.oidcClientInActiveOrganization(c, idStr); !ok {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">OIDC client not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
 
@@ -430,7 +443,7 @@ func (h *GUIHandler) OIDCClientDeleteConfirm(c *gin.Context) {
 	}
 
 	client, err := h.OIDCService.GetClient(id)
-	if err != nil {
+	if err != nil || !h.appInActiveOrganization(c, client.AppID.String()) {
 		c.String(http.StatusNotFound, `<div class="modal-body"><div class="alert alert-danger">OIDC client not found.</div></div>`)
 		return
 	}
@@ -454,6 +467,10 @@ func (h *GUIHandler) OIDCClientDelete(c *gin.Context) {
 	id, err := uuid.Parse(idStr)
 	if err != nil {
 		c.String(http.StatusBadRequest, `<div class="alert alert-danger">Invalid client ID.</div>`)
+		return
+	}
+	if _, ok := h.oidcClientInActiveOrganization(c, idStr); !ok {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger">OIDC client not found.</div>`)
 		return
 	}
 
@@ -481,6 +498,11 @@ func (h *GUIHandler) OIDCClientRotateSecret(c *gin.Context) {
 	if err != nil {
 		c.String(http.StatusBadRequest,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid client ID.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
+	if _, ok := h.oidcClientInActiveOrganization(c, idStr); !ok {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">OIDC client not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
 
@@ -518,6 +540,10 @@ func (h *GUIHandler) OIDCExportClients(c *gin.Context) {
 		c.String(http.StatusBadRequest, `<div class="alert alert-danger">Select an application to export.</div>`)
 		return
 	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger">Application not found.</div>`)
+		return
+	}
 	bundle, err := h.OIDCService.ExportClients(appID)
 	if err != nil {
 		c.String(http.StatusInternalServerError, `<div class="alert alert-danger">Failed to export OIDC clients.</div>`)
@@ -536,6 +562,10 @@ func (h *GUIHandler) OIDCImportClients(c *gin.Context) {
 	appID, err := uuid.Parse(c.PostForm("app_id"))
 	if err != nil {
 		c.String(http.StatusBadRequest, `<div class="alert alert-danger">Select an application to import into.</div>`)
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger">Application not found.</div>`)
 		return
 	}
 
@@ -592,6 +622,10 @@ func (h *GUIHandler) OIDCRotateSigningKey(c *gin.Context) {
 	appID, err := uuid.Parse(c.PostForm("app_id"))
 	if err != nil {
 		c.String(http.StatusBadRequest, `<div class="alert alert-danger">Select an application to rotate.</div>`)
+		return
+	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger">Application not found.</div>`)
 		return
 	}
 

@@ -1060,15 +1060,20 @@ type ActivityLogDetail struct {
 }
 
 // ListActivityLogs returns a paginated list of activity logs with user email and app name.
-// Supports optional filtering by eventType, severity, appID, date range, and text search on user email.
-func (r *Repository) ListActivityLogs(page, pageSize int, eventType, severity, appID, search, startDate, endDate string) ([]ActivityLogListItem, int64, error) {
+// Supports optional filtering by eventType, severity, appID, date range, text search on user email,
+// and organization scope (users of another organization's apps are excluded).
+func (r *Repository) ListActivityLogs(page, pageSize int, eventType, severity, appID, search, startDate, endDate, organizationID string) ([]ActivityLogListItem, int64, error) {
 	var items []ActivityLogListItem
 	var total int64
 
 	// Build base conditions for reuse in both count and data queries
 	applyFilters := func(q *gorm.DB) *gorm.DB {
 		q = q.Joins("LEFT JOIN users ON users.id = activity_logs.user_id::uuid").
-			Joins("LEFT JOIN applications ON applications.id = activity_logs.app_id::uuid")
+			Joins("LEFT JOIN applications ON applications.id = activity_logs.app_id::uuid").
+			Joins("LEFT JOIN tenants ON tenants.id = applications.tenant_id")
+		if organizationID != "" {
+			q = q.Where("tenants.organization_id = ?", organizationID)
+		}
 		if eventType != "" {
 			q = q.Where("activity_logs.event_type = ?", eventType)
 		}
@@ -1174,12 +1179,16 @@ func (r *Repository) ListDistinctSeverities() ([]string, error) {
 // applying the same optional filters as ListActivityLogs (no pagination).
 // The caller should check whether len(result) == ExportActivityLogsMaxRows to detect truncation;
 // the method internally fetches ExportActivityLogsMaxRows+1 rows so the caller can detect it easily.
-func (r *Repository) ExportActivityLogs(eventType, severity, appID, search, startDate, endDate string) ([]ActivityLogExportItem, bool, error) {
+func (r *Repository) ExportActivityLogs(eventType, severity, appID, search, startDate, endDate, organizationID string) ([]ActivityLogExportItem, bool, error) {
 	var items []ActivityLogExportItem
 
 	applyFilters := func(q *gorm.DB) *gorm.DB {
 		q = q.Joins("LEFT JOIN users ON users.id = activity_logs.user_id::uuid").
-			Joins("LEFT JOIN applications ON applications.id = activity_logs.app_id::uuid")
+			Joins("LEFT JOIN applications ON applications.id = activity_logs.app_id::uuid").
+			Joins("LEFT JOIN tenants ON tenants.id = applications.tenant_id")
+		if organizationID != "" {
+			q = q.Where("tenants.organization_id = ?", organizationID)
+		}
 		if eventType != "" {
 			q = q.Where("activity_logs.event_type = ?", eventType)
 		}

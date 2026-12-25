@@ -112,6 +112,71 @@ func (h *GUIHandler) sessionGroupInActiveOrganization(c *gin.Context, groupID st
 	return sessionGroup, true
 }
 
+// emailServerInActiveOrganization reports whether an email server config is manageable in
+// the active GUI organization. Global configs (no app) remain super-admin global configs.
+func (h *GUIHandler) emailServerInActiveOrganization(c *gin.Context, config *models.EmailServerConfig) bool {
+	if config == nil {
+		return false
+	}
+	if config.AppID == nil {
+		return true
+	}
+	return h.appInActiveOrganization(c, config.AppID.String())
+}
+
+// emailTemplateInActiveOrganization reports whether an email template is manageable in
+// the active GUI organization. Global default templates (no app) remain super-admin.
+func (h *GUIHandler) emailTemplateInActiveOrganization(c *gin.Context, tmpl *models.EmailTemplate) bool {
+	if tmpl == nil {
+		return false
+	}
+	if tmpl.AppID == nil {
+		return true
+	}
+	return h.appInActiveOrganization(c, tmpl.AppID.String())
+}
+
+// emailServerConfigsInActiveOrganization returns the global email server configs plus the
+// configs of the active organization's applications.
+func (h *GUIHandler) emailServerConfigsInActiveOrganization(c *gin.Context) []models.EmailServerConfig {
+	if h.EmailService == nil {
+		return nil
+	}
+	configs, err := h.EmailService.GetAllServerConfigs()
+	if err != nil {
+		return nil
+	}
+	scoped := make([]models.EmailServerConfig, 0, len(configs))
+	for i := range configs {
+		if h.emailServerInActiveOrganization(c, &configs[i]) {
+			scoped = append(scoped, configs[i])
+		}
+	}
+	return scoped
+}
+
+// emailServerInActiveOrganization is the admin API equivalent.
+func (h *Handler) emailServerInActiveOrganization(c *gin.Context, config *models.EmailServerConfig) bool {
+	if config == nil {
+		return false
+	}
+	if config.AppID == nil {
+		return true
+	}
+	return h.appInActiveOrganization(c, config.AppID.String())
+}
+
+// emailTemplateInActiveOrganization is the admin API equivalent.
+func (h *Handler) emailTemplateInActiveOrganization(c *gin.Context, tmpl *models.EmailTemplate) bool {
+	if tmpl == nil {
+		return false
+	}
+	if tmpl.AppID == nil {
+		return true
+	}
+	return h.appInActiveOrganization(c, tmpl.AppID.String())
+}
+
 // userInActiveOrganization reports whether a user's application belongs to the active
 // admin API organization. Without X-Organization-ID (global super-admin scope) it is true.
 func (h *Handler) userInActiveOrganization(c *gin.Context, userID string) bool {

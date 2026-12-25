@@ -36,15 +36,15 @@ per IP.
 | **Applications** | Create/edit applications in six tabs: General, Authentication (2FA, passkeys, magic link, SMS, password policy), Security (lockout, delay, CAPTCHA, rate limits), Email (action-link paths, provider bounce webhooks, DSN/ARF mailbox), Branding and Advanced (OIDC provider, audit retention, token TTLs); OAuth providers, frontend URLs |
 | **Users** | Search, inspect, deactivate, unlock, revoke sessions, delete; import/export CSV. The list, detail, import/export, trusted devices, social links, passkeys and user sessions are scoped to the active organization. |
 | **Roles / Permissions / User Roles** | RBAC per application. Roles and user-role assignments (and their app selectors/user search) are scoped to the active organization's applications; the permissions registry is deployment-global. |
-| **Email Servers** | SMTP configurations (global or per app), test sends, the sender-domain check (SPF/DKIM/DMARC) and the per-app [suppression list](21-email.md) |
-| **Email Types / Templates** | The template registry, the editor with variable hints and live preview |
+| **Email Servers** | SMTP configurations (global or per app), test sends, the sender-domain check (SPF/DKIM/DMARC) and the per-app [suppression list](21-email.md). Scoped to the active organization (global configs remain super-admin). |
+| **Email Types / Templates** | The template registry, the editor with variable hints and live preview. Templates are scoped to the active organization (global defaults remain super-admin); email types stay deployment-global. |
 | **Webhooks** | Endpoints, events, and a filterable delivery log (status, event, body search, date range) with manual redelivery and dead-letter marking |
 | **OIDC Clients** | Clients for the built-in OIDC provider; secret rotation; metadata export/import; signing-key rotation |
 | **Session Groups** | Cross-app SSO groups and their member applications. Scoped to the active organization's tenants and applications. |
 | **Sessions** | All active sessions per app; revoke one or all for a user. Scoped to the active organization's applications. |
 | **API Keys** | Admin and per-app keys, scopes, expiry, usage. App keys are scoped to the active organization; global admin keys remain super-admin only. |
-| **IP Rules** | Allow/deny rules evaluated before authentication |
-| **Logs** | Activity log with filters, CSV/JSON export and the audit-retention preset |
+| **IP Rules** | Allow/deny rules evaluated before authentication. Scoped to the active organization's applications. |
+| **Logs** | Activity log with filters, CSV/JSON export and the audit-retention preset. Logs are scoped to the active organization; the retention preset stays global. |
 | **Settings** | DB-backed settings (CORS, 2FA defaults, brute force, trusted-device cookie) with their source (env / DB / default) |
 | **Monitoring** | Health of PostgreSQL, Redis and SMTP, plus Prometheus metrics |
 | **My Account** | The admin's own password, email, 2FA, passkeys, magic link, backup email, trusted devices |
@@ -86,18 +86,27 @@ limited to the active organization. The Permissions registry is deployment-globa
 stays visible; creating permissions remains a super-admin concern when org-scoped admins
 are enabled.
 
+Email server configs, email templates, suppressions, IP rules and activity logs are scoped
+to the active organization: app selectors list only its applications, per-app resources of
+another organization answer 404, and list endpoints include only its rows (global email
+configs/templates stay visible as super-admin defaults). Email types and the audit-retention
+preset remain deployment-global.
+
 The admin API applies the same scope when the optional `X-Organization-ID` header is sent:
 `GET/POST /admin/tenants`, `POST /admin/apps`, `GET /admin/apps/{id}`,
-`GET /admin/users/export`, `POST /admin/users/import`, the trusted-device endpoints and the
-`/admin/rbac/*` roles/user-roles endpoints (the permissions registry stays global) honour
-it, a tenant created under the header inherits that organization, an `organization_id` in
-the request body that conflicts with the header is rejected, and a cross-organization app,
-tenant, user, role or assignment answers 404/400. `ADMIN_ACTION` audit entries carry
-`organization_id` when the request has an active organization.
+`GET /admin/users/export`, `POST /admin/users/import`, the trusted-device endpoints,
+`/admin/rbac/*` roles/user-roles endpoints, the email server/template/suppression endpoints,
+the app-scoped send-email/email-config/email-test endpoints, the IP-rule endpoints and
+`/admin/activity-logs` (the permissions registry, email types and email variables stay
+global) honour it, a tenant created under the header inherits that organization, an
+`organization_id` in the request body that conflicts with the header is rejected, and a
+cross-organization app, tenant, user, role, config, template, suppression, rule or log
+answers 404/400. `ADMIN_ACTION` audit entries carry `organization_id` when the request has
+an active organization.
 
-This is an incremental step: the remaining admin pages (permissions, email, webhooks,
-OIDC, IP rules, logs, settings) still show their global data, and **admin accounts are all
-super-admins**; org-scoped admin accounts, teams, org-level user identities and SCIM
+This is an incremental step: the remaining admin pages (permissions registry, email types,
+webhooks, OAuth provider configs, OIDC clients, settings) still show their global data, and **admin accounts are
+all super-admins**; org-scoped admin accounts, teams, org-level user identities and SCIM
 follow later in v2.0 (manually demoted admin accounts only reach logout and My Account
 until the remaining surfaces are scoped). The full design is in the
 [v2.0 tenancy design](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/design/v2-tenancy.md).

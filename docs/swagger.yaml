@@ -3173,6 +3173,10 @@ paths:
         in: query
         name: end_date
         type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -3224,6 +3228,10 @@ paths:
       - description: End date filter (YYYY-MM-DD)
         in: query
         name: end_date
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json
@@ -3649,6 +3657,10 @@ paths:
         in: query
         name: include_inactive
         type: boolean
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -3685,6 +3697,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.IPRuleCreateRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -3718,6 +3734,10 @@ paths:
         in: path
         name: rule_id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json
@@ -3755,6 +3775,10 @@ paths:
         in: path
         name: rule_id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json
@@ -3797,6 +3821,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.IPRuleUpdateRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -3839,6 +3867,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.IPAccessCheckRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -3915,6 +3947,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.SendEmailRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -3938,6 +3974,11 @@ paths:
   /admin/email-servers:
     get:
       description: Retrieve all SMTP server configurations across all applications
+      parameters:
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -3972,6 +4013,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.EmailServerConfigRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4003,6 +4048,10 @@ paths:
         name: id
         required: true
         type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4032,6 +4081,10 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json
@@ -4069,6 +4122,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.EmailServerConfigRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4112,6 +4169,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.EmailTestRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4149,6 +4210,10 @@ paths:
         in: query
         name: refresh
         type: boolean
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4196,6 +4261,10 @@ paths:
         in: query
         name: page_size
         type: integer
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4228,6 +4297,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.CreateEmailSuppressionRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4258,6 +4331,10 @@ paths:
         name: id
         required: true
         type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4285,6 +4362,10 @@ paths:
       - description: Application ID (omit for global defaults)
         in: query
         name: app_id
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json
@@ -4325,6 +4406,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.EmailTemplateRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4356,6 +4441,10 @@ paths:
         name: id
         required: true
         type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4386,6 +4475,10 @@ paths:
         name: id
         required: true
         type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -4414,6 +4507,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.EmailPreviewRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:

@@ -21,6 +21,13 @@
     </div>
 </div>
 
+<!-- Active organization selector (sets gui_active_org) -->
+<div id="org-switcher"
+     hx-get="/gui/org-switcher"
+     hx-trigger="load"
+     hx-target="this"
+     hx-swap="innerHTML"></div>
+
 <!-- Export cap notice -->
 <div class="alert alert-info alert-dismissible fade show py-2 small mb-3" role="alert">
     <i class="bi bi-info-circle me-1"></i>

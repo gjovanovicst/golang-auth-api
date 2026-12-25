@@ -49,6 +49,10 @@ func (h *GUIHandler) EmailSuppressionCreate(c *gin.Context) {
 		h.renderSuppressionForm(c, http.StatusBadRequest, "Select a valid application", c.PostForm("email"))
 		return
 	}
+	if !h.appInActiveOrganization(c, appID.String()) {
+		h.renderSuppressionForm(c, http.StatusNotFound, "Application not found", c.PostForm("email"))
+		return
+	}
 
 	reason := strings.TrimSpace(c.PostForm("reason"))
 	if reason == "" {
@@ -87,6 +91,12 @@ func (h *GUIHandler) EmailSuppressionDelete(c *gin.Context) {
 		c.String(http.StatusBadRequest, `<div class="alert alert-danger m-3">Invalid suppression ID</div>`)
 		return
 	}
+	var suppression models.EmailSuppression
+	if err := h.Repo.DB.First(&suppression, "id = ?", id).Error; err != nil ||
+		!h.appInActiveOrganization(c, suppression.AppID.String()) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger m-3">Suppression not found</div>`)
+		return
+	}
 
 	if err := h.EmailService.RemoveSuppression(id); err != nil {
 		h.renderSuppressionList(c, http.StatusInternalServerError, "Failed to remove the suppression.", true)
@@ -97,7 +107,7 @@ func (h *GUIHandler) EmailSuppressionDelete(c *gin.Context) {
 }
 
 func (h *GUIHandler) renderSuppressionForm(c *gin.Context, status int, errMessage, email string) {
-	apps, _ := h.Repo.ListAllAppsWithTenantName()
+	apps, _ := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	c.HTML(status, "email_suppression_form", gin.H{
 		"Apps":      apps,
 		"Error":     errMessage,
@@ -108,31 +118,34 @@ func (h *GUIHandler) renderSuppressionForm(c *gin.Context, status int, errMessag
 }
 
 func (h *GUIHandler) renderSuppressionList(c *gin.Context, status int, flash string, flashIsError bool) {
-	entries, total, err := h.EmailService.ListSuppressions(nil, strings.TrimSpace(c.Query("q")), 1, 100)
+	entries, _, err := h.EmailService.ListSuppressions(nil, strings.TrimSpace(c.Query("q")), 1, 100)
 	if err != nil {
 		c.HTML(http.StatusInternalServerError, "email_suppression_list", gin.H{"Error": "Failed to load the suppression list."})
 		return
 	}
 
 	appNames := map[string]string{}
-	if apps, appErr := h.Repo.ListAllAppsWithTenantName(); appErr == nil {
+	if apps, appErr := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c)); appErr == nil {
 		for _, app := range apps {
 			appNames[app.ID.String()] = app.Name
 		}
 	}
 
-	views := make([]suppressionView, len(entries))
-	for i, entry := range entries {
+	views := make([]suppressionView, 0, len(entries))
+	for _, entry := range entries {
+		if !h.appInActiveOrganization(c, entry.AppID.String()) {
+			continue
+		}
 		name := appNames[entry.AppID.String()]
 		if name == "" {
 			name = entry.AppID.String()
 		}
-		views[i] = suppressionView{EmailSuppression: entry, AppName: name}
+		views = append(views, suppressionView{EmailSuppression: entry, AppName: name})
 	}
 
 	c.HTML(status, "email_suppression_list", gin.H{
 		"Suppressions": views,
-		"Total":        total,
+		"Total":        len(views),
 		"Query":        strings.TrimSpace(c.Query("q")),
 		"Flash":        flash,
 		"FlashIsError": flashIsError,

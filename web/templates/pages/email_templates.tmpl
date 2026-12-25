@@ -187,6 +187,13 @@
     </div>
 </div>
 
+<!-- Active organization selector (sets gui_active_org) -->
+<div id="org-switcher"
+     hx-get="/gui/org-switcher"
+     hx-trigger="load"
+     hx-target="this"
+     hx-swap="innerHTML"></div>
+
 <p class="text-muted small mb-3">
     Manage email templates per application or set global defaults. Templates support 3 engines: <code>go_template</code> (Go html/template), <code>placeholder</code> ({var_name}), and <code>raw_html</code>.
 </p>

@@ -2203,7 +2203,7 @@ func (h *GUIHandler) UserUnlock(c *gin.Context) {
 // GET /gui/logs
 func (h *GUIHandler) LogsPage(c *gin.Context) {
 	// Load filter dropdown data
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		c.HTML(http.StatusInternalServerError, "activity_logs", gin.H{
 			"ActivePage": "logs",
@@ -2243,9 +2243,11 @@ func (h *GUIHandler) LogsPage(c *gin.Context) {
 		AuditRetentionDays *int
 	}
 	if err := h.Repo.DB.Model(&models.Application{}).
-		Select("id", "name", "audit_retention_days").
-		Where("audit_retention_days IS NOT NULL").
-		Order("name").
+		Select("applications.id", "applications.name", "applications.audit_retention_days").
+		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("tenants.organization_id = ?", guiActiveOrganizationID(c)).
+		Where("applications.audit_retention_days IS NOT NULL").
+		Order("applications.name").
 		Scan(&retentionRows).Error; err == nil {
 		for _, row := range retentionRows {
 			if row.AuditRetentionDays == nil {
@@ -2329,8 +2331,15 @@ func (h *GUIHandler) LogList(c *gin.Context) {
 	search := c.Query("search")
 	startDate := c.Query("start_date")
 	endDate := c.Query("end_date")
+	if appID != "" && !h.appInActiveOrganization(c, appID) {
+		c.HTML(http.StatusNotFound, "activity_log_list", gin.H{
+			"Logs":  nil,
+			"Error": "Application not found",
+		})
+		return
+	}
 
-	logs, total, err := h.Repo.ListActivityLogs(page, pageSize, eventType, severity, appID, search, startDate, endDate)
+	logs, total, err := h.Repo.ListActivityLogs(page, pageSize, eventType, severity, appID, search, startDate, endDate, guiActiveOrganizationID(c))
 	if err != nil {
 		c.HTML(http.StatusInternalServerError, "activity_log_list", gin.H{
 			"Logs":  nil,
@@ -2361,7 +2370,7 @@ func (h *GUIHandler) LogDetail(c *gin.Context) {
 	id := c.Param("id")
 
 	detail, err := h.Repo.GetActivityLogDetail(id)
-	if err != nil {
+	if err != nil || !h.appInActiveOrganization(c, detail.AppID.String()) {
 		c.HTML(http.StatusNotFound, "activity_log_detail", gin.H{
 			"Error": "Activity log not found",
 		})
@@ -2385,8 +2394,12 @@ func (h *GUIHandler) LogExport(c *gin.Context) {
 	search := c.Query("search")
 	startDate := c.Query("start_date")
 	endDate := c.Query("end_date")
+	if appID != "" && !h.appInActiveOrganization(c, appID) {
+		c.String(http.StatusNotFound, "Application not found")
+		return
+	}
 
-	items, truncated, err := h.Repo.ExportActivityLogs(eventType, severity, appID, search, startDate, endDate)
+	items, truncated, err := h.Repo.ExportActivityLogs(eventType, severity, appID, search, startDate, endDate, guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError, "Failed to export activity logs")
 		return
@@ -3035,7 +3048,7 @@ func (h *GUIHandler) SettingReset(c *gin.Context) {
 // EmailServersPage renders the email server config management page.
 // GET /gui/email-servers
 func (h *GUIHandler) EmailServersPage(c *gin.Context) {
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		apps = nil
 	}
@@ -3062,7 +3075,7 @@ func (h *GUIHandler) EmailServerList(c *gin.Context) {
 	}
 
 	// Build a map of app ID -> app info for display
-	apps, _ := h.Repo.ListAllAppsWithTenantName()
+	apps, _ := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	appMap := make(map[string]AppWithTenant)
 	for _, app := range apps {
 		appMap[app.ID.String()] = app
@@ -3095,6 +3108,8 @@ func (h *GUIHandler) EmailServerList(c *gin.Context) {
 			if app, ok := appMap[appIDStr]; ok {
 				appName = app.Name
 				tenantName = app.TenantName
+			} else {
+				continue
 			}
 		}
 		items = append(items, serverItem{
@@ -3122,7 +3137,7 @@ func (h *GUIHandler) EmailServerList(c *gin.Context) {
 // EmailServerCreateForm returns the empty create form for email server config.
 // GET /gui/email-servers/new
 func (h *GUIHandler) EmailServerCreateForm(c *gin.Context) {
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		apps = nil // Non-fatal: global config can still be created without apps
 	}
@@ -3166,6 +3181,11 @@ func (h *GUIHandler) EmailServerCreate(c *gin.Context) {
 		if err != nil {
 			c.String(http.StatusBadRequest,
 				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid application ID.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+			return
+		}
+		if !h.appInActiveOrganization(c, appIDStr) {
+			c.String(http.StatusNotFound,
+				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 			return
 		}
 		appIDPtr = &appID
@@ -3217,13 +3237,13 @@ func (h *GUIHandler) EmailServerEditForm(c *gin.Context) {
 	}
 
 	found, err := h.EmailService.GetServerConfigByID(id)
-	if err != nil || found == nil {
+	if err != nil || found == nil || !h.emailServerInActiveOrganization(c, found) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">SMTP config not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
 
-	apps, _ := h.Repo.ListAllAppsWithTenantName()
+	apps, _ := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 
 	appIDStr := ""
 	if found.AppID != nil {
@@ -3260,7 +3280,7 @@ func (h *GUIHandler) EmailServerUpdate(c *gin.Context) {
 
 	// Get existing config to preserve password if not provided
 	existing, err := h.EmailService.GetServerConfigByID(id)
-	if err != nil || existing == nil {
+	if err != nil || existing == nil || !h.emailServerInActiveOrganization(c, existing) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">SMTP config not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
@@ -3291,6 +3311,11 @@ func (h *GUIHandler) EmailServerUpdate(c *gin.Context) {
 		if err != nil {
 			c.String(http.StatusBadRequest,
 				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid application ID.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+			return
+		}
+		if !h.appInActiveOrganization(c, appIDStr) {
+			c.String(http.StatusNotFound,
+				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 			return
 		}
 		appIDPtr = &appID
@@ -3343,6 +3368,19 @@ func (h *GUIHandler) EmailServerDeleteConfirm(c *gin.Context) {
 	appName := c.Query("app_name")
 	configName := c.Query("config_name")
 
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		c.String(http.StatusBadRequest,
+			`<div class="modal-body"><div class="alert alert-danger">Invalid config ID.</div></div>`)
+		return
+	}
+	config, err := h.EmailService.GetServerConfigByID(id)
+	if err != nil || config == nil || !h.emailServerInActiveOrganization(c, config) {
+		c.String(http.StatusNotFound,
+			`<div class="modal-body"><div class="alert alert-danger">SMTP config not found.</div></div>`)
+		return
+	}
+
 	c.HTML(http.StatusOK, "email_server_delete_confirm", gin.H{
 		"ID":         idStr,
 		"AppName":    appName,
@@ -3358,6 +3396,13 @@ func (h *GUIHandler) EmailServerDelete(c *gin.Context) {
 	if err != nil {
 		c.String(http.StatusBadRequest,
 			`<div class="alert alert-danger">Invalid config ID.</div>`)
+		return
+	}
+
+	config, err := h.EmailService.GetServerConfigByID(id)
+	if err != nil || config == nil || !h.emailServerInActiveOrganization(c, config) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger">SMTP config not found.</div>`)
 		return
 	}
 
@@ -3394,6 +3439,12 @@ func (h *GUIHandler) EmailServerSendTest(c *gin.Context) {
 	if err != nil {
 		c.String(http.StatusBadRequest,
 			`<div class="alert alert-danger alert-dismissible fade show mb-0" role="alert"><i class="bi bi-exclamation-triangle me-2"></i>Invalid config ID. Please close this dialog and try again.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
+	config, err := h.EmailService.GetServerConfigByID(configID)
+	if err != nil || config == nil || !h.emailServerInActiveOrganization(c, config) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show mb-0" role="alert"><i class="bi bi-exclamation-triangle me-2"></i>SMTP config not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
 
@@ -3472,7 +3523,7 @@ func formatSMTPError(rawErr string) string {
 // EmailTemplatesPage renders the email templates management page.
 // GET /gui/email-templates
 func (h *GUIHandler) EmailTemplatesPage(c *gin.Context) {
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		apps = nil
 	}
@@ -3548,13 +3599,18 @@ func (h *GUIHandler) EmailTemplateList(c *gin.Context) {
 	}
 
 	if appIDStr != "" {
+		if !h.appInActiveOrganization(c, appIDStr) {
+			c.String(http.StatusNotFound,
+				`<div class="alert alert-danger">Application not found.</div>`)
+			return
+		}
 		appID, err := uuid.Parse(appIDStr)
 		if err == nil {
 			templates, err := h.EmailService.GetTemplatesByApp(appID)
 			if err == nil {
 				// Find app name
 				appName := ""
-				apps, _ := h.Repo.ListAllAppsWithTenantName()
+				apps, _ := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 				for _, a := range apps {
 					if a.ID == appID {
 						appName = a.Name
@@ -3595,7 +3651,7 @@ func (h *GUIHandler) EmailTemplateList(c *gin.Context) {
 // EmailTemplateCreateForm returns the empty create form.
 // GET /gui/email-templates/new
 func (h *GUIHandler) EmailTemplateCreateForm(c *gin.Context) {
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		apps = nil
 	}
@@ -3605,10 +3661,7 @@ func (h *GUIHandler) EmailTemplateCreateForm(c *gin.Context) {
 		emailTypes = nil
 	}
 
-	serverConfigs, err := h.EmailService.GetAllServerConfigs()
-	if err != nil {
-		serverConfigs = nil
-	}
+	serverConfigs := h.emailServerConfigsInActiveOrganization(c)
 
 	c.HTML(http.StatusOK, "email_template_form", gin.H{
 		"IsEdit":         false,
@@ -3659,6 +3712,14 @@ func (h *GUIHandler) EmailTemplateCreate(c *gin.Context) {
 			serverConfigID = &parsed
 		}
 	}
+	if serverConfigID != nil {
+		serverConfig, err := h.EmailService.GetServerConfigByID(*serverConfigID)
+		if err != nil || serverConfig == nil || !h.emailServerInActiveOrganization(c, serverConfig) {
+			c.String(http.StatusNotFound,
+				`<div class="alert alert-danger alert-dismissible fade show" role="alert">SMTP configuration not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+			return
+		}
+	}
 
 	tmpl := &models.EmailTemplate{
 		Name:           name,
@@ -3686,6 +3747,11 @@ func (h *GUIHandler) EmailTemplateCreate(c *gin.Context) {
 				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Invalid application ID.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 			return
 		}
+		if !h.appInActiveOrganization(c, appIDStr) {
+			c.String(http.StatusNotFound,
+				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+			return
+		}
 		if err := h.EmailService.SaveAppTemplate(appID, emailTypeID, tmpl); err != nil {
 			c.String(http.StatusInternalServerError,
 				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to save template.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
@@ -3710,15 +3776,15 @@ func (h *GUIHandler) EmailTemplateEditForm(c *gin.Context) {
 	}
 
 	tmpl, err := h.EmailService.GetTemplateByID(id)
-	if err != nil || tmpl == nil {
+	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Template not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
 	}
 
-	apps, _ := h.Repo.ListAllAppsWithTenantName()
+	apps, _ := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	emailTypes, _ := h.EmailService.GetAllEmailTypes()
-	serverConfigs, _ := h.EmailService.GetAllServerConfigs()
+	serverConfigs := h.emailServerConfigsInActiveOrganization(c)
 
 	appIDStr := ""
 	if tmpl.AppID != nil {
@@ -3762,7 +3828,7 @@ func (h *GUIHandler) EmailTemplateUpdate(c *gin.Context) {
 	}
 
 	tmpl, err := h.EmailService.GetTemplateByID(id)
-	if err != nil || tmpl == nil {
+	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Template not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
@@ -3801,6 +3867,14 @@ func (h *GUIHandler) EmailTemplateUpdate(c *gin.Context) {
 	} else {
 		tmpl.ServerConfigID = nil
 	}
+	if tmpl.ServerConfigID != nil {
+		serverConfig, err := h.EmailService.GetServerConfigByID(*tmpl.ServerConfigID)
+		if err != nil || serverConfig == nil || !h.emailServerInActiveOrganization(c, serverConfig) {
+			c.String(http.StatusNotFound,
+				`<div class="alert alert-danger alert-dismissible fade show" role="alert">SMTP configuration not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+			return
+		}
+	}
 	tmpl.IsActive = isActive
 
 	if tmpl.AppID == nil {
@@ -3834,7 +3908,7 @@ func (h *GUIHandler) EmailTemplateDeleteConfirm(c *gin.Context) {
 	}
 
 	tmpl, err := h.EmailService.GetTemplateByID(id)
-	if err != nil || tmpl == nil {
+	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
 		c.String(http.StatusNotFound,
 			`<div class="modal-body"><div class="alert alert-danger">Template not found.</div></div>`)
 		return
@@ -3855,6 +3929,12 @@ func (h *GUIHandler) EmailTemplateDelete(c *gin.Context) {
 	if err != nil {
 		c.String(http.StatusBadRequest,
 			`<div class="alert alert-danger">Invalid template ID.</div>`)
+		return
+	}
+	tmpl, err := h.EmailService.GetTemplateByID(id)
+	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger">Template not found.</div>`)
 		return
 	}
 
@@ -3881,7 +3961,7 @@ func (h *GUIHandler) EmailTemplateResetConfirm(c *gin.Context) {
 	}
 
 	tmpl, err := h.EmailService.GetTemplateByID(id)
-	if err != nil || tmpl == nil {
+	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
 		c.String(http.StatusNotFound,
 			`<div class="modal-body"><div class="alert alert-danger">Template not found.</div></div>`)
 		return
@@ -3909,6 +3989,12 @@ func (h *GUIHandler) EmailTemplateReset(c *gin.Context) {
 	if err != nil {
 		c.String(http.StatusBadRequest,
 			`<div class="alert alert-danger">Invalid template ID.</div>`)
+		return
+	}
+	tmpl, err := h.EmailService.GetTemplateByID(id)
+	if err != nil || tmpl == nil || !h.emailTemplateInActiveOrganization(c, tmpl) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger">Template not found.</div>`)
 		return
 	}
 
@@ -6698,7 +6784,7 @@ func formatTimeAgo(t time.Time) string {
 // IPRulePage renders the IP Rules management page.
 // GET /gui/ip-rules
 func (h *GUIHandler) IPRulePage(c *gin.Context) {
-	apps, _ := h.Repo.ListAllAppsWithTenantName()
+	apps, _ := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 
 	c.HTML(http.StatusOK, "ip_rules", web.TemplateData{
 		Theme:         web.GetTheme(c),
@@ -6729,6 +6815,10 @@ func (h *GUIHandler) IPRuleList(c *gin.Context) {
 		c.String(http.StatusOK, `<div class="alert alert-danger">Invalid application ID.</div>`)
 		return
 	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger">Application not found.</div>`)
+		return
+	}
 
 	rules, err := h.IPRuleRepo.ListAllByApp(appID)
 	if err != nil {
@@ -6753,6 +6843,10 @@ func (h *GUIHandler) IPRuleList(c *gin.Context) {
 // GET /gui/ip-rules/new
 func (h *GUIHandler) IPRuleCreateForm(c *gin.Context) {
 	appID := c.Query("app_id")
+	if appID != "" && !h.appInActiveOrganization(c, appID) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger">Application not found.</div>`)
+		return
+	}
 
 	type formData struct {
 		IsEdit      bool
@@ -6784,6 +6878,10 @@ func (h *GUIHandler) IPRuleCreate(c *gin.Context) {
 	appID, err := uuid.Parse(appIDStr)
 	if err != nil {
 		c.String(http.StatusOK, `<div class="alert alert-danger">Invalid application ID.</div>`)
+		return
+	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger">Application not found.</div>`)
 		return
 	}
 
@@ -6831,7 +6929,7 @@ func (h *GUIHandler) IPRuleEditForm(c *gin.Context) {
 	}
 
 	rule, err := h.IPRuleRepo.GetByID(ruleID)
-	if err != nil {
+	if err != nil || !h.appInActiveOrganization(c, rule.AppID.String()) {
 		c.String(http.StatusOK, `<div class="alert alert-danger">IP rule not found.</div>`)
 		return
 	}
@@ -6874,7 +6972,7 @@ func (h *GUIHandler) IPRuleUpdate(c *gin.Context) {
 	}
 
 	rule, err := h.IPRuleRepo.GetByID(ruleID)
-	if err != nil {
+	if err != nil || !h.appInActiveOrganization(c, rule.AppID.String()) {
 		c.String(http.StatusOK, `<div class="alert alert-danger">IP rule not found.</div>`)
 		return
 	}
@@ -6918,7 +7016,7 @@ func (h *GUIHandler) IPRuleDeleteConfirm(c *gin.Context) {
 	}
 
 	rule, err := h.IPRuleRepo.GetByID(ruleID)
-	if err != nil {
+	if err != nil || !h.appInActiveOrganization(c, rule.AppID.String()) {
 		c.String(http.StatusOK, `<div class="alert alert-danger">IP rule not found.</div>`)
 		return
 	}
@@ -6941,7 +7039,7 @@ func (h *GUIHandler) IPRuleDelete(c *gin.Context) {
 	}
 
 	rule, err := h.IPRuleRepo.GetByID(ruleID)
-	if err != nil {
+	if err != nil || !h.appInActiveOrganization(c, rule.AppID.String()) {
 		c.String(http.StatusOK, `<div class="alert alert-danger">IP rule not found.</div>`)
 		return
 	}
@@ -6998,6 +7096,10 @@ func (h *GUIHandler) IPRuleCheckAccess(c *gin.Context) {
 	appID, err := uuid.Parse(appIDStr)
 	if err != nil {
 		c.String(http.StatusOK, `<div class="alert alert-danger">Invalid application ID.</div>`)
+		return
+	}
+	if !h.appInActiveOrganization(c, appIDStr) {
+		c.String(http.StatusNotFound, `<div class="alert alert-danger">Application not found.</div>`)
 		return
 	}
 

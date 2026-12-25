@@ -29,6 +29,13 @@
     </div>
 </div>
 
+<!-- Active organization selector (sets gui_active_org) -->
+<div id="org-switcher"
+     hx-get="/gui/org-switcher"
+     hx-trigger="load"
+     hx-target="this"
+     hx-swap="innerHTML"></div>
+
 <!-- Form container (populated by HTMX when creating/editing) -->
 <div id="iprule-form-container" class="mb-3"></div>
 

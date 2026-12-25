@@ -8,8 +8,20 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/pkg/dto"
+	"github.com/gjovanovicst/auth_api/web"
 	"github.com/google/uuid"
 )
+
+// activeOrganizationID returns the organization set by the admin API organization
+// middleware, or "" for the global super-admin scope.
+func activeOrganizationID(c *gin.Context) string {
+	if raw, ok := c.Get(web.ActiveOrganizationIDKey); ok {
+		if id, ok := raw.(uuid.UUID); ok && id != uuid.Nil {
+			return id.String()
+		}
+	}
+	return ""
+}
 
 type Handler struct {
 	QueryService *QueryService
@@ -122,6 +134,7 @@ func (h *Handler) GetActivityLogByID(c *gin.Context) {
 // @Param event_type query string false "Filter by event type"
 // @Param start_date query string false "Start date filter (YYYY-MM-DD)"
 // @Param end_date query string false "End date filter (YYYY-MM-DD)"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.ActivityLogListResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 401 {object} dto.ErrorResponse
@@ -140,7 +153,7 @@ func (h *Handler) GetAllActivityLogs(c *gin.Context) {
 	}
 
 	// Get activity logs
-	response, appErr := h.QueryService.ListAllActivityLogs(req)
+	response, appErr := h.QueryService.ListAllActivityLogs(req, activeOrganizationID(c))
 	if appErr != nil {
 		c.JSON(appErr.Code, dto.ErrorResponse{Error: appErr.Message})
 		return
@@ -270,6 +283,7 @@ func (h *Handler) ExportUserActivityLogs(c *gin.Context) {
 // @Param start_date query string false "Start date filter (YYYY-MM-DD)"
 // @Param end_date query string false "End date filter (YYYY-MM-DD)"
 // @Success 200 {object} dto.ActivityLogExportResponse "JSON export"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {string} string "CSV export"
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 401 {object} dto.ErrorResponse
@@ -285,7 +299,7 @@ func (h *Handler) ExportAllActivityLogs(c *gin.Context) {
 		req.Format = "json"
 	}
 
-	logs, truncated, appErr := h.QueryService.ExportAllActivityLogs(req)
+	logs, truncated, appErr := h.QueryService.ExportAllActivityLogs(req, activeOrganizationID(c))
 	if appErr != nil {
 		c.JSON(appErr.Code, dto.ErrorResponse{Error: appErr.Message})
 		return

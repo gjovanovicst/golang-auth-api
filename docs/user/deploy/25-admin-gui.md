@@ -30,7 +30,7 @@ per IP.
 
 | Page | Use it for |
 |---|---|
-| **Dashboard** | Counts (users, tenants, applications), recent activity |
+| **Dashboard** | Counts (users, tenants, applications), recent activity — scoped to the active organization |
 | **Organizations** | Create, edit and delete organisations, the top-level tenancy boundary (v2.0). Each tenant belongs to one organization; an organization can only be deleted once it owns no tenants. |
 | **Tenants** | Create tenants under an organization and see their owning organization and application count. |
 | **Applications** | Create/edit applications in six tabs: General, Authentication (2FA, passkeys, magic link, SMS, password policy), Security (lockout, delay, CAPTCHA, rate limits), Email (action-link paths, provider bounce webhooks, DSN/ARF mailbox), Branding and Advanced (OIDC provider, audit retention, token TTLs); OAuth providers, frontend URLs |
@@ -41,8 +41,8 @@ per IP.
 | **Webhooks** | Endpoints, events, and a filterable delivery log (status, event, body search, date range) with manual redelivery and dead-letter marking |
 | **OIDC Clients** | Clients for the built-in OIDC provider; secret rotation; metadata export/import; signing-key rotation |
 | **Session Groups** | Cross-app SSO groups and their member applications |
-| **Sessions** | All active sessions per app; revoke one or all for a user |
-| **API Keys** | Admin and per-app keys, scopes, expiry, usage |
+| **Sessions** | All active sessions per app; revoke one or all for a user. Scoped to the active organization's applications. |
+| **API Keys** | Admin and per-app keys, scopes, expiry, usage. App keys are scoped to the active organization; global admin keys remain super-admin only. |
 | **IP Rules** | Allow/deny rules evaluated before authentication |
 | **Logs** | Activity log with filters, CSV/JSON export and the audit-retention preset |
 | **Settings** | DB-backed settings (CORS, 2FA defaults, brute force, trusted-device cookie) with their source (env / DB / default) |
@@ -74,6 +74,11 @@ and its detail view, activate/deactivate, unlock, import, export, trusted-device
 account, passkey and user-session actions reject users from another organization. Import
 targets must be applications of the active organization.
 
+The Dashboard counts, recent activity, API Keys page (app keys and app selectors) and the
+Sessions page (list, filters, detail and revoke actions) are scoped to the active
+organization as well; global admin API keys stay visible/manageable only as super-admin
+keys. A key, session or app from another organization answers 404.
+
 The admin API applies the same scope when the optional `X-Organization-ID` header is sent:
 `GET/POST /admin/tenants`, `POST /admin/apps`, `GET /admin/apps/{id}`,
 `GET /admin/users/export`, `POST /admin/users/import` and the trusted-device endpoints
@@ -83,11 +88,10 @@ cross-organization app, tenant or user answers 404/400. `ADMIN_ACTION` audit ent
 `organization_id` when the request has an active organization.
 
 This is an incremental step: the other admin pages (roles, permissions, email, webhooks,
-OIDC, API keys, IP rules, logs, sessions, settings, dashboard) still show their global
-data, and **admin accounts are all super-admins**; org-scoped admin accounts, teams,
-org-level user identities and SCIM follow later in v2.0 (manually demoted admin accounts
-only reach logout and My Account until the remaining surfaces are scoped). The full design
-is in the
+OIDC, IP rules, logs, settings) still show their global data, and **admin accounts are all
+super-admins**; org-scoped admin accounts, teams, org-level user identities and SCIM
+follow later in v2.0 (manually demoted admin accounts only reach logout and My Account
+until the remaining surfaces are scoped). The full design is in the
 [v2.0 tenancy design](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/design/v2-tenancy.md).
 
 Two pages are reachable from the email area rather than the sidebar:

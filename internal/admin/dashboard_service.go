@@ -34,17 +34,28 @@ func NewDashboardService(db *gorm.DB) *DashboardService {
 	return &DashboardService{db: db}
 }
 
-// GetStats returns aggregate counts for the dashboard stat cards.
-func (s *DashboardService) GetStats() (*DashboardStats, error) {
+// GetStats returns aggregate counts for the dashboard stat cards. When organizationID is
+// non-empty, all counts are scoped to that organization.
+func (s *DashboardService) GetStats(organizationID string) (*DashboardStats, error) {
 	stats := &DashboardStats{}
 
+	scopedUsers := func() *gorm.DB {
+		q := s.db.Model(&models.User{})
+		if organizationID != "" {
+			q = q.Joins("JOIN applications ON applications.id = users.app_id").
+				Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+				Where("tenants.organization_id = ?", organizationID)
+		}
+		return q
+	}
+
 	// Count total users
-	if err := s.db.Model(&models.User{}).Count(&stats.TotalUsers).Error; err != nil {
+	if err := scopedUsers().Count(&stats.TotalUsers).Error; err != nil {
 		return nil, err
 	}
 
 	// Count active users
-	if err := s.db.Model(&models.User{}).Where("is_active = ?", true).Count(&stats.ActiveUsers).Error; err != nil {
+	if err := scopedUsers().Where("users.is_active = ?", true).Count(&stats.ActiveUsers).Error; err != nil {
 		return nil, err
 	}
 
@@ -52,26 +63,44 @@ func (s *DashboardService) GetStats() (*DashboardStats, error) {
 	stats.InactiveUsers = stats.TotalUsers - stats.ActiveUsers
 
 	// Count total tenants
-	if err := s.db.Model(&models.Tenant{}).Count(&stats.TotalTenants).Error; err != nil {
+	tenantQuery := s.db.Model(&models.Tenant{})
+	if organizationID != "" {
+		tenantQuery = tenantQuery.Where("organization_id = ?", organizationID)
+	}
+	if err := tenantQuery.Count(&stats.TotalTenants).Error; err != nil {
 		return nil, err
 	}
 
 	// Count total applications
-	if err := s.db.Model(&models.Application{}).Count(&stats.TotalApps).Error; err != nil {
+	appQuery := s.db.Model(&models.Application{})
+	if organizationID != "" {
+		appQuery = appQuery.Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+			Where("tenants.organization_id = ?", organizationID)
+	}
+	if err := appQuery.Count(&stats.TotalApps).Error; err != nil {
 		return nil, err
 	}
 
 	// Count activity logs in the last 24 hours
 	since := time.Now().Add(-24 * time.Hour)
-	if err := s.db.Model(&models.ActivityLog{}).
-		Where("timestamp >= ?", since).
-		Count(&stats.RecentEventsCount).Error; err != nil {
+	logQuery := s.db.Model(&models.ActivityLog{}).Where("activity_logs.timestamp >= ?", since)
+	if organizationID != "" {
+		logQuery = logQuery.Joins("JOIN applications ON applications.id = activity_logs.app_id").
+			Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+			Where("tenants.organization_id = ?", organizationID)
+	}
+	if err := logQuery.Count(&stats.RecentEventsCount).Error; err != nil {
 		return nil, err
 	}
 
-	// Count active sessions across all apps (from Redis)
+	// Count active sessions across the organization's apps (from Redis)
 	var appIDs []string
-	if err := s.db.Model(&models.Application{}).Pluck("id", &appIDs).Error; err != nil {
+	sessionAppQuery := s.db.Model(&models.Application{})
+	if organizationID != "" {
+		sessionAppQuery = sessionAppQuery.Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+			Where("tenants.organization_id = ?", organizationID)
+	}
+	if err := sessionAppQuery.Pluck("applications.id", &appIDs).Error; err != nil {
 		return nil, err
 	}
 	for _, appID := range appIDs {
@@ -83,16 +112,23 @@ func (s *DashboardService) GetStats() (*DashboardStats, error) {
 	}
 
 	// Count active (non-expired) trusted devices
-	if err := s.db.Table("trusted_devices").
-		Where("expires_at > ?", time.Now().UTC()).
-		Count(&stats.TrustedDeviceCount).Error; err != nil {
+	deviceQuery := s.db.Table("trusted_devices").
+		Where("trusted_devices.expires_at > ?", time.Now().UTC())
+	if organizationID != "" {
+		deviceQuery = deviceQuery.
+			Joins("JOIN users ON users.id = trusted_devices.user_id").
+			Joins("JOIN applications ON applications.id = users.app_id").
+			Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+			Where("tenants.organization_id = ?", organizationID)
+	}
+	if err := deviceQuery.Count(&stats.TrustedDeviceCount).Error; err != nil {
 		// Non-fatal: table may not exist yet on first startup
 		stats.TrustedDeviceCount = 0
 	}
 
 	// Count users with verified phone numbers
-	if err := s.db.Model(&models.User{}).
-		Where("phone_verified = ?", true).
+	if err := scopedUsers().
+		Where("users.phone_verified = ?", true).
 		Count(&stats.VerifiedPhoneCount).Error; err != nil {
 		stats.VerifiedPhoneCount = 0
 	}
@@ -100,10 +136,18 @@ func (s *DashboardService) GetStats() (*DashboardStats, error) {
 	return stats, nil
 }
 
-// GetRecentActivity returns the most recent activity log entries.
-func (s *DashboardService) GetRecentActivity(limit int) ([]models.ActivityLog, error) {
+// GetRecentActivity returns the most recent activity log entries, optionally scoped to one
+// organization.
+func (s *DashboardService) GetRecentActivity(limit int, organizationID string) ([]models.ActivityLog, error) {
 	var logs []models.ActivityLog
-	if err := s.db.Order("timestamp desc").Limit(limit).Find(&logs).Error; err != nil {
+	query := s.db.Model(&models.ActivityLog{}).
+		Select("activity_logs.*")
+	if organizationID != "" {
+		query = query.Joins("JOIN applications ON applications.id = activity_logs.app_id").
+			Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+			Where("tenants.organization_id = ?", organizationID)
+	}
+	if err := query.Order("activity_logs.timestamp desc").Limit(limit).Find(&logs).Error; err != nil {
 		return nil, err
 	}
 	return logs, nil

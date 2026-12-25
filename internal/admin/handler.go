@@ -1662,6 +1662,7 @@ func toIPRuleResponse(rule models.IPRule) dto.IPRuleResponse {
 // @Tags Admin
 // @Produce json
 // @Param id path string true "User UUID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.TrustedDevicesListResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
@@ -1675,6 +1676,10 @@ func (h *Handler) AdminListTrustedDevices(c *gin.Context) {
 	}
 
 	userIDStr := c.Param("id")
+	if !h.userInActiveOrganization(c, userIDStr) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "User not found"})
+		return
+	}
 	userID, err := uuid.Parse(userIDStr)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid user ID"})
@@ -1710,6 +1715,7 @@ func (h *Handler) AdminListTrustedDevices(c *gin.Context) {
 // @Produce json
 // @Param id path string true "User UUID"
 // @Param device_id path string true "Trusted Device UUID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
@@ -1723,6 +1729,10 @@ func (h *Handler) AdminRevokeTrustedDevice(c *gin.Context) {
 	}
 
 	userIDStr := c.Param("id")
+	if !h.userInActiveOrganization(c, userIDStr) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "User not found"})
+		return
+	}
 	userID, err := uuid.Parse(userIDStr)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid user ID"})
@@ -1765,6 +1775,7 @@ func (h *Handler) AdminRevokeTrustedDevice(c *gin.Context) {
 // @Tags Admin
 // @Produce json
 // @Param id path string true "User UUID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -1777,6 +1788,10 @@ func (h *Handler) AdminRevokeAllTrustedDevices(c *gin.Context) {
 	}
 
 	userIDStr := c.Param("id")
+	if !h.userInActiveOrganization(c, userIDStr) {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "User not found"})
+		return
+	}
 	userID, err := uuid.Parse(userIDStr)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid user ID"})
@@ -1808,6 +1823,7 @@ func (h *Handler) AdminRevokeAllTrustedDevices(c *gin.Context) {
 // @Param format  query string false "Export format: csv or json (default: csv)" Enums(csv, json)
 // @Param app_id  query string false "Filter by application UUID"
 // @Param search  query string false "Filter by email or name (case-insensitive)"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Success 200 {object} dto.UserExportResponse "JSON export"
 // @Success 200 {string} string "CSV export"
 // @Failure 400 {object} dto.ErrorResponse
@@ -1827,7 +1843,7 @@ func (h *Handler) ExportUsers(c *gin.Context) {
 		req.Format = "csv"
 	}
 
-	items, truncated, err := h.Repo.ExportUsers(req.AppID, req.Search)
+	items, truncated, err := h.Repo.ExportUsers(req.AppID, req.Search, activeOrganizationIDString(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to export users"})
 		return
@@ -1880,6 +1896,7 @@ func (h *Handler) ExportUsers(c *gin.Context) {
 // @Accept multipart/form-data
 // @Produce json
 // @Param app_id query    string true "Target application UUID"
+// @Param X-Organization-ID header string false "Optional active organization scope (v2.0 tenancy)"
 // @Param file   formData file   true "CSV or JSON file to import"
 // @Success 200 {object} dto.UserImportResult
 // @Failure 400 {object} dto.ErrorResponse
@@ -1890,6 +1907,10 @@ func (h *Handler) ImportUsers(c *gin.Context) {
 	appID := strings.TrimSpace(c.Query("app_id"))
 	if appID == "" {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "app_id query parameter is required"})
+		return
+	}
+	if !h.appInActiveOrganization(c, appID) {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Application not found in the active organization"})
 		return
 	}
 

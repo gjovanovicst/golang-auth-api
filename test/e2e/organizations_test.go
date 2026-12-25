@@ -185,6 +185,20 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 		t.Fatalf("unknown organization header should be 400, got %d", status)
 	}
 
+	// User endpoints honour the same scope: the fresh organization has no users to export
+	// and importing into the default organization's app is rejected before the upload.
+	status, exportBody := adminCallWithOrg(t, http.MethodGet, "/admin/users/export?format=json&app_id="+defaultAppID, nil, orgID)
+	if status != http.StatusOK {
+		t.Fatalf("export users under organization header: status %d, body %v", status, exportBody)
+	}
+	if count, _ := exportBody["count"].(float64); count != 0 {
+		t.Fatalf("fresh organization should export zero users, got %v", exportBody["count"])
+	}
+	status, importBody := adminCallWithOrg(t, http.MethodPost, "/admin/users/import?app_id="+defaultAppID, nil, orgID)
+	if status != http.StatusBadRequest || !strings.Contains(importBody["error"].(string), "not found in the active organization") {
+		t.Fatalf("import into another organization's app should be rejected: status %d, body %v", status, importBody)
+	}
+
 	// Rename the organisation; the update is reflected in the response.
 	status, orgBody = adminCall(t, http.MethodPut, "/admin/organizations/"+orgID, map[string]any{
 		"name":        orgName + " renamed",

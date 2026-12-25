@@ -11,6 +11,7 @@ import (
 type User struct {
 	ID                 uuid.UUID      `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
 	OrganizationID     uuid.UUID      `gorm:"type:uuid;not null;index" json:"organization_id"` // v2.0 org-level identity
+	SCIMExternalID     string         `gorm:"type:varchar(255)" json:"scim_external_id,omitempty"`
 	Email              string         `gorm:"not null;index" json:"email"`
 	PasswordHash       string         `gorm:"" json:"-"` // Stored hashed, not exposed via JSON - not required for social logins
 	EmailVerified      bool           `gorm:"default:false" json:"email_verified"`

@@ -137,6 +137,12 @@ application access confirmation email is manageable in the email admin UI (the e
 service keeps a hardcoded fallback template). It has a rollback script that removes the
 templates and the email type.
 
+`20261234_add_scim_foundation.sql` adds the SCIM foundation: `scim_tokens` (organisation-scoped
+bearer tokens stored only as SHA-256 hashes, with label/prefix/creator/last-used/revocation
+metadata) and optional `scim_external_id` columns on `users` and `teams` for IdP mapping.
+Users map to organisation identities, teams map to SCIM Groups; app access remains
+membership/team-role driven. The migration is additive and has a rollback script.
+
 ## Checking the schema
 
 ```bash

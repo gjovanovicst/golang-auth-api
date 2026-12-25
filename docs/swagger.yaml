@@ -392,6 +392,35 @@ definitions:
     - app_id
     - name
     type: object
+  dto.CreateSCIMTokenRequest:
+    properties:
+      label:
+        maxLength: 255
+        type: string
+    required:
+    - label
+    type: object
+  dto.CreateSCIMTokenResponse:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: string
+      id:
+        type: string
+      label:
+        type: string
+      last_used_at:
+        type: string
+      organization_id:
+        type: string
+      revoked_at:
+        type: string
+      token:
+        type: string
+      token_prefix:
+        type: string
+    type: object
   dto.CreateTeamRequest:
     properties:
       description:
@@ -5802,6 +5831,148 @@ paths:
       summary: Get user's roles
       tags:
       - Admin - RBAC
+  /admin/scim-tokens:
+    get:
+      description: Lists organisation-scoped SCIM bearer tokens (hashes are never
+        returned). Super-admin key plus X-Organization-ID required.
+      parameters:
+      - description: Active organization scope
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List SCIM tokens
+      tags:
+      - Admin - SCIM
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Active organization scope
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: Token label
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateSCIMTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.CreateSCIMTokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Create SCIM token
+      tags:
+      - Admin - SCIM
+  /admin/scim-tokens/{id}:
+    delete:
+      parameters:
+      - description: Active organization scope
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: SCIM token ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Revoke SCIM token
+      tags:
+      - Admin - SCIM
+  /admin/scim-tokens/{id}/rotate:
+    post:
+      parameters:
+      - description: Active organization scope
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: SCIM token ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.CreateSCIMTokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Rotate SCIM token
+      tags:
+      - Admin - SCIM
   /admin/teams:
     get:
       description: Lists organization-level teams. X-Organization-ID (or an org-bound

@@ -249,7 +249,7 @@ func (h *GUIHandler) Dashboard(c *gin.Context) {
 // DashboardStats returns the stats cards HTML fragment for HTMX.
 // GET /gui/dashboard/stats
 func (h *GUIHandler) DashboardStats(c *gin.Context) {
-	stats, err := h.DashboardService.GetStats()
+	stats, err := h.DashboardService.GetStats(guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to load dashboard stats.</div>`)
@@ -261,7 +261,7 @@ func (h *GUIHandler) DashboardStats(c *gin.Context) {
 // DashboardActivity returns the recent activity table HTML fragment for HTMX.
 // GET /gui/dashboard/activity
 func (h *GUIHandler) DashboardActivity(c *gin.Context) {
-	logs, err := h.DashboardService.GetRecentActivity(10)
+	logs, err := h.DashboardService.GetRecentActivity(10, guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to load recent activity.</div>`)
@@ -2504,7 +2504,7 @@ func (h *GUIHandler) ApiKeyList(c *gin.Context) {
 
 	keyType := c.Query("key_type")
 
-	keys, total, err := h.Repo.ListApiKeys(page, pageSize, keyType)
+	keys, total, err := h.Repo.ListApiKeys(page, pageSize, keyType, guiActiveOrganizationID(c))
 	if err != nil {
 		c.HTML(http.StatusInternalServerError, "api_key_list", gin.H{
 			"Keys":  nil,
@@ -2527,7 +2527,7 @@ func (h *GUIHandler) ApiKeyList(c *gin.Context) {
 // ApiKeyCreateForm returns the API key creation form HTML fragment.
 // GET /gui/api-keys/new
 func (h *GUIHandler) ApiKeyCreateForm(c *gin.Context) {
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to load applications.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
@@ -2577,6 +2577,11 @@ func (h *GUIHandler) ApiKeyCreate(c *gin.Context) {
 			return
 		}
 		appID = &parsedID
+		if !h.appInActiveOrganization(c, appIDStr) {
+			c.String(http.StatusBadRequest,
+				`<div class="alert alert-danger alert-dismissible fade show" role="alert">Application not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+			return
+		}
 
 		// Look up app name for display in the "created" response
 		app, err := h.Repo.GetAppByID(appIDStr)
@@ -2652,7 +2657,7 @@ func (h *GUIHandler) ApiKeyCreate(c *gin.Context) {
 func (h *GUIHandler) ApiKeyRevokeConfirm(c *gin.Context) {
 	id := c.Param("id")
 	apiKey, err := h.Repo.GetApiKeyByID(id)
-	if err != nil {
+	if err != nil || !h.apiKeyInActiveOrganization(c, apiKey) {
 		c.String(http.StatusNotFound,
 			`<div class="modal-body"><p class="text-danger">API key not found.</p></div>`)
 		return
@@ -2671,6 +2676,12 @@ func (h *GUIHandler) ApiKeyRevokeConfirm(c *gin.Context) {
 // PUT /gui/api-keys/:id/revoke
 func (h *GUIHandler) ApiKeyRevoke(c *gin.Context) {
 	id := c.Param("id")
+	apiKey, err := h.Repo.GetApiKeyByID(id)
+	if err != nil || !h.apiKeyInActiveOrganization(c, apiKey) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">API key not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 	if err := h.Repo.RevokeApiKey(id); err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to revoke API key.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
@@ -2687,7 +2698,7 @@ func (h *GUIHandler) ApiKeyRevoke(c *gin.Context) {
 	pageSize := 20
 	keyType := c.Query("key_type")
 
-	keys, total, err := h.Repo.ListApiKeys(page, pageSize, keyType)
+	keys, total, err := h.Repo.ListApiKeys(page, pageSize, keyType, guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to refresh list.</div>`)
@@ -2710,7 +2721,7 @@ func (h *GUIHandler) ApiKeyRevoke(c *gin.Context) {
 func (h *GUIHandler) ApiKeyDeleteConfirm(c *gin.Context) {
 	id := c.Param("id")
 	apiKey, err := h.Repo.GetApiKeyByID(id)
-	if err != nil {
+	if err != nil || !h.apiKeyInActiveOrganization(c, apiKey) {
 		c.String(http.StatusNotFound,
 			`<div class="modal-body"><p class="text-danger">API key not found.</p></div>`)
 		return
@@ -2730,6 +2741,12 @@ func (h *GUIHandler) ApiKeyDeleteConfirm(c *gin.Context) {
 // DELETE /gui/api-keys/:id
 func (h *GUIHandler) ApiKeyDelete(c *gin.Context) {
 	id := c.Param("id")
+	apiKey, err := h.Repo.GetApiKeyByID(id)
+	if err != nil || !h.apiKeyInActiveOrganization(c, apiKey) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">API key not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 	if err := h.Repo.DeleteApiKey(id); err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">Failed to delete API key.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
@@ -2746,7 +2763,7 @@ func (h *GUIHandler) ApiKeyDelete(c *gin.Context) {
 	pageSize := 20
 	keyType := c.Query("key_type")
 
-	keys, total, err := h.Repo.ListApiKeys(page, pageSize, keyType)
+	keys, total, err := h.Repo.ListApiKeys(page, pageSize, keyType, guiActiveOrganizationID(c))
 	if err != nil {
 		c.String(http.StatusInternalServerError,
 			`<div class="alert alert-danger">Failed to refresh list.</div>`)
@@ -2775,7 +2792,7 @@ func (h *GUIHandler) ApiKeyFormCancel(c *gin.Context) {
 func (h *GUIHandler) ApiKeyEditForm(c *gin.Context) {
 	id := c.Param("id")
 	apiKey, err := h.Repo.GetApiKeyByID(id)
-	if err != nil {
+	if err != nil || !h.apiKeyInActiveOrganization(c, apiKey) {
 		c.String(http.StatusNotFound,
 			`<div class="alert alert-danger alert-dismissible fade show" role="alert">API key not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
 		return
@@ -2796,6 +2813,12 @@ func (h *GUIHandler) ApiKeyEditForm(c *gin.Context) {
 // PUT /gui/api-keys/:id
 func (h *GUIHandler) ApiKeyUpdate(c *gin.Context) {
 	id := c.Param("id")
+	apiKey, err := h.Repo.GetApiKeyByID(id)
+	if err != nil || !h.apiKeyInActiveOrganization(c, apiKey) {
+		c.String(http.StatusNotFound,
+			`<div class="alert alert-danger alert-dismissible fade show" role="alert">API key not found.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`)
+		return
+	}
 	name := strings.TrimSpace(c.PostForm("name"))
 	description := strings.TrimSpace(c.PostForm("description"))
 	scopes := strings.TrimSpace(c.PostForm("scopes"))
@@ -2829,7 +2852,7 @@ func (h *GUIHandler) ApiKeyUsagePage(c *gin.Context) {
 	}
 
 	apiKey, err := h.Repo.GetApiKeyByID(id)
-	if err != nil {
+	if err != nil || !h.apiKeyInActiveOrganization(c, apiKey) {
 		c.HTML(http.StatusNotFound, "error", gin.H{"Error": "API key not found"})
 		return
 	}
@@ -6050,7 +6073,7 @@ func schemeFromRequest(c *gin.Context) string {
 // SessionsPage renders the session management page.
 // GET /gui/sessions
 func (h *GUIHandler) SessionsPage(c *gin.Context) {
-	apps, err := h.Repo.ListAllAppsWithTenantName()
+	apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 	if err != nil {
 		c.HTML(http.StatusInternalServerError, "sessions", gin.H{
 			"ActivePage": "sessions",
@@ -6104,9 +6127,22 @@ func (h *GUIHandler) SessionList(c *gin.Context) {
 	var appNames map[string]string
 
 	if filterAppID != "" {
+		if !h.appInActiveOrganization(c, filterAppID) {
+			c.HTML(http.StatusOK, "session_list", gin.H{
+				"Sessions":   []sessionItem{},
+				"Page":       page,
+				"TotalPages": 0,
+				"Total":      0,
+				"AppID":      "",
+				"Search":     c.Query("search"),
+				"IP":         c.Query("ip"),
+				"Error":      "Application not found.",
+			})
+			return
+		}
 		appIDs = []string{filterAppID}
 	} else {
-		apps, err := h.Repo.ListAllAppsWithTenantName()
+		apps, err := h.Repo.ListAppsWithTenantNameByOrganization(guiActiveOrganizationID(c))
 		if err != nil {
 			c.HTML(http.StatusInternalServerError, "session_list", gin.H{"Sessions": nil, "Error": "Failed to load apps"})
 			return
@@ -6242,6 +6278,12 @@ func (h *GUIHandler) SessionList(c *gin.Context) {
 func (h *GUIHandler) SessionDetail(c *gin.Context) {
 	appID := c.Param("app_id")
 	sessionID := c.Param("session_id")
+	if !h.appInActiveOrganization(c, appID) {
+		c.HTML(http.StatusNotFound, "session_detail", gin.H{
+			"Error": "Session not found",
+		})
+		return
+	}
 
 	data, err := redis.GetSession(appID, sessionID)
 	if err != nil {
@@ -6294,6 +6336,10 @@ func (h *GUIHandler) SessionDetail(c *gin.Context) {
 func (h *GUIHandler) SessionRevoke(c *gin.Context) {
 	appID := c.Param("app_id")
 	sessionID := c.Param("session_id")
+	if !h.appInActiveOrganization(c, appID) {
+		c.String(http.StatusNotFound, "Session not found")
+		return
+	}
 	userID := c.Query("user_id")
 
 	if userID == "" {
@@ -6302,6 +6348,10 @@ func (h *GUIHandler) SessionRevoke(c *gin.Context) {
 		if err == nil {
 			userID = data["user_id"]
 		}
+	}
+	if userID != "" && !h.userInActiveOrganization(c, userID) {
+		c.String(http.StatusNotFound, "Session not found")
+		return
 	}
 
 	if err := redis.DeleteSession(appID, sessionID, userID); err != nil {
@@ -6344,6 +6394,10 @@ func (h *GUIHandler) SessionRevokeAllForUser(c *gin.Context) {
 
 	if appID == "" || userID == "" {
 		c.String(http.StatusBadRequest, "Missing app_id or user_id")
+		return
+	}
+	if !h.appInActiveOrganization(c, appID) || !h.userInActiveOrganization(c, userID) {
+		c.String(http.StatusNotFound, "Session not found")
 		return
 	}
 

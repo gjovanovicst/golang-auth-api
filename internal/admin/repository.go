@@ -1250,8 +1250,11 @@ func (r *Repository) CreateApiKey(apiKey *models.ApiKey) error {
 	return r.DB.Create(apiKey).Error
 }
 
-// ListApiKeys returns a paginated list of API keys with optional type filter.
-func (r *Repository) ListApiKeys(page, pageSize int, keyType string) ([]ApiKeyListItem, int64, error) {
+// ListApiKeys returns a paginated list of API keys with optional type filter. When
+// organizationID is non-empty, app keys are limited to applications of that organization;
+// global admin keys (no app) stay visible (they are super-admin only until org-bound keys
+// land).
+func (r *Repository) ListApiKeys(page, pageSize int, keyType string, organizationID string) ([]ApiKeyListItem, int64, error) {
 	var items []ApiKeyListItem
 	var total int64
 
@@ -1259,6 +1262,9 @@ func (r *Repository) ListApiKeys(page, pageSize int, keyType string) ([]ApiKeyLi
 	applyFilters := func(q *gorm.DB) *gorm.DB {
 		q = q.Joins("LEFT JOIN applications ON applications.id = api_keys.app_id").
 			Joins("LEFT JOIN tenants ON tenants.id = applications.tenant_id")
+		if organizationID != "" {
+			q = q.Where("(api_keys.app_id IS NULL OR tenants.organization_id = ?)", organizationID)
+		}
 		if keyType != "" {
 			q = q.Where("api_keys.key_type = ?", keyType)
 		}

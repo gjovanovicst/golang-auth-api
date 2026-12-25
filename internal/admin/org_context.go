@@ -70,6 +70,19 @@ func (h *GUIHandler) userInActiveOrganization(c *gin.Context, userID string) boo
 	return err == nil && belongs
 }
 
+// apiKeyInActiveOrganization reports whether an API key is manageable in the active GUI
+// organization. App keys must belong to one of its applications; admin keys are global
+// (super-admin only until org-bound admin keys land).
+func (h *GUIHandler) apiKeyInActiveOrganization(c *gin.Context, apiKey *models.ApiKey) bool {
+	if apiKey == nil {
+		return false
+	}
+	if apiKey.AppID == nil {
+		return true
+	}
+	return h.appInActiveOrganization(c, apiKey.AppID.String())
+}
+
 // userInActiveOrganization reports whether a user's application belongs to the active
 // admin API organization. Without X-Organization-ID (global super-admin scope) it is true.
 func (h *Handler) userInActiveOrganization(c *gin.Context, userID string) bool {

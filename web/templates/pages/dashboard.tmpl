@@ -12,6 +12,13 @@
     <span class="text-muted small">Welcome, {{.AdminUsername}}</span>
 </div>
 
+<!-- Active organization selector (sets gui_active_org) -->
+<div id="org-switcher"
+     hx-get="/gui/org-switcher"
+     hx-trigger="load"
+     hx-target="this"
+     hx-swap="innerHTML"></div>
+
 <!-- Stats cards (loaded via HTMX) -->
 <div id="dashboard-stats"
      hx-get="/gui/dashboard/stats"

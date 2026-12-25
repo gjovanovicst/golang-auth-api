@@ -72,6 +72,13 @@ definitions:
     required:
     - phone_number
     type: object
+  dto.AddTeamMemberRequest:
+    properties:
+      user_id:
+        type: string
+    required:
+    - user_id
+    type: object
   dto.AppLoginConfigResponse:
     properties:
       app_id:
@@ -172,6 +179,16 @@ definitions:
     required:
     - role_id
     - user_id
+    type: object
+  dto.AssignTeamRoleRequest:
+    properties:
+      app_id:
+        type: string
+      role_id:
+        type: string
+    required:
+    - app_id
+    - role_id
     type: object
   dto.BackupEmailStatusResponse:
     properties:
@@ -364,6 +381,18 @@ definitions:
         type: string
     required:
     - app_id
+    - name
+    type: object
+  dto.CreateTeamRequest:
+    properties:
+      description:
+        type: string
+      name:
+        maxLength: 100
+        type: string
+      organization_id:
+        type: string
+    required:
     - name
     type: object
   dto.CreateTenantRequest:
@@ -1537,6 +1566,27 @@ definitions:
       username:
         type: string
     type: object
+  dto.TeamResponse:
+    properties:
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      member_count:
+        type: integer
+      name:
+        type: string
+      organization_id:
+        type: string
+      organization_name:
+        type: string
+      role_count:
+        type: integer
+      updated_at:
+        type: string
+    type: object
   dto.TenantResponse:
     properties:
       created_at:
@@ -1799,6 +1849,16 @@ definitions:
       description:
         type: string
       name:
+        type: string
+    required:
+    - name
+    type: object
+  dto.UpdateTeamRequest:
+    properties:
+      description:
+        type: string
+      name:
+        maxLength: 100
         type: string
     required:
     - name
@@ -5666,6 +5726,414 @@ paths:
       summary: Get user's roles
       tags:
       - Admin - RBAC
+  /admin/teams:
+    get:
+      description: Lists organization-level teams. X-Organization-ID (or an org-bound
+        key) scopes the list; without it a super-admin sees all teams.
+      parameters:
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Page size
+        in: query
+        name: page_size
+        type: integer
+      - description: Search by team name
+        in: query
+        name: search
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List teams
+      tags:
+      - Admin - Teams
+    post:
+      consumes:
+      - application/json
+      description: Create an organization-level team. The organization comes from
+        the active scope (or body organization_id; default organization for legacy
+        super-admin calls).
+      parameters:
+      - description: Team data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateTeamRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.TeamResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Create a team
+      tags:
+      - Admin - Teams
+  /admin/teams/{id}:
+    delete:
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Delete a team
+      tags:
+      - Admin - Teams
+    get:
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.TeamResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Get a team
+      tags:
+      - Admin - Teams
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Team data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateTeamRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.TeamResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Update a team
+      tags:
+      - Admin - Teams
+  /admin/teams/{id}/members:
+    get:
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List team members
+      tags:
+      - Admin - Teams
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: User to add
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.AddTeamMemberRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Add a team member
+      tags:
+      - Admin - Teams
+  /admin/teams/{id}/members/{user_id}:
+    delete:
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: User ID
+        in: path
+        name: user_id
+        required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Remove a team member
+      tags:
+      - Admin - Teams
+  /admin/teams/{id}/roles:
+    get:
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List team role grants
+      tags:
+      - Admin - Teams
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Application role
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.AssignTeamRoleRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Grant a team role
+      tags:
+      - Admin - Teams
+  /admin/teams/{id}/roles/{app_id}/{role_id}:
+    delete:
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      - description: Role ID
+        in: path
+        name: role_id
+        required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Remove a team role grant
+      tags:
+      - Admin - Teams
   /admin/tenants:
     get:
       consumes:

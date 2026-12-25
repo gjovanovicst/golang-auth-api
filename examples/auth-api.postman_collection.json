@@ -58,7 +58,15 @@
       "value": ""
     },
     {
+      "key": "role_id",
+      "value": ""
+    },
+    {
       "key": "rule_id",
+      "value": ""
+    },
+    {
+      "key": "user_id",
       "value": ""
     }
   ],
@@ -5517,6 +5525,325 @@
             }
           },
           "description": "Validates a JWT token and returns basic user info for external services\n\n`GET /auth/validate`"
+        }
+      ]
+    },
+    {
+      "name": "Admin - Teams",
+      "item": [
+        {
+          "name": "List teams",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/teams",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "teams"
+              ]
+            }
+          },
+          "description": "Lists organization-level teams. X-Organization-ID (or an org-bound key) scopes the list; without it a super-admin sees all teams.\n\n`GET /admin/teams`"
+        },
+        {
+          "name": "Create a team",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/teams",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "teams"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Create an organization-level team. The organization comes from the active scope (or body organization_id; default organization for legacy super-admin calls).\n\n`POST /admin/teams`"
+        },
+        {
+          "name": "Get a team",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/teams/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "teams",
+                "{{id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update a team",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/teams/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "teams",
+                "{{id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete a team",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/teams/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "teams",
+                "{{id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List team members",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/teams/{{id}}/members",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "teams",
+                "{{id}}",
+                "members"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add a team member",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/teams/{{id}}/members",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "teams",
+                "{{id}}",
+                "members"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"00000000-0000-0000-0000-000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Remove a team member",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/teams/{{id}}/members/{{user_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "teams",
+                "{{id}}",
+                "members",
+                "{{user_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List team role grants",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/teams/{{id}}/roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "teams",
+                "{{id}}",
+                "roles"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Grant a team role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/teams/{{id}}/roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "teams",
+                "{{id}}",
+                "roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"app_id\": \"00000000-0000-0000-0000-000000000001\",\n  \"role_id\": \"00000000-0000-0000-0000-000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Remove a team role grant",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/teams/{{id}}/roles/{{app_id}}/{{role_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "teams",
+                "{{id}}",
+                "roles",
+                "{{app_id}}",
+                "{{role_id}}"
+              ]
+            }
+          }
         }
       ]
     },

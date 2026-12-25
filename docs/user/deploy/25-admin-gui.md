@@ -33,6 +33,7 @@ per IP.
 | **Dashboard** | Counts (users, tenants, applications), recent activity — scoped to the active organization |
 | **Organizations** | Create, edit and delete organisations, the top-level tenancy boundary (v2.0). Super-admin only. Each tenant belongs to one organization; an organization can only be deleted once it owns no tenants. |
 | **Org Admins** | Manage the active organization's admin memberships (owner/admin). Organization owners and super-admins can create org admins, add existing admins, change roles and remove memberships; the last owner cannot be demoted or removed. |
+| **Teams** | Organisation-level groups of end users. Manage members and grant application roles that members inherit; team grants also back SCIM Groups later in v2.0. |
 | **Tenants** | Create tenants under an organization and see their owning organization and application count. |
 | **Applications** | Create/edit applications in six tabs: General, Authentication (2FA, passkeys, magic link, SMS, password policy), Security (lockout, delay, CAPTCHA, rate limits), Email (action-link paths, provider bounce webhooks, DSN/ARF mailbox), Branding and Advanced (OIDC provider, audit retention, token TTLs); OAuth providers, frontend URLs |
 | **Users** | Search, inspect, deactivate, unlock, revoke sessions, delete; import/export CSV. The list, detail, import/export, trusted devices, social links, passkeys and user sessions are scoped to the active organization. |
@@ -109,9 +110,9 @@ The admin API applies the same scope when the optional `X-Organization-ID` heade
 `/admin/rbac/*` roles/user-roles endpoints, the email server/template/suppression endpoints,
 the app-scoped send-email/email-config/email-test endpoints, the IP-rule endpoints,
 `/admin/activity-logs`, `/admin/webhooks*`, `/admin/webhooks/apps/{app_id}` (including
-deliveries), the `/admin/oidc/apps/{id}/*` client endpoints and
-`POST /admin/apps/{id}/oauth-config` (the permissions registry, email types and email
-variables stay global) honour it, a tenant created under the header inherits that
+deliveries), the `/admin/oidc/apps/{id}/*` client endpoints,
+`POST /admin/apps/{id}/oauth-config` and `/admin/teams*` (the permissions registry, email
+types and email variables stay global) honour it, a tenant created under the header inherits that
 organization, an `organization_id` in the request body that conflicts with the header is
 rejected, and a cross-organization app, tenant, user, role, config, template, suppression,
 rule, log, webhook or OIDC client answers 404/400. `ADMIN_ACTION` audit entries carry
@@ -136,13 +137,33 @@ the **Org Admins** page is limited to super-admins and owners. Org admins can st
 global registries where a scoped page needs them (for example the permission list in the
 role editor and email types in the template editor), but cannot create or edit them.
 
+**Teams.** An organisation's teams live on the **Teams** page (`/gui/teams`, allowed for
+org admins and owners). Each team has members (users of the organization's applications)
+and role grants: choose an application and one of its roles, and every team member
+inherits that role and its permissions. Inherited roles are resolved by the RBAC service
+together with direct user roles; granting/removing a team role or changing a membership
+invalidates the affected users' RBAC caches and their sessions in the affected
+applications. Deleting a team removes its memberships and grants. The admin API exposes
+`/admin/teams` (list/create), `/admin/teams/{id}` (get/update/delete),
+`/admin/teams/{id}/members` (list/add/remove) and `/admin/teams/{id}/roles`
+(list/grant/remove), all scoped by the active organization (`X-Organization-ID` or an
+org-bound key).
+
+This first teams step uses the current application-scoped user rows: a team member is a
+specific user row, so the same email in two applications is two rows until the
+organisation-level identity migration lands; that migration preserves user ids and remaps
+merged rows, and SCIM Groups will map to these teams afterwards. Team role grants apply to
+the member's user id in the application (access to applications where that user has no
+account yet still depends on the identity migration). The role grants, cache/session
+invalidation and SCIM-ready team model are already in place.
+
 The admin membership API (`/admin/organizations/{id}/admins`) is super-admin only (org
 owners manage memberships in the GUI); the last owner guard applies to both surfaces.
 Deleting an organization removes its admin memberships and org-bound admin keys.
 Organization metadata editing by owners is not enabled yet.
 
-This is an incremental step: teams, org-level user identities and SCIM still follow later
-in v2.0; organization metadata remains super-admin managed. The full design is in the
+This is an incremental step: org-level user identities and SCIM still follow later in
+v2.0; organization metadata remains super-admin managed. The full design is in the
 [v2.0 tenancy design](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/design/v2-tenancy.md).
 
 Two pages are reachable from the email area rather than the sidebar:

@@ -266,6 +266,7 @@ func main() {
 	sessionHandler := session.NewHandler(sessionService)
 	adminRepo := admin.NewRepository(database.DB)
 	adminHandler := admin.NewHandler(adminRepo, emailService)
+	adminHandler.RBACService = rbacService
 
 	// Initialize Health & Metrics Handler
 	smtpAddr := health.ResolveSMTPAddr(database.DB)
@@ -613,6 +614,19 @@ func main() {
 		adminRoutes.POST("/organizations/:id/admins", adminHandler.CreateOrganizationAdmin)
 		adminRoutes.PUT("/organizations/:id/admins/:admin_id", adminHandler.UpdateOrganizationAdmin)
 		adminRoutes.DELETE("/organizations/:id/admins/:admin_id", adminHandler.DeleteOrganizationAdmin)
+
+		// Organisation teams (v2.0)
+		adminRoutes.GET("/teams", adminHandler.ListTeams)
+		adminRoutes.POST("/teams", adminHandler.CreateTeam)
+		adminRoutes.GET("/teams/:id", adminHandler.GetTeam)
+		adminRoutes.PUT("/teams/:id", adminHandler.UpdateTeam)
+		adminRoutes.DELETE("/teams/:id", adminHandler.DeleteTeam)
+		adminRoutes.GET("/teams/:id/members", adminHandler.ListTeamMembers)
+		adminRoutes.POST("/teams/:id/members", adminHandler.AddTeamMember)
+		adminRoutes.DELETE("/teams/:id/members/:user_id", adminHandler.RemoveTeamMember)
+		adminRoutes.GET("/teams/:id/roles", adminHandler.ListTeamRoles)
+		adminRoutes.POST("/teams/:id/roles", adminHandler.AssignTeamRole)
+		adminRoutes.DELETE("/teams/:id/roles/:app_id/:role_id", adminHandler.RemoveTeamRole)
 		adminRoutes.POST("/tenants", adminHandler.CreateTenant)
 		adminRoutes.GET("/tenants", adminHandler.ListTenants)
 		adminRoutes.POST("/apps", adminHandler.CreateApp)
@@ -781,6 +795,22 @@ func main() {
 			guiAuth.GET("/admins/form-cancel", guiHandler.AdminFormCancel)
 			guiAuth.PUT("/admins/:admin_id/role", guiHandler.AdminUpdateRole)
 			guiAuth.DELETE("/admins/:admin_id", guiHandler.AdminRemove)
+
+			// Teams (v2.0)
+			guiAuth.GET("/teams", guiHandler.TeamsPage)
+			guiAuth.GET("/teams/list", guiHandler.TeamList)
+			guiAuth.GET("/teams/new", guiHandler.TeamCreateForm)
+			guiAuth.POST("/teams", guiHandler.TeamCreate)
+			guiAuth.GET("/teams/form-cancel", guiHandler.TeamFormCancel)
+			guiAuth.GET("/teams/:id/edit", guiHandler.TeamEditForm)
+			guiAuth.PUT("/teams/:id", guiHandler.TeamUpdate)
+			guiAuth.DELETE("/teams/:id", guiHandler.TeamDelete)
+			guiAuth.GET("/teams/:id/members", guiHandler.TeamMembersPanel)
+			guiAuth.POST("/teams/:id/members", guiHandler.TeamAddMember)
+			guiAuth.DELETE("/teams/:id/members/:user_id", guiHandler.TeamRemoveMember)
+			guiAuth.GET("/teams/:id/roles", guiHandler.TeamRolesPanel)
+			guiAuth.POST("/teams/:id/roles", guiHandler.TeamAssignRole)
+			guiAuth.DELETE("/teams/:id/roles/:app_id/:role_id", guiHandler.TeamRemoveRole)
 
 			// Tenant management
 			guiAuth.GET("/tenants", guiHandler.TenantPage)

@@ -89,6 +89,15 @@ global key when its organization is deleted. It is additive, transactional and h
 rollback script. The admin membership table (`admin_org_memberships`) already exists from
 `20261227`.
 
+`20261229_add_teams.sql` creates `teams`, `team_members` and `team_roles` for
+organisation-level teams and their application role grants, with foreign keys to
+organizations, users, applications and roles and indexes for role/membership lookups.
+It is additive, transactional and has a rollback script; `AutoMigrate` also creates the
+tables (without the SQL foreign keys), and team deletion removes memberships/grants
+explicitly so AutoMigrate-only databases stay consistent. User rows remain
+application-scoped until the org-level identity migration; team-member user ids are
+preserved/remapped by that migration.
+
 ## Checking the schema
 
 ```bash

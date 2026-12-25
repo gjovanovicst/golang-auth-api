@@ -1,0 +1,76 @@
+{{define "team_roles_panel"}}
+<div class="card border-0 shadow-sm border-start border-info border-3">
+    <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h6 class="fw-bold mb-0"><i class="bi bi-shield-check me-2"></i>Role grants for {{.Team.Name}}</h6>
+            <button type="button" class="btn-close" aria-label="Close"
+                    onclick="document.getElementById('team-panel').innerHTML=''"></button>
+        </div>
+        {{if .Error}}
+        <div class="alert alert-danger py-2 small">{{.Error}}</div>
+        {{end}}
+        <form class="row g-2 align-items-end mb-3"
+              hx-post="/gui/teams/{{.Team.ID}}/roles"
+              hx-target="#team-panel"
+              hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <div class="col-md-4">
+                <label for="teamRoleApp" class="form-label small text-muted">Application</label>
+                <select class="form-select form-select-sm" id="teamRoleApp" name="app_id" required
+                        hx-get="/gui/user-roles/roles-for-app"
+                        hx-target="#teamRoleSelect"
+                        hx-swap="innerHTML"
+                        hx-trigger="change"
+                        hx-include="this">
+                    <option value="">Select an application...</option>
+                    {{range .Apps}}
+                    <option value="{{.ID}}">{{.Name}} ({{.TenantName}})</option>
+                    {{end}}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="teamRoleSelect" class="form-label small text-muted">Role</label>
+                <select class="form-select form-select-sm" id="teamRoleSelect" name="role_id" required>
+                    <option value="">Select an application first</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="bi bi-plus-lg me-1"></i>Grant role
+                </button>
+            </div>
+            <div class="col-12">
+                <div class="form-text">Every member of the team inherits this role (and its permissions) in the application. Changing grants invalidates the affected users' RBAC caches and sessions for that application.</div>
+            </div>
+        </form>
+        {{if .Roles}}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Application</th><th>Role</th><th>Granted</th><th></th></tr></thead>
+                <tbody>
+                    {{range .Roles}}
+                    <tr>
+                        <td><span class="fw-semibold">{{.AppName}}</span></td>
+                        <td><span class="badge bg-primary bg-opacity-10 text-primary">{{.RoleName}}</span></td>
+                        <td><small class="text-muted" title="{{formatDateTimeFull .AssignedAt}}">{{timeAgo .AssignedAt}}</small></td>
+                        <td class="text-end">
+                            <button class="btn btn-outline-danger btn-sm"
+                                    hx-delete="/gui/teams/{{$.Team.ID}}/roles/{{.AppID}}/{{.RoleID}}"
+                                    hx-target="#team-panel"
+                                    hx-swap="innerHTML"
+                                    hx-confirm="Remove role {{.RoleName}} on {{.AppName}} from {{$.Team.Name}}?"
+                                    title="Remove role grant">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+        {{else}}
+        <p class="text-muted small mb-0">This team has no application role grants yet.</p>
+        {{end}}
+    </div>
+</div>
+{{end}}

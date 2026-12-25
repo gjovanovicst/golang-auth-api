@@ -1,0 +1,68 @@
+{{define "team_members_panel"}}
+<div class="card border-0 shadow-sm border-start border-secondary border-3">
+    <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h6 class="fw-bold mb-0"><i class="bi bi-people me-2"></i>Members of {{.Team.Name}}</h6>
+            <button type="button" class="btn-close" aria-label="Close"
+                    onclick="document.getElementById('team-panel').innerHTML=''"></button>
+        </div>
+        {{if .Error}}
+        <div class="alert alert-danger py-2 small">{{.Error}}</div>
+        {{end}}
+        <form class="row g-2 align-items-end mb-3"
+              hx-post="/gui/teams/{{.Team.ID}}/members"
+              hx-target="#team-panel"
+              hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <div class="col-md-7">
+                <label for="teamUserId" class="form-label small text-muted">Add existing user from the organization</label>
+                <select class="form-select form-select-sm" id="teamUserId" name="user_id" required>
+                    <option value="">Select a user...</option>
+                    {{range .Users}}
+                    <option value="{{.ID}}">{{.Email}} — {{.AppName}}</option>
+                    {{end}}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="bi bi-person-plus me-1"></i>Add member
+                </button>
+            </div>
+            <div class="col-12">
+                <div class="form-text">Users are currently listed per application. The organisation-level identity migration will consolidate duplicate emails; team membership rows keep their user ids and will be remapped to the canonical identity.</div>
+            </div>
+        </form>
+        {{if .Members}}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>User</th><th>Application</th><th>Added</th><th></th></tr></thead>
+                <tbody>
+                    {{range .Members}}
+                    <tr>
+                        <td>
+                            <span class="fw-semibold">{{.Email}}</span>
+                            {{if .Name}}<br><small class="text-muted">{{.Name}}</small>{{end}}
+                        </td>
+                        <td><small class="text-muted">{{.AppName}}</small></td>
+                        <td><small class="text-muted" title="{{formatDateTimeFull .AddedAt}}">{{timeAgo .AddedAt}}</small></td>
+                        <td class="text-end">
+                            <button class="btn btn-outline-danger btn-sm"
+                                    hx-delete="/gui/teams/{{$.Team.ID}}/members/{{.UserID}}"
+                                    hx-target="#team-panel"
+                                    hx-swap="innerHTML"
+                                    hx-confirm="Remove {{.Email}} from {{$.Team.Name}}?"
+                                    title="Remove from team">
+                                <i class="bi bi-person-dash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+        {{else}}
+        <p class="text-muted small mb-0">This team has no members yet.</p>
+        {{end}}
+    </div>
+</div>
+{{end}}

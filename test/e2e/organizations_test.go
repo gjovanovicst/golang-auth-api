@@ -199,6 +199,29 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 		t.Fatalf("import into another organization's app should be rejected: status %d, body %v", status, importBody)
 	}
 
+	// RBAC endpoints respect the scope for roles and user-role assignments; the global
+	// permissions registry stays visible.
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/rbac/roles?app_id="+defaultAppID, nil, orgID); status != http.StatusNotFound {
+		t.Fatalf("roles of another organization's app should be 404, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/rbac/roles?app_id="+defaultAppID, nil, defaultOrganizationID); status != http.StatusOK {
+		t.Fatalf("roles in the active organization should be 200, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodPost, "/admin/rbac/roles", map[string]any{
+		"app_id": defaultAppID, "name": "e2e-scoped-role",
+	}, orgID); status != http.StatusNotFound {
+		t.Fatalf("creating a role in another organization's app should be 404, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/rbac/user-roles?app_id="+defaultAppID, nil, orgID); status != http.StatusNotFound {
+		t.Fatalf("user roles of another organization's app should be 404, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/rbac/user-roles?app_id="+defaultAppID, nil, defaultOrganizationID); status != http.StatusOK {
+		t.Fatalf("user roles in the active organization should be 200, got %d", status)
+	}
+	if status, _ := adminCallWithOrg(t, http.MethodGet, "/admin/rbac/permissions", nil, orgID); status != http.StatusOK {
+		t.Fatalf("the global permissions registry should stay visible, got %d", status)
+	}
+
 	// Rename the organisation; the update is reflected in the response.
 	status, orgBody = adminCall(t, http.MethodPut, "/admin/organizations/"+orgID, map[string]any{
 		"name":        orgName + " renamed",

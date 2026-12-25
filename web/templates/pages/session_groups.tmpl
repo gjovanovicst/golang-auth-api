@@ -17,6 +17,13 @@
     </button>
 </div>
 
+<!-- Active organization selector (sets gui_active_org) -->
+<div id="org-switcher"
+     hx-get="/gui/org-switcher"
+     hx-trigger="load"
+     hx-target="this"
+     hx-swap="innerHTML"></div>
+
 <p class="text-muted small mb-4">
     Session groups allow users authenticated in one application to seamlessly access other applications in the group without re-entering credentials (SSO). Apps in a group are matched by email address.
 </p>

@@ -5064,6 +5064,10 @@ paths:
         name: app_id
         required: true
         type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -5096,6 +5100,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.CreateRoleRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -5124,6 +5132,10 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json
@@ -5154,6 +5166,10 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json
@@ -5191,6 +5207,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.UpdateRoleRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -5274,6 +5294,10 @@ paths:
         name: role_id
         required: true
         type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -5315,6 +5339,10 @@ paths:
         in: query
         name: page_size
         type: integer
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -5352,6 +5380,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/dto.AssignRoleRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
       produces:
       - application/json
       responses:
@@ -5387,6 +5419,10 @@ paths:
         in: query
         name: user_id
         required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
         type: string
       produces:
       - application/json

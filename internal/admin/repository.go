@@ -1005,14 +1005,14 @@ func (r *Repository) UnlockUser(id string) (email string, appID string, err erro
 	return user.Email, user.AppID.String(), nil
 }
 
-// UserBelongsToOrganization reports whether a user's application belongs to the
-// organization.
+// UserBelongsToOrganization reports whether a user belongs to the organization. It uses
+// users.organization_id, falling back to app -> tenant for rows not yet backfilled.
 func (r *Repository) UserBelongsToOrganization(userID, organizationID string) (bool, error) {
 	var count int64
 	err := r.DB.Model(&models.User{}).
-		Joins("JOIN applications ON applications.id = users.app_id").
-		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
-		Where("users.id = ? AND tenants.organization_id = ?", userID, organizationID).
+		Joins("LEFT JOIN applications ON applications.id = users.app_id").
+		Joins("LEFT JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("users.id = ? AND COALESCE(users.organization_id, tenants.organization_id) = ?", userID, organizationID).
 		Count(&count).Error
 	if err != nil {
 		return false, err

@@ -366,12 +366,13 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 	teamSuffix := strings.ToLower(strings.ReplaceAll(uuid.NewString(), "-", ""))[:8]
 	teamUserID := uuid.New()
 	teamUserEmail := "e2eteamuser" + teamSuffix + "@example.com"
-	if err := db.Exec(`INSERT INTO users (id, app_id, email, name, created_at, updated_at) VALUES (?, ?, ?, 'Team E2E User', now(), now())`,
-		teamUserID, defaultAppID, teamUserEmail).Error; err != nil {
+	if err := db.Exec(`INSERT INTO users (id, app_id, organization_id, email, name, created_at, updated_at) VALUES (?, ?, ?, ?, 'Team E2E User', now(), now())`,
+		teamUserID, defaultAppID, defaultOrganizationID, teamUserEmail).Error; err != nil {
 		t.Fatalf("insert team test user: %v", err)
 	}
 	t.Cleanup(func() {
 		_ = db.Exec("DELETE FROM team_members WHERE user_id = ?", teamUserID).Error
+		_ = db.Exec("DELETE FROM user_app_memberships WHERE user_id = ?", teamUserID).Error
 		_ = db.Exec("DELETE FROM users WHERE id = ?", teamUserID).Error
 	})
 	teamName := "E2E Team " + teamSuffix
@@ -392,6 +393,9 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 	})
 	if status, _ := adminCallWithKey(t, http.MethodGet, "/admin/teams/"+teamID, nil, orgKey, ""); status != http.StatusNotFound {
 		t.Fatalf("org-bound key should not see another organization's team, got %d", status)
+	}
+	if status, _ := adminCallWithKey(t, http.MethodGet, "/admin/users/"+teamUserID.String()+"/memberships", nil, orgKey, ""); status != http.StatusNotFound {
+		t.Fatalf("org-bound key should not manage another organization's user access, got %d", status)
 	}
 	if status, _ := adminCall(t, http.MethodPost, "/admin/teams/"+teamID+"/members", map[string]any{"user_id": teamUserID.String()}); status != http.StatusCreated {
 		t.Fatalf("add team member: expected 201, got %d", status)
@@ -420,6 +424,38 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 	permsAfter, err := rbacRepo.GetUserPermissions(defaultAppID, teamUserID.String())
 	if err != nil || !containsString(permsAfter, "settings:read") {
 		t.Fatalf("team permissions should be inherited: perms=%v err=%v", permsAfter, err)
+	}
+	// Effective access lists team-derived access; a direct membership can be granted and
+	// revoked without removing the inherited team access.
+	status, membershipsBody := adminCall(t, http.MethodGet, "/admin/users/"+teamUserID.String()+"/memberships", nil)
+	if status != http.StatusOK {
+		t.Fatalf("list user memberships: status %d, body %v", status, membershipsBody)
+	}
+	if teamAccess, _ := membershipsBody["team_access"].([]any); len(teamAccess) != 1 {
+		t.Fatalf("expected one team-derived access entry, got %v", membershipsBody["team_access"])
+	}
+	if status, body := adminCall(t, http.MethodPost, "/admin/users/"+teamUserID.String()+"/memberships", map[string]any{"app_id": defaultAppID}); status != http.StatusCreated {
+		t.Fatalf("grant direct membership: status %d, body %v", status, body)
+	}
+	status, membershipsBody = adminCall(t, http.MethodGet, "/admin/users/"+teamUserID.String()+"/memberships", nil)
+	if status != http.StatusOK {
+		t.Fatalf("list user memberships after grant: status %d, body %v", status, membershipsBody)
+	}
+	if memberships, _ := membershipsBody["memberships"].([]any); len(memberships) != 1 {
+		t.Fatalf("expected one direct membership, got %v", membershipsBody["memberships"])
+	}
+	if status, _ := adminCall(t, http.MethodDelete, "/admin/users/"+teamUserID.String()+"/memberships/"+defaultAppID, nil); status != http.StatusNoContent {
+		t.Fatalf("revoke direct membership: expected 204, got %d", status)
+	}
+	status, membershipsBody = adminCall(t, http.MethodGet, "/admin/users/"+teamUserID.String()+"/memberships", nil)
+	if status != http.StatusOK {
+		t.Fatalf("list user memberships after revoke: status %d, body %v", status, membershipsBody)
+	}
+	if memberships, _ := membershipsBody["memberships"].([]any); len(memberships) != 0 {
+		t.Fatalf("expected direct membership to be removed, got %v", membershipsBody["memberships"])
+	}
+	if teamAccess, _ := membershipsBody["team_access"].([]any); len(teamAccess) != 1 {
+		t.Fatalf("team-derived access should remain after direct revocation, got %v", membershipsBody["team_access"])
 	}
 	status, teamMembersBody := adminCall(t, http.MethodGet, "/admin/teams/"+teamID+"/members", nil)
 	if status != http.StatusOK {

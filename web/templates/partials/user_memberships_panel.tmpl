@@ -1,0 +1,88 @@
+{{define "user_memberships_panel"}}
+<div class="mt-3 pt-3 border-top">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+        <h6 class="fw-bold mb-0">
+            <i class="bi bi-diagram-3 me-2"></i>Application Access
+        </h6>
+    </div>
+    {{if .Error}}
+    <div class="alert alert-danger py-2 small">{{.Error}}</div>
+    {{end}}
+    <p class="text-muted small">
+        Direct memberships and access inherited from team role grants. These records are
+        enforced by the org-level identity switch; until that switch users are still tied
+        to their original application account.
+    </p>
+
+    <div class="card border-0 bg-body-tertiary mb-3">
+        <div class="card-body py-2">
+            <form class="row g-2 align-items-end"
+                  hx-post="/gui/users/{{.UserID}}/memberships"
+                  hx-target="#user-memberships-container"
+                  hx-swap="innerHTML">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <div class="col-md-8">
+                    <label for="membershipAppId" class="form-label small text-muted">Grant direct access to an application</label>
+                    <select class="form-select form-select-sm" id="membershipAppId" name="app_id" required>
+                        <option value="">Select an application...</option>
+                        {{range .Apps}}
+                        <option value="{{.ID}}">{{.Name}} ({{.TenantName}})</option>
+                        {{end}}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="bi bi-plus-lg me-1"></i>Grant access
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{if .Memberships}}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-2">
+            <thead><tr><th>Direct membership</th><th>Source</th><th>Granted</th><th></th></tr></thead>
+            <tbody>
+                {{range .Memberships}}
+                <tr>
+                    <td><span class="fw-semibold">{{.AppName}}</span></td>
+                    <td><span class="badge bg-secondary bg-opacity-10 text-secondary">{{.Source}}</span></td>
+                    <td><small class="text-muted" title="{{formatDateTimeFull .CreatedAt}}">{{timeAgo .CreatedAt}}</small></td>
+                    <td class="text-end">
+                        <button class="btn btn-outline-danger btn-sm"
+                                hx-delete="/gui/users/{{$.UserID}}/memberships/{{.AppID}}"
+                                hx-target="#user-memberships-container"
+                                hx-swap="innerHTML"
+                                hx-confirm="Revoke direct access to {{.AppName}}?"
+                                title="Revoke direct access">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    {{else}}
+    <p class="text-muted small mb-2">No direct application memberships.</p>
+    {{end}}
+
+    {{if .TeamAccess}}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Inherited from team</th><th>Team</th><th>Role</th></tr></thead>
+            <tbody>
+                {{range .TeamAccess}}
+                <tr>
+                    <td><span class="fw-semibold">{{.AppName}}</span></td>
+                    <td><small class="text-muted">{{.TeamName}}</small></td>
+                    <td><span class="badge bg-primary bg-opacity-10 text-primary">{{.RoleName}}</span></td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    {{end}}
+</div>
+{{end}}

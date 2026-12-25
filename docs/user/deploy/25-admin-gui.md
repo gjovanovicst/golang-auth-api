@@ -79,6 +79,17 @@ and its detail view, activate/deactivate, unlock, import, export, trusted-device
 account, passkey and user-session actions reject users from another organization. Import
 targets must be applications of the active organization.
 
+Each user detail view also shows an **Application Access** panel: direct application
+memberships (admin-granted or registration-created) can be added/removed, and access
+inherited through team role grants is listed read-only. The admin API exposes the same via
+`GET/POST /admin/users/{id}/memberships` and
+`DELETE /admin/users/{id}/memberships/{app_id}`, scoped to the user's/active organisation.
+Removing a direct membership does not remove team-derived access; access is revoked only if
+no direct or team access remains (RBAC cache/sessions for that app are then invalidated).
+These membership records, effective access (direct or team-derived) and the helper behind
+them are the access layer for the next breaking org-identity auth switch; until that switch
+the runtime login/token behaviour remains application-scoped, as described above.
+
 The Dashboard counts, recent activity, API Keys page (app keys, org-bound admin keys and
 app selectors) and the Sessions page (list, filters, detail and revoke actions) are scoped
 to the active organization as well; global admin API keys stay visible/manageable only as

@@ -79,6 +79,13 @@ definitions:
     required:
     - user_id
     type: object
+  dto.AddUserMembershipRequest:
+    properties:
+      app_id:
+        type: string
+    required:
+    - app_id
+    type: object
   dto.AppLoginConfigResponse:
     properties:
       app_id:
@@ -1881,6 +1888,17 @@ definitions:
     - provider
     - redirect_url
     type: object
+  dto.UserAppMembershipResponse:
+    properties:
+      app_id:
+        type: string
+      app_name:
+        type: string
+      created_at:
+        type: string
+      source:
+        type: string
+    type: object
   dto.UserExportItem:
     properties:
       app_id:
@@ -1948,6 +1966,19 @@ definitions:
       row:
         type: integer
     type: object
+  dto.UserMembershipsResponse:
+    properties:
+      memberships:
+        items:
+          $ref: '#/definitions/dto.UserAppMembershipResponse'
+        type: array
+      team_access:
+        items:
+          $ref: '#/definitions/dto.UserTeamAccessResponse'
+        type: array
+      user_id:
+        type: string
+    type: object
   dto.UserResponse:
     properties:
       created_at:
@@ -1996,6 +2027,21 @@ definitions:
           $ref: '#/definitions/dto.RoleResponse'
         type: array
       user_id:
+        type: string
+    type: object
+  dto.UserTeamAccessResponse:
+    properties:
+      app_id:
+        type: string
+      app_name:
+        type: string
+      role_id:
+        type: string
+      role_name:
+        type: string
+      team_id:
+        type: string
+      team_name:
         type: string
     type: object
   dto.VerifyPhoneRequest:
@@ -6206,6 +6252,123 @@ paths:
       summary: Create a new tenant
       tags:
       - Admin
+  /admin/users/{id}/memberships:
+    get:
+      description: Lists direct memberships and application access inherited through
+        team role grants. X-Organization-ID (or an org-bound key) must match the user's
+        organisation.
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.UserMembershipsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List user application access
+      tags:
+      - Admin - Users
+    post:
+      consumes:
+      - application/json
+      description: Adds a direct app membership for an organisation user; this is
+        prepared for the org-identity auth switch and is audited now.
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Application to grant
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.AddUserMembershipRequest'
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Grant application access
+      tags:
+      - Admin - Users
+  /admin/users/{id}/memberships/{app_id}:
+    delete:
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      - description: Optional active organization scope (v2.0 tenancy)
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Revoke direct application access
+      tags:
+      - Admin - Users
   /admin/users/{id}/trusted-devices:
     delete:
       description: Removes all trusted devices for a user, forcing full 2FA on all

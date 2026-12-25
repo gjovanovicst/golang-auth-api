@@ -43,6 +43,10 @@ export interface AddTeamMemberRequest {
 	"user_id": string;
 }
 
+export interface AddUserMembershipRequest {
+	"app_id": string;
+}
+
 export interface AppLoginConfigResponse {
 	"app_id"?: string;
 	"enabled_social_providers"?: string[];
@@ -905,6 +909,13 @@ export interface UpsertOAuthConfigRequest {
 	"redirect_url": string;
 }
 
+export interface UserAppMembershipResponse {
+	"app_id"?: string;
+	"app_name"?: string;
+	"created_at"?: string;
+	"source"?: string;
+}
+
 export interface UserExportItem {
 	"app_id"?: string;
 	"created_at"?: string;
@@ -942,6 +953,12 @@ export interface UserImportRowError {
 	"row"?: number;
 }
 
+export interface UserMembershipsResponse {
+	"memberships"?: UserAppMembershipResponse[];
+	"team_access"?: UserTeamAccessResponse[];
+	"user_id"?: string;
+}
+
 export interface UserResponse {
 	"created_at"?: string;
 	"email"?: string;
@@ -964,6 +981,15 @@ export interface UserRolesResponse {
 	"app_id"?: string;
 	"roles"?: RoleResponse[];
 	"user_id"?: string;
+}
+
+export interface UserTeamAccessResponse {
+	"app_id"?: string;
+	"app_name"?: string;
+	"role_id"?: string;
+	"role_name"?: string;
+	"team_id"?: string;
+	"team_name"?: string;
 }
 
 export interface VerifyPhoneRequest {

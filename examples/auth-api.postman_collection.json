@@ -5848,6 +5848,99 @@
       ]
     },
     {
+      "name": "Admin - Users",
+      "item": [
+        {
+          "name": "List user application access",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/users/{{id}}/memberships",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{id}}",
+                "memberships"
+              ]
+            }
+          },
+          "description": "Lists direct memberships and application access inherited through team role grants. X-Organization-ID (or an org-bound key) must match the user's organisation.\n\n`GET /admin/users/{id}/memberships`"
+        },
+        {
+          "name": "Grant application access",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/users/{{id}}/memberships",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{id}}",
+                "memberships"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"app_id\": \"00000000-0000-0000-0000-000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Adds a direct app membership for an organisation user; this is prepared for the org-identity auth switch and is audited now.\n\n`POST /admin/users/{id}/memberships`"
+        },
+        {
+          "name": "Revoke direct application access",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/users/{{id}}/memberships/{{app_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{id}}",
+                "memberships",
+                "{{app_id}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "authentication",
       "item": [
         {

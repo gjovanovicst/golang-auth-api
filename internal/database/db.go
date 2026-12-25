@@ -191,6 +191,8 @@ func MigrateDatabase() {
 		&models.Application{},         // Applications/tenants (referenced by many models)
 		&models.OAuthProviderConfig{}, // Per-app OAuth provider credentials
 		&models.User{},
+		&models.UserAppMembership{}, // Org-level user direct app access (v2.0)
+		&models.UserAlias{},         // Merged user-id aliases (v2.0)
 		&models.SocialAccount{},
 		&models.ActivityLog{},
 		&models.SchemaMigration{},    // Migration tracking table

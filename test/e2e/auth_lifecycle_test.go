@@ -166,6 +166,23 @@ func TestAuthLifecycle(t *testing.T) {
 
 	userID := lookupUserID(t, db, email)
 
+	t.Run("org identity foundation rows", func(t *testing.T) {
+		var organizationID string
+		if err := db.Raw("SELECT organization_id::text FROM users WHERE id = ?", userID).Scan(&organizationID).Error; err != nil {
+			t.Fatalf("read user organization_id: %v", err)
+		}
+		if organizationID != defaultOrganizationID {
+			t.Fatalf("registered user organization_id = %q, want %s", organizationID, defaultOrganizationID)
+		}
+		var membershipCount int64
+		if err := db.Raw("SELECT COUNT(*) FROM user_app_memberships WHERE user_id = ? AND app_id = ?", userID, defaultAppID).Scan(&membershipCount).Error; err != nil {
+			t.Fatalf("read membership: %v", err)
+		}
+		if membershipCount != 1 {
+			t.Fatalf("registered user membership count = %d, want 1", membershipCount)
+		}
+	})
+
 	t.Run("verify email", func(t *testing.T) {
 		token := verificationToken(t, userID)
 		res := c.call(t, http.MethodGet, "/verify-email?token="+url.QueryEscape(token), nil, "")

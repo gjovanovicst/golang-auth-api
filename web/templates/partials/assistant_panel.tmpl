@@ -58,7 +58,7 @@
 <div class="offcanvas offcanvas-end" tabindex="-1" id="assistantPanel" aria-labelledby="assistantPanelLabel">
     <div id="assistantResizeHandle" class="assistant-resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize assistant panel" tabindex="0"></div>
     <div class="offcanvas-header border-bottom">
-        <h5 class="offcanvas-title d-flex align-items-center gap-2" id="assistantPanelLabel">
+        <h5 class="offcanvas-title d-flex align-items-center gap-2 me-auto" id="assistantPanelLabel">
             <i class="bi bi-robot"></i> AI Assistant
             <span id="assistantStatusBadge" class="badge bg-secondary bg-opacity-10 text-secondary">Checking…</span>
         </h5>
@@ -78,8 +78,8 @@
             <button type="button" class="btn btn-sm btn-outline-danger" id="assistantDelete" title="Delete chat" aria-label="Delete chat">
                 <i class="bi bi-trash"></i>
             </button>
-            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
         </div>
+        <button type="button" class="btn-close ms-2 flex-shrink-0" data-bs-dismiss="offcanvas" aria-label="Close"></button>
     </div>
     <div id="assistantHistoryPanel" class="border-bottom d-none">
         <div class="px-3 pt-2 pb-1 small text-muted">Recent chats</div>

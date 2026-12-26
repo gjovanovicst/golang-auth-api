@@ -4235,6 +4235,17 @@ func (h *GUIHandler) TwoFAVerifySubmit(c *gin.Context) {
 	redirect := c.PostForm("redirect")
 	useRecovery := c.PostForm("use_recovery") == "true"
 
+	// The 2FA verify limiter allows only a few attempts per temporary login token.
+	// A blocked attempt invalidates the token so an attacker who knows the password
+	// cannot keep guessing TOTP codes with the same token.
+	if _, exists := c.Get(web.RateLimitErrorKey); exists {
+		if tempToken != "" {
+			_, _ = h.AccountService.Consume2FATempSession(tempToken)
+		}
+		c.Redirect(http.StatusFound, "/gui/login?error=session_expired")
+		return
+	}
+
 	if tempToken == "" || code == "" {
 		data := web.TemplateData{
 			Theme:       web.GetTheme(c),
@@ -4265,6 +4276,14 @@ func (h *GUIHandler) TwoFAVerifySubmit(c *gin.Context) {
 	}
 
 	if err != nil {
+		// Bound failures per account as well as per temporary token. Once the account
+		// limit is reached the temporary login token is revoked and the user must sign
+		// in again (the 2FA attempt limiter is an additional per-token guard).
+		if failures, countErr := h.AccountService.Record2FAFailure(adminID); countErr == nil && failures >= MaxAdmin2FAAttempts {
+			_, _ = h.AccountService.Consume2FATempSession(tempToken)
+			c.Redirect(http.StatusFound, "/gui/login?error=session_expired")
+			return
+		}
 		data := web.TemplateData{
 			Theme:       web.GetTheme(c),
 			Error:       "Invalid verification code. Please try again.",
@@ -4278,6 +4297,7 @@ func (h *GUIHandler) TwoFAVerifySubmit(c *gin.Context) {
 
 	// 2FA verified — consume temp session and create full session
 	_, _ = h.AccountService.Consume2FATempSession(tempToken)
+	h.AccountService.Clear2FAFailures(adminID)
 
 	sessionID, err := h.AccountService.CreateSession(adminID)
 	if err != nil {
@@ -4314,6 +4334,11 @@ func (h *GUIHandler) TwoFAVerifySubmit(c *gin.Context) {
 // POST /gui/2fa-resend-email
 func (h *GUIHandler) TwoFAResendEmail(c *gin.Context) {
 	tempToken := c.PostForm("temp_token")
+
+	if _, exists := c.Get(web.RateLimitErrorKey); exists {
+		c.String(http.StatusTooManyRequests, `<div class="alert alert-danger py-2"><small>Too many code requests. Please wait before trying again.</small></div>`)
+		return
+	}
 
 	account, err := h.AccountService.Validate2FATempSession(tempToken)
 	if err != nil {

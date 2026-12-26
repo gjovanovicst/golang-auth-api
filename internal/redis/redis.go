@@ -669,6 +669,24 @@ func DeleteAdmin2FATempSession(tempToken string) error {
 	return Rdb.Del(ctx, key).Err()
 }
 
+// IncrementAdmin2FAFailures counts failed admin GUI 2FA verifications for an account.
+func IncrementAdmin2FAFailures(adminID string, expiration time.Duration) (int64, error) {
+	key := fmt.Sprintf("admin:2fa_failures:%s", adminID)
+	pipe := Rdb.Pipeline()
+	incr := pipe.Incr(ctx, key)
+	pipe.Expire(ctx, key, expiration)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return 0, err
+	}
+	return incr.Val(), nil
+}
+
+// DeleteAdmin2FAFailures clears the failed admin GUI 2FA verification counter.
+func DeleteAdmin2FAFailures(adminID string) error {
+	key := fmt.Sprintf("admin:2fa_failures:%s", adminID)
+	return Rdb.Del(ctx, key).Err()
+}
+
 // SetAdmin2FAEmailCode stores a 2FA email verification code for an admin (5-minute TTL).
 func SetAdmin2FAEmailCode(adminID, code string) error {
 	key := fmt.Sprintf("admin:2fa_email:%s", adminID)

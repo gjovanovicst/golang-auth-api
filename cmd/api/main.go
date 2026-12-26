@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -396,6 +397,24 @@ func main() {
 
 	// Setup Gin Router
 	r := gin.Default()
+	// Never trust X-Forwarded-For/X-Real-IP from arbitrary clients. Only explicitly
+	// configured reverse proxies may supply the client IP; an empty setting trusts none.
+	trustedProxies := strings.TrimSpace(viper.GetString("TRUSTED_PROXIES"))
+	if trustedProxies == "" {
+		if err := r.SetTrustedProxies(nil); err != nil {
+			log.Fatalf("Invalid TRUSTED_PROXIES configuration: %v", err)
+		}
+	} else {
+		proxies := make([]string, 0)
+		for _, proxy := range strings.Split(trustedProxies, ",") {
+			if proxy = strings.TrimSpace(proxy); proxy != "" {
+				proxies = append(proxies, proxy)
+			}
+		}
+		if err := r.SetTrustedProxies(proxies); err != nil {
+			log.Fatalf("Invalid TRUSTED_PROXIES configuration: %v", err)
+		}
+	}
 
 	// Initialize template renderer for GUI
 	renderer, err := web.NewRenderer()
@@ -595,6 +614,9 @@ func main() {
 	// Remove the general AuthMiddleware and replace with AdminAuthMiddleware
 	// Admin routes shouldn't require user tokens, but a specific admin key
 	adminRoutes.Use(middleware.AdminAuthMiddleware(adminRepo))
+	// Enforce API-key resource scopes on DB-backed admin keys (static env key remains
+	// unrestricted; empty scope lists deny by default).
+	adminRoutes.Use(middleware.AdminScopeMiddleware())
 	// Record every successful admin mutation (ADMIN_ACTION) in the activity log.
 	adminRoutes.Use(audit.AdminMutationMiddleware())
 	{
@@ -692,6 +714,7 @@ func main() {
 	// and AppRouteGuardMiddleware ensures the URL :id matches X-App-ID.
 	appRoutes := r.Group("/app/:id")
 	appRoutes.Use(middleware.AppApiKeyMiddleware(adminRepo))
+	appRoutes.Use(middleware.AppScopeMiddleware())
 	appRoutes.Use(middleware.AppRouteGuardMiddleware())
 	{
 		// Read-only: SMTP configuration
@@ -730,8 +753,8 @@ func main() {
 
 		// 2FA verification during login (no auth required — uses temp token)
 		gui.GET("/2fa-verify", guiHandler.TwoFAVerifyPage)
-		gui.POST("/2fa-verify", guiHandler.TwoFAVerifySubmit)
-		gui.POST("/2fa-resend-email", guiHandler.TwoFAResendEmail)
+		gui.POST("/2fa-verify", middleware.GUIAdmin2FAVerifyRateLimit(), guiHandler.TwoFAVerifySubmit)
+		gui.POST("/2fa-resend-email", middleware.GUIAdmin2FAResendRateLimit(), guiHandler.TwoFAResendEmail)
 
 		// Authenticated GUI routes
 		guiAuth := gui.Group("/")
@@ -1029,6 +1052,7 @@ func main() {
 		// Admin OIDC client management (JSON API, protected by Admin API key)
 		adminOIDC := r.Group("/admin/oidc/apps/:id/clients")
 		adminOIDC.Use(middleware.AdminAuthMiddleware(adminRepo))
+		adminOIDC.Use(middleware.AdminScopeMiddleware())
 		adminOIDC.Use(audit.AdminMutationMiddleware())
 		{
 			adminOIDC.POST("", oidcHandler.AdminCreateClient)
@@ -1044,6 +1068,7 @@ func main() {
 		// Admin OIDC signing-key rotation (JSON API, protected by Admin API key)
 		adminOIDCKey := r.Group("/admin/oidc/apps/:id/signing-key")
 		adminOIDCKey.Use(middleware.AdminAuthMiddleware(adminRepo))
+		adminOIDCKey.Use(middleware.AdminScopeMiddleware())
 		adminOIDCKey.Use(audit.AdminMutationMiddleware())
 		{
 			adminOIDCKey.POST("/rotate", oidcHandler.AdminRotateSigningKey)

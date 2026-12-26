@@ -68,6 +68,15 @@ Per-application detail lives in the database and the admin GUI.
 
 The same numbers are rendered for humans at **/gui/monitoring/metrics**.
 
+### Reverse proxy and client IP
+
+`TRUSTED_PROXIES` defaults to empty, which means the API uses the TCP peer address and
+ignores client-supplied `X-Forwarded-For`/`X-Real-IP` headers. If the API is behind nginx,
+HAProxy or a load balancer, set `TRUSTED_PROXIES` to the proxy's IP or CIDR (e.g.
+`127.0.0.1` or `10.0.0.0/8`) and make the proxy overwrite those headers for client requests.
+Do not trust proxy headers unless the direct peer is your own proxy; rate limits, IP rules
+and audit entries all use this resolved client IP.
+
 ---
 
 ## 2. What to alert on (log lines)

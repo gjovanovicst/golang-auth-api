@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Security hotfix for four authorization/client-IP issues** (reported by Adam Palmer, CWA Security — @adam-palmer1):
+  - **OIDC consent binding:** `POST /oidc/{app_id}/authorize` no longer trusts a posted `user_id`; the signed consent token carries the authenticated user only after login/existing session and is bound to the app. Anonymous tokens or mismatched user ids cannot issue codes.
+  - **API-key scopes enforced:** DB-backed admin and app keys now check `resource:read`/`resource:write` scopes on every `/admin/*` and `/app/:id/*` route; empty scopes deny; `resource:*`, broad `admin:*`/`app:*` and `*` are supported. Static `ADMIN_API_KEY` remains unrestricted. Route-inventory test fails if a new admin/app route lacks a scope mapping. API key GUI text now says empty scopes deny.
+  - **Admin GUI 2FA limits:** `/gui/2fa-verify` allows 5 attempts per temporary token, revokes the token after 5 failed codes per account or when the limiter blocks, and `/gui/2fa-resend-email` allows 3 requests per 10 minutes per token.
+  - **Trusted proxies:** `TRUSTED_PROXIES` defaults to empty (trust no proxy); Gin uses the TCP peer address and ignores client-supplied `X-Forwarded-For`/`X-Real-IP` unless the peer is configured. `util.GetClientIP` uses `c.ClientIP()`.
+  - Regression tests cover the four classes; `SECURITY.md`, configuration reference, `.env.example`, runbook and breaking-changes notes updated.
+
 ## [1.3.0] - 2026-12-24
 
 ### Added

@@ -13,6 +13,7 @@ overridden per application from the admin GUI.
 | `ADMIN_SESSION_EXPIRATION_HOURS` | `8` | Admin GUI session lifetime |
 | `ADMIN_EMAIL` | — | Recipient for system notifications (API key expiry) |
 | `ADMIN_URL` | — | Base URL used in admin-facing links |
+| `TRUSTED_PROXIES` | empty (trust no proxy) | Comma-separated IP addresses/CIDRs of reverse proxies whose `X-Forwarded-For`/`X-Real-IP` headers may be trusted. With an empty value the TCP peer address is used and client-supplied forwarding headers are ignored; rate limits, IP rules and audit entries all use the resolved client IP. Set this only to addresses of your own proxy (e.g. `127.0.0.1` or the proxy's private IP/CIDR). |
 | `FRONTEND_URL` | `http://localhost:5173` | Default frontend used in emails |
 | `PUBLIC_URL` | `http://localhost:8080` | Public base URL (OIDC issuer, links) |
 

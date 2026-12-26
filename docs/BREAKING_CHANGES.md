@@ -16,6 +16,21 @@ This document tracks all breaking changes in the Authentication API, providing c
 
 ---
 
+## Unreleased security hotfix (1.3.1)
+
+- **DB-backed API keys now enforce scopes.** Admin and app keys created through the GUI/API
+  are checked against the route resource scope on every `/admin/*` and `/app/:id/*` request.
+  Keys with an empty scope list are denied (previously they had full access because no
+  route called the scope checker); use explicit scopes such as `users:read,tenants:write`
+  or `*` for unrestricted access. The static `ADMIN_API_KEY` environment key is unchanged
+  and remains unrestricted. See [admin GUI scopes](user/deploy/25-admin-gui.md#api-key-scopes).
+- **`TRUSTED_PROXIES` defaults to empty.** Client-supplied `X-Forwarded-For`/`X-Real-IP`
+  headers are ignored unless the direct peer is listed in `TRUSTED_PROXIES`; set it to your
+  reverse proxy IP/CIDR when deploying behind a proxy.
+- **Admin GUI 2FA verification** is limited to 5 attempts per temporary login token and the
+  token is invalidated after the limit; resend is limited to 3 requests per 10 minutes per
+  token.
+
 ## What is a Breaking Change?
 
 A breaking change is any modification that requires action from users to maintain compatibility:

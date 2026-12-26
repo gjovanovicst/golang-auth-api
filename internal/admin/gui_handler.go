@@ -18,6 +18,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/internal/ai"
+	"github.com/gjovanovicst/auth_api/internal/assistant"
 	"github.com/gjovanovicst/auth_api/internal/bruteforce"
 	"github.com/gjovanovicst/auth_api/internal/email"
 	emailingest "github.com/gjovanovicst/auth_api/internal/email/ingest"
@@ -71,6 +72,7 @@ type GUIHandler struct {
 	EmailService      *email.Service
 	RBACService       *rbac.Service
 	AISettings        *ai.SettingsService // Deployment-wide AI provider settings (super-admin)
+	Assistant         *assistant.Service  // Admin-scoped AI chat service
 	SCIMService       *scim.Service       // Organisation-scoped SCIM token lifecycle
 	PasskeyService    *passkeypkg.Service
 	IPRuleRepo        *geoip.IPRuleRepository        // IP rule repository (nil = IP rules disabled)

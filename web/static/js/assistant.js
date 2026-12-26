@@ -1,0 +1,580 @@
+(function () {
+    'use strict';
+
+    var panel = document.getElementById('assistantPanel');
+    if (!panel) return;
+
+    var launcher = document.getElementById('assistantLauncher');
+    var messagesEl = document.getElementById('assistantMessages');
+    var form = document.getElementById('assistantForm');
+    var input = document.getElementById('assistantInput');
+    var sendBtn = document.getElementById('assistantSend');
+    var stopBtn = document.getElementById('assistantStop');
+    var newBtn = document.getElementById('assistantNew');
+    var deleteBtn = document.getElementById('assistantDelete');
+    var historyToggle = document.getElementById('assistantHistoryToggle');
+    var historyPanel = document.getElementById('assistantHistoryPanel');
+    var historyList = document.getElementById('assistantHistoryList');
+    var errorBox = document.getElementById('assistantError');
+    var unavailableBox = document.getElementById('assistantUnavailable');
+    var statusBadge = document.getElementById('assistantStatusBadge');
+
+    var storageKey = 'authapi.assistant.conversation';
+    var conversationId = null;
+    var status = {available: false, reason: 'Checking assistant availability…'};
+    var sending = false;
+    var abortController = null;
+    var stopTimer = null;
+    var stopRequested = false;
+    var toolCards = new Map();
+    var historyLoaded = false;
+
+    function csrfToken() {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.content : '';
+    }
+
+    function showError(message) {
+        if (!errorBox) return;
+        errorBox.textContent = message || '';
+        errorBox.classList.toggle('d-none', !message);
+    }
+
+    function scrollMessages() {
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function addWelcome() {
+        messagesEl.textContent = '';
+        var welcome = document.createElement('div');
+        welcome.className = 'assistant-welcome';
+        welcome.textContent = 'Ask about this page, users, teams, applications or activity in your active organisation. The assistant runs with your admin permissions and sends your prompt plus the current page path/page to the configured provider. Never paste secrets.';
+        messagesEl.appendChild(welcome);
+    }
+
+    function addUserBubble(text) {
+        var row = document.createElement('div');
+        row.className = 'assistant-msg assistant-msg-user';
+        var content = document.createElement('div');
+        content.className = 'assistant-msg-content';
+        content.textContent = text;
+        row.appendChild(content);
+        messagesEl.appendChild(row);
+        scrollMessages();
+        return content;
+    }
+
+    function addAssistantBubble() {
+        var row = document.createElement('div');
+        row.className = 'assistant-msg assistant-msg-assistant';
+        var content = document.createElement('div');
+        content.className = 'assistant-msg-content';
+        var tools = document.createElement('div');
+        tools.className = 'assistant-tools';
+        var answer = document.createElement('div');
+        answer.className = 'assistant-answer';
+        content.appendChild(tools);
+        content.appendChild(answer);
+        row.appendChild(content);
+        messagesEl.appendChild(row);
+        scrollMessages();
+        return {row: row, content: content, tools: tools, answer: answer};
+    }
+
+    function ensureToolCard(state, id, name, statusText) {
+        var key = id || ('tool-' + (state.tools.children.length + 1));
+        var card = toolCards.get(key);
+        if (!card) {
+            card = document.createElement('div');
+            card.className = 'assistant-tool-card';
+            var icon = document.createElement('i');
+            icon.className = 'bi bi-hourglass-split';
+            card.appendChild(icon);
+            var label = document.createElement('span');
+            label.className = 'assistant-tool-name';
+            label.textContent = name || 'tool';
+            card.appendChild(label);
+            var extra = document.createElement('span');
+            extra.className = 'assistant-tool-status text-muted ms-auto';
+            extra.textContent = statusText || 'running…';
+            card.appendChild(extra);
+            state.tools.appendChild(card);
+            toolCards.set(key, card);
+        }
+        return card;
+    }
+
+    function markToolCard(id, name, ok) {
+        var card = toolCards.get(id);
+        if (!card) {
+            card = ensureToolCard({tools: messagesEl.querySelector('.assistant-tools') || messagesEl}, id, name, '');
+        }
+        var icon = card.querySelector('i');
+        var statusText = card.querySelector('.assistant-tool-status');
+        if (icon) {
+            icon.className = ok ? 'bi bi-check-circle text-success' : 'bi bi-x-circle text-danger';
+        }
+        if (statusText) {
+            statusText.textContent = ok ? 'done' : 'failed';
+        }
+    }
+
+    function updateControls() {
+        var unavailable = !status.available;
+        if (statusBadge) {
+            statusBadge.textContent = status.available ? 'Ready' : 'Unavailable';
+            statusBadge.className = status.available
+                ? 'badge bg-success bg-opacity-10 text-success'
+                : 'badge bg-secondary bg-opacity-10 text-secondary';
+        }
+        if (unavailableBox) {
+            if (unavailable) {
+                unavailableBox.textContent = status.reason || 'The AI assistant is not configured.';
+                unavailableBox.classList.remove('d-none');
+            } else {
+                unavailableBox.classList.add('d-none');
+            }
+        }
+        if (input) input.disabled = sending || unavailable;
+        if (sendBtn) sendBtn.disabled = sending || unavailable;
+        if (newBtn) newBtn.disabled = sending;
+        if (deleteBtn) deleteBtn.disabled = sending;
+        if (stopBtn) {
+            stopBtn.classList.toggle('d-none', !sending);
+            stopBtn.disabled = false;
+        }
+    }
+
+    function setBusy(busy) {
+        sending = busy;
+        updateControls();
+    }
+
+    function refreshStatus() {
+        return fetch('/gui/assistant/status', {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {'Accept': 'application/json'}
+        }).then(function (res) {
+            if (!res.ok) throw new Error('Could not check assistant status');
+            return res.json();
+        }).then(function (data) {
+            status = data || {available: false, reason: 'AI assistant is not available'};
+            updateControls();
+            return status;
+        }).catch(function () {
+            status = {available: false, reason: 'Could not check assistant availability.'};
+            updateControls();
+            return status;
+        });
+    }
+
+    function resetConversation() {
+        conversationId = null;
+        historyLoaded = true;
+        try { sessionStorage.removeItem(storageKey); } catch (e) { /* ignore */ }
+        toolCards = new Map();
+        addWelcome();
+        refreshHistoryList();
+    }
+
+    function formatHistoryDate(value) {
+        try {
+            var date = new Date(value);
+            if (isNaN(date.getTime())) return '';
+            return date.toLocaleString();
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function refreshHistoryList() {
+        if (!historyList) return Promise.resolve();
+        return fetch('/gui/assistant/conversations', {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {'Accept': 'application/json'}
+        }).then(function (res) {
+            if (!res.ok) throw new Error('Could not load chat history');
+            return res.json();
+        }).then(function (data) {
+            var conversations = (data && data.conversations) || [];
+            historyList.textContent = '';
+            if (!conversations.length) {
+                var empty = document.createElement('div');
+                empty.className = 'text-muted small p-3';
+                empty.textContent = 'No saved conversations yet.';
+                historyList.appendChild(empty);
+                return;
+            }
+            conversations.forEach(function (conversation) {
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'list-group-item list-group-item-action assistant-history-item';
+                if (conversation.id === conversationId) button.classList.add('active');
+                var title = document.createElement('div');
+                title.className = 'assistant-history-title';
+                title.textContent = conversation.title || 'New chat';
+                button.title = title.textContent;
+                button.appendChild(title);
+                var date = document.createElement('div');
+                date.className = 'assistant-history-date';
+                date.textContent = formatHistoryDate(conversation.updated_at);
+                button.appendChild(date);
+                button.addEventListener('click', function () {
+                    openConversation(conversation.id);
+                });
+                historyList.appendChild(button);
+            });
+        }).catch(function () {
+            historyList.textContent = '';
+            var error = document.createElement('div');
+            error.className = 'text-muted small p-3';
+            error.textContent = 'Could not load chat history.';
+            historyList.appendChild(error);
+        });
+    }
+
+    function renderConversation(data) {
+        messagesEl.textContent = '';
+        toolCards = new Map();
+        (data.messages || []).forEach(function (message) {
+            if (message.role === 'user') {
+                addUserBubble(message.content || '');
+                return;
+            }
+            var state = addAssistantBubble();
+            state.raw = message.content || '';
+            var calls = message.tool_calls || [];
+            for (var i = 0; i < calls.length; i++) {
+                ensureToolCard(state, calls[i].id, calls[i].name, calls[i].status === 'done' ? 'done' : (calls[i].status === 'error' ? 'failed' : ''));
+                if (calls[i].status) markToolCard(calls[i].id, calls[i].name, calls[i].status === 'done');
+            }
+            if (message.content_html) {
+                state.answer.innerHTML = message.content_html;
+            } else {
+                state.answer.textContent = state.raw;
+            }
+        });
+        if (!messagesEl.children.length) addWelcome();
+        scrollMessages();
+    }
+
+    function openConversation(id) {
+        if (sending) return;
+        showError('');
+        fetch('/gui/assistant/conversations/' + encodeURIComponent(id), {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {'Accept': 'application/json'}
+        }).then(function (res) {
+            if (res.status === 404) {
+                if (id === conversationId) {
+                    conversationId = null;
+                    try { sessionStorage.removeItem(storageKey); } catch (e) { /* ignore */ }
+                }
+                return null;
+            }
+            if (!res.ok) throw new Error('Could not load conversation');
+            return res.json();
+        }).then(function (data) {
+            if (!data) {
+                refreshHistoryList();
+                return;
+            }
+            conversationId = data.id;
+            historyLoaded = true;
+            try { sessionStorage.setItem(storageKey, conversationId); } catch (e) { /* ignore */ }
+            renderConversation(data);
+            if (historyPanel) historyPanel.classList.add('d-none');
+            if (historyToggle) historyToggle.setAttribute('aria-expanded', 'false');
+            refreshHistoryList();
+            if (input) input.focus();
+        }).catch(function (err) {
+            showError(err && err.message ? err.message : 'Could not load conversation');
+        });
+    }
+
+    function ensureConversation() {
+        if (conversationId) return Promise.resolve(conversationId);
+        return fetch('/gui/assistant/conversations', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-Token': csrfToken()
+            }
+        }).then(function (res) {
+            if (!res.ok) {
+                return res.json().catch(function () { return {}; }).then(function (body) {
+                    throw new Error(body.error || 'Could not start a conversation');
+                });
+            }
+            return res.json();
+        }).then(function (data) {
+            if (!data || !data.id) throw new Error('Conversation response had no id');
+            conversationId = data.id;
+            try { sessionStorage.setItem(storageKey, conversationId); } catch (e) { /* ignore */ }
+            return conversationId;
+        });
+    }
+
+    function handleStreamEvent(ev, state) {
+        if (!ev || !ev.type) return;
+        if (ev.type === 'delta') {
+            state.raw += ev.text || '';
+            state.answer.textContent = state.raw;
+            scrollMessages();
+        } else if (ev.type === 'tool_call') {
+            ensureToolCard(state, ev.tool_call_id, ev.tool_name, 'running…');
+            scrollMessages();
+        } else if (ev.type === 'tool_result') {
+            markToolCard(ev.tool_call_id, ev.tool_name, !!ev.ok);
+        } else if (ev.type === 'done') {
+            if (ev.content_html !== undefined && ev.content_html !== null) {
+                state.answer.innerHTML = ev.content_html;
+            } else if (state.raw) {
+                state.answer.textContent = state.raw;
+            }
+            if (ev.cancelled) {
+                var note = document.createElement('div');
+                note.className = 'text-muted small mt-1';
+                note.textContent = 'Stopped.';
+                state.answer.appendChild(note);
+            }
+            state.finished = true;
+            stopRequested = false;
+            if (stopTimer) { clearTimeout(stopTimer); stopTimer = null; }
+            setBusy(false);
+            scrollMessages();
+        } else if (ev.type === 'error') {
+            var message = ev.error || 'Assistant request failed';
+            if (!state.raw) state.answer.textContent = message;
+            showError(message);
+            state.failed = true;
+            stopRequested = false;
+            if (stopTimer) { clearTimeout(stopTimer); stopTimer = null; }
+            setBusy(false);
+        }
+    }
+
+    function processSSEChunk(chunk, state) {
+        var lines = chunk.split(/\r?\n/);
+        var data = [];
+        for (var i = 0; i < lines.length; i++) {
+            if (lines[i].indexOf('data:') === 0) {
+                data.push(lines[i].slice(5).replace(/^ /, ''));
+            }
+        }
+        if (!data.length) return;
+        var payload = data.join('\n');
+        try {
+            handleStreamEvent(JSON.parse(payload), state);
+        } catch (e) {
+            // Ignore malformed event frames; the stream continues.
+        }
+    }
+
+    function stopAssistant() {
+        if (!sending || !conversationId) return;
+        stopRequested = true;
+        if (stopBtn) stopBtn.disabled = true;
+        fetch('/gui/assistant/conversations/' + encodeURIComponent(conversationId) + '/cancel', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'X-CSRF-Token': csrfToken(), 'Accept': 'application/json'}
+        }).catch(function () { /* fall back to abort below */ });
+        if (stopTimer) clearTimeout(stopTimer);
+        stopTimer = setTimeout(function () {
+            if (sending && abortController) abortController.abort();
+        }, 4000);
+    }
+
+    function sendMessage() {
+        if (sending || !status.available) return;
+        var text = (input.value || '').trim();
+        if (!text) return;
+        showError('');
+        input.value = '';
+        addUserBubble(text);
+        var state = addAssistantBubble();
+        state.raw = '';
+        state.finished = false;
+        state.failed = false;
+        toolCards = new Map();
+        setBusy(true);
+        stopRequested = false;
+
+        ensureConversation().then(function (id) {
+            abortController = new AbortController();
+            var pageContent = document.getElementById('page-content');
+            var page = {
+                path: window.location.pathname,
+                page: pageContent ? (pageContent.getAttribute('data-active-page') || '') : '',
+                app_id: new URLSearchParams(window.location.search).get('app_id') || ''
+            };
+            return fetch('/gui/assistant/conversations/' + encodeURIComponent(id) + '/messages', {
+                method: 'POST',
+                credentials: 'same-origin',
+                signal: abortController.signal,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'text/event-stream',
+                    'X-CSRF-Token': csrfToken()
+                },
+                body: JSON.stringify({message: text, page: page})
+            });
+        }).then(function (res) {
+            if (!res.ok) {
+                return res.json().catch(function () { return {}; }).then(function (body) {
+                    throw new Error(body.error || ('Assistant request failed (' + res.status + ')'));
+                });
+            }
+            if (!res.body || !res.body.getReader) {
+                throw new Error('Streaming is not supported by this browser');
+            }
+            var reader = res.body.getReader();
+            var decoder = new TextDecoder();
+            var buffer = '';
+
+            function pump() {
+                return reader.read().then(function (result) {
+                    if (result.done) {
+                        buffer += decoder.decode();
+                        if (buffer.trim()) processSSEChunk(buffer, state);
+                        if (!state.finished && !state.failed) {
+                            if (state.raw) state.answer.textContent = state.raw;
+                            showError('The assistant stream ended unexpectedly.');
+                            setBusy(false);
+                        }
+                        return;
+                    }
+                    buffer += decoder.decode(result.value, {stream: true});
+                    var index;
+                    while ((index = buffer.indexOf('\n\n')) !== -1) {
+                        var chunk = buffer.slice(0, index);
+                        buffer = buffer.slice(index + 2);
+                        processSSEChunk(chunk, state);
+                    }
+                    if (state.finished || state.failed) return;
+                    return pump();
+                });
+            }
+            return pump();
+        }).catch(function (err) {
+            if (err && err.name === 'AbortError') {
+                if (!state.raw) state.answer.textContent = 'Stopped.';
+                else if (stopRequested) {
+                    var note = document.createElement('div');
+                    note.className = 'text-muted small mt-1';
+                    note.textContent = 'Stopped.';
+                    state.answer.appendChild(note);
+                }
+                setBusy(false);
+                return;
+            }
+            showError(err && err.message ? err.message : 'Assistant request failed.');
+            if (!state.raw) state.answer.textContent = 'Assistant request failed.';
+            setBusy(false);
+        }).finally(function () {
+            if (stopTimer) { clearTimeout(stopTimer); stopTimer = null; }
+            abortController = null;
+            stopRequested = false;
+            refreshHistoryList();
+        });
+    }
+
+    function loadStoredConversation() {
+        var stored = null;
+        try { stored = sessionStorage.getItem(storageKey); } catch (e) { stored = null; }
+        if (!stored) {
+            if (!messagesEl.children.length) addWelcome();
+            return Promise.resolve();
+        }
+        return fetch('/gui/assistant/conversations/' + encodeURIComponent(stored), {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {'Accept': 'application/json'}
+        }).then(function (res) {
+            if (res.status === 404) {
+                conversationId = null;
+                try { sessionStorage.removeItem(storageKey); } catch (e) { /* ignore */ }
+                addWelcome();
+                return null;
+            }
+            if (!res.ok) throw new Error('Could not load conversation');
+            return res.json();
+        }).then(function (data) {
+            if (!data) return;
+            conversationId = data.id;
+            renderConversation(data);
+            refreshHistoryList();
+        }).catch(function () {
+            addWelcome();
+        });
+    }
+
+    function deleteConversation() {
+        if (sending) return;
+        var action = conversationId ? fetch('/gui/assistant/conversations/' + encodeURIComponent(conversationId), {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: {'X-CSRF-Token': csrfToken(), 'Accept': 'application/json'}
+        }) : Promise.resolve();
+        action.then(function (res) {
+            if (res && !res.ok && res.status !== 404) {
+                throw new Error('Could not delete the conversation');
+            }
+            resetConversation();
+            showError('');
+            if (input) input.focus();
+        }).catch(function (err) {
+            showError(err.message || 'Could not delete the conversation');
+        });
+    }
+
+    if (form) {
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            sendMessage();
+        });
+    }
+    if (input) {
+        input.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        });
+    }
+    if (stopBtn) stopBtn.addEventListener('click', stopAssistant);
+    if (historyToggle) historyToggle.addEventListener('click', function () {
+        if (!historyPanel) return;
+        var showing = historyPanel.classList.contains('d-none');
+        historyPanel.classList.toggle('d-none', !showing);
+        historyToggle.setAttribute('aria-expanded', showing ? 'true' : 'false');
+        if (showing) refreshHistoryList();
+    });
+    if (newBtn) newBtn.addEventListener('click', function () {
+        if (sending) return;
+        showError('');
+        resetConversation();
+        if (input) input.focus();
+    });
+    if (deleteBtn) deleteBtn.addEventListener('click', deleteConversation);
+
+    if (panel) {
+        panel.addEventListener('shown.bs.offcanvas', function () {
+            refreshStatus().then(function () {
+                if (!historyLoaded) {
+                    historyLoaded = true;
+                    loadStoredConversation();
+                }
+            });
+            refreshHistoryList();
+            if (!messagesEl.children.length) addWelcome();
+        });
+    }
+    refreshStatus();
+    addWelcome();
+})();

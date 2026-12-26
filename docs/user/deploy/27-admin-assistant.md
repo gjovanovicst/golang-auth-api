@@ -2,8 +2,8 @@
 
 The admin AI assistant is an admin-only feature in the web GUI. Provider configuration is
 deployment-wide and editable by **super-admins** on **Settings → AI Provider** (`/gui/ai`);
-the chat panel and read/write tools built on this configuration are documented in the
-follow-up sections of this page as they are enabled.
+the chat panel runs in the signed-in admin's active organisation, and read/write tools are
+added in the following sections of this page as they are enabled.
 
 ## Provider configuration (#90)
 
@@ -117,18 +117,95 @@ fully usable and makes the assistant unavailable; it does not affect user authen
 
 ### Data egress notice
 
-When the assistant is enabled, prompts, page context, read-tool results and documentation
-snippets will be sent to the configured provider (chat/tools follow in the assistant
-rollout). A hosted provider receives that data outside this host; a local provider
+When the assistant is enabled, prompts, conversation history, page context and (once tools
+are enabled) read-tool results and documentation snippets are sent to the configured
+provider. A hosted provider receives that data outside this host; a local provider
 (Ollama/LM Studio on loopback/private network) keeps it on the host. The provider settings
-page displays this notice and the key status at all times. Secrets (provider keys, user
-password hashes, TOTP secrets, recovery codes, API-key material, SMTP/DSN/ingestion/OIDC/
-webhook secrets) are excluded from assistant prompts and tool output by the safety controls
-that accompany the chat/tool rollout.
+page displays this notice and the key status at all times. Do not paste secrets; the
+provider receives exactly the text you send plus the sanitized page context described below.
+
+## Chat panel (#91)
+
+Every authenticated admin page (except the login page) renders a bottom-right **AI**
+launcher. It opens an offcanvas panel with:
+
+- streaming assistant replies (raw text streams as it arrives; safe Markdown formatting is
+  applied when the turn completes),
+- **Stop** (cancels the in-flight provider call/turn; a stopped turn is not saved as a
+  completed assistant answer),
+- **History** (clock button) lists the signed-in admin's latest 20 conversations in the
+  active organisation. Selecting one loads its full history and continues that conversation;
+  the current conversation is highlighted. The list refreshes after a turn completes,
+  after a new conversation starts, and after delete.
+- **New chat** (clears the panel and starts a new conversation on the next message; the
+  previous conversation stays available under History until retention or Delete),
+- **Delete** (deletes the current conversation and its messages server-side),
+- tool-call cards when tools are enabled in the following AI rollout,
+- an **Unavailable** state with the safe reason when the provider is disabled or not
+  configured.
+
+The panel restores the last conversation from `sessionStorage` when it is opened again in
+the same browser session. The **History** list reads `GET /gui/assistant/conversations`
+(latest 20) and can load/continue any saved conversation in a new tab or browser session;
+a conversation deleted elsewhere or owned by another admin/org returns 404 and is removed
+from the active state. Keyboard: Enter sends, Shift+Enter inserts a newline; all controls
+are regular focusable buttons/inputs.
+
+### What is sent as page context
+
+The browser sends only:
+
+- the current path when it starts with `/gui` (no query string or fragment),
+- the active page name (dashboard, users, applications, …) sanitized to letters/digits/
+  `-`/`_`,
+- an `app_id` query value only when it parses as a UUID **and** the application belongs to
+  the signed-in admin's active organization (otherwise omitted).
+
+The server adds the active organization name/id and the signed-in admin id to the system
+prompt. Unsaved form fields, request bodies, cookies, CSRF tokens, passwords, 2FA secrets and
+API keys are never collected as page context. Conversation history is stored per admin and
+per organization; another admin (or the same admin in another organization) receives 404 for
+read, continue, cancel and delete.
+
+### Streaming transport and persistence
+
+- `POST /gui/assistant/conversations` creates a conversation.
+- `POST /gui/assistant/conversations/:id/messages` returns `text/event-stream` frames with
+  `delta`, `tool_call`, `tool_result`, `usage`, `done` and `error` events.
+- `POST /gui/assistant/conversations/:id/cancel` cancels the active provider/tool turn.
+- `GET /gui/assistant/conversations/:id` returns history with server-rendered
+  `content_html`; `GET /gui/assistant/conversations` lists recent conversations.
+- `DELETE /gui/assistant/conversations/:id` deletes the conversation and messages.
+
+Messages, tool calls/results (JSONB) and per-message input/output token usage are stored in
+`assistant_conversations` / `assistant_messages` (migration `20261236`). Chat messages,
+conversation create/cancel/delete and the SSE endpoint are excluded from `ADMIN_ACTION`
+audit chatter; provider settings saves and future tool executions are the audited events.
+History is trimmed before each provider call (newest 24 messages, ~24,000 characters by
+default), each user message is capped at 16,000 characters and a turn is capped at
+`AI_MAX_STEPS` provider/tool steps (default 8). The provider request also gets the configured
+per-request timeout and the turn context is cancelled on Stop or client disconnect.
+
+### Retention and rate limits
+
+- Conversations with no activity for `AI_CONVERSATION_RETENTION_DAYS` (default 30) are
+  removed by a background worker at startup and every six hours; messages cascade.
+- `AI_RATE_LIMIT_PER_MINUTE` (default 30) limits messages per admin per minute. The limiter
+  is in-process; multi-instance deployments should also limit at the proxy.
+- A turn rejects a second concurrent message in the same conversation with an error event.
+
+### Markdown safety
+
+Assistant Markdown is rendered server-side with an escape-first renderer: raw HTML is
+always escaped, only http(s) links become anchors with `rel="noopener noreferrer"`, and
+`javascript:`/`data:` links stay text. The streamed text is shown with `textContent`; the
+final server-rendered `content_html` replaces it only on `done`. The UI never injects user
+message text as HTML. Unit tests cover `<script>`, event-handler markup, `javascript:` and
+`data:` links, headings/lists/code blocks and bold/italic output.
 
 ### Current scope
 
-This page currently documents the provider settings page and adapters. The assistant chat
-panel, read-only tools, confirmed write actions and their privacy/audit guarantees are
-delivered in #91–#96 and will extend this guide; the tool catalog and incident runbook will
-be published with those changes.
+The assistant is currently read-only: no tools are registered yet (#92/#93 add read tools
+and confirmed write actions). Only the admin GUI can use it; there is no public/end-user
+chat in v2.0. Read tools, confirmed write actions, their field allowlists/audit and the
+eval/red-team expansion follow in #92–#96 and will extend this guide.

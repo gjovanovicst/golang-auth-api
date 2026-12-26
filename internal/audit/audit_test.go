@@ -144,6 +144,12 @@ func TestAdminMutationMiddlewareAuditsEachArea(t *testing.T) {
 		{"template preview skipped", http.MethodPost, "/gui/email-templates/preview", "/gui/email-templates/preview", false, "", "", "", 200},
 		{"ip check skipped", http.MethodPost, "/gui/ip-rules/check", "/gui/ip-rules/check", false, "", "", "", 200},
 		{"email test skipped", http.MethodPost, "/admin/email-servers/s-1/test", "/admin/email-servers/:id/test", false, "", "", "", 200},
+		{"ai settings save audited", http.MethodPost, "/gui/ai", "/gui/ai", true, DefaultAppID, "alice", "gui", 200},
+		{"ai test connection skipped", http.MethodPost, "/gui/ai/test", "/gui/ai/test", false, "", "", "", 200},
+		{"assistant conversation create skipped", http.MethodPost, "/gui/assistant/conversations", "/gui/assistant/conversations", false, "", "", "", 200},
+		{"assistant message skipped", http.MethodPost, "/gui/assistant/conversations/c-1/messages", "/gui/assistant/conversations/:id/messages", false, "", "", "", 200},
+		{"assistant cancel skipped", http.MethodPost, "/gui/assistant/conversations/c-1/cancel", "/gui/assistant/conversations/:id/cancel", false, "", "", "", 200},
+		{"assistant conversation delete skipped", http.MethodDelete, "/gui/assistant/conversations/c-1", "/gui/assistant/conversations/:id", false, "", "", "", 200},
 	}
 
 	for _, testCase := range cases {

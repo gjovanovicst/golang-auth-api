@@ -392,8 +392,11 @@
         </div>
     </div>
 
+    {{if .AdminUsername}}{{template "assistant_panel" .}}{{end}}
+
     <script src="/gui/static/js/bootstrap.bundle.min.js"></script>
     <script src="/gui/static/js/htmx.min.js"></script>
+    {{if .AdminUsername}}<script src="/gui/static/js/assistant.js"></script>{{end}}
     <script>
         // Set CSRF token for all HTMX requests
         document.body.addEventListener('htmx:configRequest', function(event) {

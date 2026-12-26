@@ -250,6 +250,13 @@ Do not drop the previous key before step 3 finishes: rows on version 1 would bec
 unreadable. There is no need to touch endpoint secrets themselves — receivers keep the
 same `whsec_…` value, only the encryption at rest changes.
 
+The AI assistant provider key in `ai_settings` uses the same keyring. The webhook re-encryption
+tool does not migrate that row: while the previous key is still configured the assistant keeps
+working; before removing `..._PREVIOUS`, open **Settings → AI Provider** and re-save the provider
+key (enter it again) so it is written with the current key version. If the old key is removed
+first, the AI page reports that the stored key cannot be decrypted and the assistant stays
+unavailable until the key is re-entered.
+
 ### Rotating per-app SMTP and OIDC credentials
 
 Both are per application, so rotation is scoped: update the app's configuration, then

@@ -83,6 +83,7 @@ var skippedMutations = map[string]bool{
 	"POST /gui/email-templates/editor-window": true,
 	"POST /gui/ip-rules/check":                true,
 	"POST /gui/email-servers/:id/test":        true,
+	"POST /gui/ai/test":                       true,
 	"POST /admin/email-templates/preview":     true,
 	"POST /admin/apps/:id/ip-rules/check":     true,
 	"POST /admin/apps/:id/email-test":         true,

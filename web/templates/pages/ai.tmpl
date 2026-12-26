@@ -1,0 +1,161 @@
+{{define "ai"}}
+{{template "base" .}}
+{{end}}
+
+{{define "title"}}AI Provider{{end}}
+
+{{define "content"}}
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h4 class="mb-0 fw-bold">
+        <i class="bi bi-robot me-2"></i>AI Provider
+    </h4>
+    <a class="btn btn-outline-secondary btn-sm" href="/gui/settings"
+       hx-get="/gui/settings" hx-target="#page-content" hx-select="#page-content" hx-swap="outerHTML show:no-scroll" hx-push-url="true">
+        <i class="bi bi-arrow-left me-1"></i>Back to Settings
+    </a>
+</div>
+
+{{if .Data.Success}}
+<div class="alert alert-success alert-dismissible fade show" role="alert">{{.Data.Success}}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+{{end}}
+{{if .Data.Error}}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">{{.Data.Error}}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+{{end}}
+
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            {{if .Data.Settings.Usable}}
+            <span class="badge bg-success bg-opacity-10 text-success">Assistant usable</span>
+            {{else}}
+            <span class="badge bg-secondary bg-opacity-10 text-secondary">Assistant unavailable</span>
+            {{end}}
+            {{if .Data.Settings.Enabled}}
+            <span class="badge bg-primary bg-opacity-10 text-primary">Enabled{{if eq .Data.Settings.EnabledSource "env"}} via AI_ENABLED{{end}}</span>
+            {{else}}
+            <span class="badge bg-secondary bg-opacity-10 text-secondary">Disabled{{if eq .Data.Settings.EnabledSource "env"}} via AI_ENABLED{{end}}</span>
+            {{end}}
+            {{if eq .Data.Settings.APIKeyStatus "env"}}
+            <span class="badge bg-info bg-opacity-10 text-info">API key from environment (AI_API_KEY)</span>
+            {{else if eq .Data.Settings.APIKeyStatus "stored"}}
+            <span class="badge bg-info bg-opacity-10 text-info">Encrypted API key stored</span>
+            {{else}}
+            <span class="badge bg-secondary bg-opacity-10 text-secondary">No API key</span>
+            {{end}}
+            {{if .Data.Settings.UpdatedBy}}<span class="text-muted small ms-auto">Updated by {{.Data.Settings.UpdatedBy}}</span>{{end}}
+        </div>
+        {{if not .Data.Settings.Usable}}
+        <div class="alert alert-secondary py-2 small mt-3 mb-0">
+            <i class="bi bi-info-circle me-1"></i>{{.Data.Settings.UsableReason}}
+        </div>
+        {{end}}
+        {{if .Data.Settings.Warning}}
+        <div class="alert alert-warning py-2 small mt-3 mb-0">
+            <i class="bi bi-exclamation-triangle me-1"></i>{{.Data.Settings.Warning}}
+        </div>
+        {{end}}
+    </div>
+</div>
+
+<div class="alert alert-warning small">
+    <i class="bi bi-shield-exclamation me-1"></i>
+    <strong>Data egress notice:</strong> when the assistant is enabled, your prompts, the current page context,
+    read-tool results and documentation snippets are sent to the configured provider. A hosted provider receives
+    that data outside this host; a local provider (for example Ollama/LM Studio at
+    <code>http://localhost:11434/v1</code>) keeps it on the host. The API key is encrypted at rest, never returned
+    to the browser and never written to logs. A save with an empty key keeps the stored key.
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <h6 class="fw-bold mb-3">Provider configuration</h6>
+        <form id="aiSettingsForm" method="post" action="/gui/ai">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="aiEnabled" name="enabled" value="1" {{if .Data.Settings.Enabled}}checked{{end}}>
+                <label class="form-check-label" for="aiEnabled">Enable AI assistant</label>
+                {{if eq .Data.Settings.EnabledSource "env"}}<span class="badge bg-secondary bg-opacity-10 text-secondary ms-2">overridden by AI_ENABLED</span>{{end}}
+            </div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label for="aiProvider" class="form-label small text-muted">Provider
+                        {{if eq .Data.Settings.ProviderSource "env"}}<span class="badge bg-warning bg-opacity-10 text-warning ms-1">env override</span>{{end}}
+                    </label>
+                    <select class="form-select" id="aiProvider" name="provider">
+                        <option value="" {{if eq .Data.Settings.Provider ""}}selected{{end}}>— Select provider —</option>
+                        <option value="openai-compatible" {{if eq .Data.Settings.Provider "openai-compatible"}}selected{{end}}>OpenAI-compatible (OpenAI, Azure OpenAI, OpenRouter, Ollama, LM Studio)</option>
+                        <option value="anthropic" {{if eq .Data.Settings.Provider "anthropic"}}selected{{end}}>Anthropic (Messages API)</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label for="aiModel" class="form-label small text-muted">Model
+                        {{if eq .Data.Settings.ModelSource "env"}}<span class="badge bg-warning bg-opacity-10 text-warning ms-1">env override</span>{{end}}
+                    </label>
+                    <input type="text" class="form-control" id="aiModel" name="model" value="{{.Data.Settings.Model}}"
+                           placeholder="e.g. gpt-4o-mini, claude-3-5-haiku-latest, llama3.1">
+                </div>
+                <div class="col-md-8">
+                    <label for="aiBaseURL" class="form-label small text-muted">Base URL
+                        {{if eq .Data.Settings.BaseURLSource "env"}}<span class="badge bg-warning bg-opacity-10 text-warning ms-1">env override</span>{{end}}
+                    </label>
+                    <input type="url" class="form-control" id="aiBaseURL" name="base_url" value="{{.Data.Settings.BaseURL}}"
+                           placeholder="https://api.openai.com/v1 or http://localhost:11434/v1">
+                    <div class="form-text">https is required for public hosts; plain http is allowed only for loopback/private providers (Ollama/LM Studio). Redirects to another host are refused.</div>
+                </div>
+                <div class="col-md-4">
+                    <label for="aiAPIVersion" class="form-label small text-muted">API version <span class="text-muted">(Azure OpenAI / optional)</span></label>
+                    <input type="text" class="form-control" id="aiAPIVersion" name="api_version" value="{{.Data.Settings.APIVersion}}"
+                           placeholder="e.g. 2024-10-21">
+                </div>
+                <div class="col-md-6">
+                    <label for="aiAPIKey" class="form-label small text-muted">API key (write-only)
+                        {{if eq .Data.Settings.APIKeySource "env"}}<span class="badge bg-info bg-opacity-10 text-info ms-1">from environment</span>{{end}}
+                    </label>
+                    <input type="password" class="form-control" id="aiAPIKey" name="api_key" value="" autocomplete="new-password"
+                           placeholder="{{if eq .Data.Settings.APIKeyStatus "env"}}Provided by AI_API_KEY; leave empty{{else if eq .Data.Settings.APIKeyStatus "stored"}}Encrypted key stored; leave empty to keep{{else}}Enter provider API key (not required for a local Ollama/LM Studio endpoint){{end}}">
+                    <div class="form-text">The key is never rendered back. Setting a new value replaces the stored key; an empty value keeps it unless you remove it below.</div>
+                    {{if .Data.Settings.HasStoredKey}}
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" id="aiClearKey" name="clear_api_key" value="1">
+                        <label class="form-check-label small text-muted" for="aiClearKey">Remove the stored encrypted key</label>
+                    </div>
+                    {{end}}
+                </div>
+                <div class="col-md-2">
+                    <label for="aiMaxTokens" class="form-label small text-muted">Max output tokens</label>
+                    <input type="number" class="form-control" id="aiMaxTokens" name="max_output_tokens" min="1" max="32768" value="{{.Data.Settings.MaxOutputTokens}}">
+                </div>
+                <div class="col-md-2">
+                    <label for="aiTemperature" class="form-label small text-muted">Temperature</label>
+                    <input type="number" step="0.1" class="form-control" id="aiTemperature" name="temperature" min="0" max="2" value="{{printf "%.2f" .Data.Settings.Temperature}}">
+                </div>
+                <div class="col-md-2">
+                    <label for="aiTimeout" class="form-label small text-muted">Timeout (s)</label>
+                    <input type="number" class="form-control" id="aiTimeout" name="timeout_seconds" min="1" max="600" value="{{.Data.Settings.TimeoutSeconds}}">
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 mt-4">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg me-1"></i>Save settings
+                </button>
+                <button type="button" class="btn btn-outline-secondary"
+                        hx-post="/gui/ai/test"
+                        hx-target="#ai-test-result"
+                        hx-swap="innerHTML"
+                        hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}'>
+                    <i class="bi bi-plug me-1"></i>Test connection
+                </button>
+            </div>
+        </form>
+        <div id="ai-test-result" class="mt-3"></div>
+        <div class="form-text mt-3">
+            Environment variables <code>AI_ENABLED</code>, <code>AI_PROVIDER</code>, <code>AI_BASE_URL</code>,
+            <code>AI_MODEL</code> and <code>AI_API_KEY</code> override the stored values; the page shows when an
+            env override is active. The assistant stays disabled until the enabled toggle, provider, model and
+            required key are usable. See the
+            <a href="https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/user/deploy/27-admin-assistant.md">AI assistant documentation</a> for provider setup
+            (OpenAI, Azure OpenAI, Anthropic, Ollama/LM Studio) and key rotation.
+        </div>
+    </div>
+</div>
+{{end}}

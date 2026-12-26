@@ -328,6 +328,35 @@ confirmation/audit tests; update the tool catalog, admin docs and CHANGELOG. Wri
 execute through the pending-action service (never direct from model text) and add exactly one
 `ADMIN_ACTION`.
 
+## Testing the assistant (offline harness and live smoke)
+
+The assistant and provider tests are fully offline by default. `internal/ai/aitest` is a
+scripted `httptest` provider that speaks both the OpenAI-compatible `/chat/completions` and
+Anthropic `/messages` streaming wire formats. Scripts can emit text chunks, tool calls,
+usage counts, malformed/raw streams, delays and 401/429/5xx responses, and capture every
+request for assertions. The golden tests in `internal/assistant/golden_test.go` use real
+provider adapters + a real read-tool registry through this server; no API key or network is
+needed:
+
+```bash
+go test ./internal/ai/... ./internal/assistant/... -count=1
+```
+
+Contract tests cover docs search/tools, tool result redaction, confirm/cancel/expire/
+double-confirm/typed confirmation, injection, caps, kill switch, retention and provider
+errors. Prompt changes should be intentional; extend the cases in
+`internal/assistant/golden_test.go` and the redaction tests in `internal/aitools`.
+
+An optional live smoke test is skipped unless explicitly enabled:
+
+```bash
+AI_LIVE_TEST=1 AI_LIVE_PROVIDER=openai-compatible \
+AI_LIVE_MODEL=<model> AI_LIVE_API_KEY=<key> AI_LIVE_BASE_URL=<optional base URL> \
+go test ./internal/ai -run TestLiveProviderSmoke -count=1
+```
+
+For Anthropic use `AI_LIVE_PROVIDER=anthropic` and a key. The live smoke is not part of CI.
+
 ## Current scope
 
 The assistant has read-only tools (#92), human-confirmed write tools (#93) and the safety/

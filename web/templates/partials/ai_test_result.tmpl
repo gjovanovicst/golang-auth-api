@@ -1,0 +1,14 @@
+{{define "ai_test_result"}}
+{{if .Error}}
+<div class="alert alert-danger py-2 small">
+    <i class="bi bi-x-circle me-1"></i>Connection failed: {{.Error}}
+</div>
+{{else}}
+<div class="alert alert-success py-2 small">
+    <i class="bi bi-check-circle me-1"></i>Connection OK
+    {{if .Model}}· model <code>{{.Model}}</code>{{end}}
+    {{if .LatencyMs}}· {{.LatencyMs}} ms{{end}}
+    {{if .Warning}}<div class="text-warning-emphasis mt-1">{{.Warning}}</div>{{end}}
+</div>
+{{end}}
+{{end}}

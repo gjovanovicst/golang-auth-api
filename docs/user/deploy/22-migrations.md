@@ -143,6 +143,14 @@ metadata) and optional `scim_external_id` columns on `users` and `teams` for IdP
 Users map to organisation identities, teams map to SCIM Groups; app access remains
 membership/team-role driven. The migration is additive and has a rollback script.
 
+`20261235_add_ai_settings.sql` creates the deployment-wide `ai_settings` row (`default`) for
+the admin AI assistant provider configuration. The provider API key is stored AES-256-GCM
+encrypted with the existing webhook keyring (ciphertext + key version only); the row also
+holds enabled/provider/base URL/model/API version/token/temperature/timeout/updated-by.
+Environment variables override stored values and `AI_API_KEY` is runtime-only. Additive with
+a rollback script that removes the settings row/table; chat/tool conversations and pending
+actions will be added by their own migrations in the AI rollout.
+
 ## Checking the schema
 
 ```bash

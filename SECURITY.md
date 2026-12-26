@@ -113,6 +113,11 @@ All responses include the following security headers:
   `ADMIN_ACTION`; pending/cancelled/expired/failed actions write none. Secret-bearing
   operations (passwords, 2FA, API keys, SMTP/DSN, ingestion, OIDC client secrets, webhook
   secrets, AI provider/admin credentials) have no AI tool.
+- **Image attachments** — the admin composer accepts up to three PNG/JPEG/WebP images (5 MB
+  each, 10 MB total), validated by sniffed MIME on the server; SVG/HTML/other files are
+  rejected. Images are sent only with the current turn to the configured vision-capable
+  provider, are not persisted in conversations, and the UI warns that screenshots may
+  contain secrets. Attachment content is untrusted input like tool data.
 - **Cost/abuse controls** — per-admin and per-GUI-session message rate limit, per-turn max
   tool steps, max output tokens, provider timeout, context trimming, optional per-admin/
   org daily token cap (`AI_DAILY_TOKEN_LIMIT`), visible usage summary, provider 429/5xx/

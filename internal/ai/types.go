@@ -14,6 +14,13 @@ const (
 	EventDone     = "done"
 )
 
+// ImageAttachment is one image supplied with a user message. Data is raw image bytes; the
+// provider adapter encodes it for the wire format. Images are not persisted by the assistant.
+type ImageAttachment struct {
+	MIME string
+	Data []byte
+}
+
 // ChatMessage is one provider-neutral conversation message.
 type ChatMessage struct {
 	Role       string // system, user, assistant, tool
@@ -21,6 +28,7 @@ type ChatMessage struct {
 	ToolCalls  []ToolCall
 	ToolCallID string
 	Name       string
+	Images     []ImageAttachment
 }
 
 // ToolCall is a model-requested tool invocation.

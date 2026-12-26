@@ -234,20 +234,14 @@ func (h *GUIHandler) AssistantSendMessage(c *gin.Context) {
 		return
 	}
 
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64*1024)
-	body, err := io.ReadAll(c.Request.Body)
-	if err != nil {
-		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "Request body is too large"})
-		return
-	}
-	var req assistantMessageRequest
-	if err := json.Unmarshal(body, &req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
+	req, images, status, errorMessage := readAssistantMessage(c)
+	if status != http.StatusOK {
+		c.JSON(status, gin.H{"error": errorMessage})
 		return
 	}
 	message := strings.TrimSpace(req.Message)
-	if message == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Message is required"})
+	if message == "" && len(images) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Message or image is required"})
 		return
 	}
 	if len([]rune(message)) > h.Assistant.MaxMessageChars {
@@ -279,9 +273,9 @@ func (h *GUIHandler) AssistantSendMessage(c *gin.Context) {
 		flusher.Flush()
 		return nil
 	}
-	if err := h.Assistant.StreamMessage(
+	if err := h.Assistant.StreamMessageWithImages(
 		assistant.WithAdminActor(assistant.WithGUISession(c.Request.Context(), c.GetString(web.GUISessionIDKey)), c.GetString(web.GUIAdminUsernameKey)),
-		adminID, orgID, conversationID, message, pageContext, emit,
+		adminID, orgID, conversationID, message, pageContext, images, emit,
 	); err != nil {
 		_ = emit(assistant.Event{Type: "error", Error: "Assistant request failed"})
 	}

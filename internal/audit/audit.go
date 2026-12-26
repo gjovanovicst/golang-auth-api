@@ -79,16 +79,20 @@ func AdminAction(c *gin.Context, action string, appID uuid.UUID, target string, 
 // skippedMutations are POST endpoints that only preview, test or check something and do
 // not change stored state. Reads (GET/HEAD/OPTIONS) are excluded by method already.
 var skippedMutations = map[string]bool{
-	"POST /gui/email-templates/preview":       true,
-	"POST /gui/email-templates/editor-window": true,
-	"POST /gui/ip-rules/check":                true,
-	"POST /gui/email-servers/:id/test":        true,
-	"POST /gui/ai/test":                       true,
-	"POST /admin/email-templates/preview":     true,
-	"POST /admin/apps/:id/ip-rules/check":     true,
-	"POST /admin/apps/:id/email-test":         true,
-	"POST /admin/apps/:id/send-email":         true,
-	"POST /admin/email-servers/:id/test":      true,
+	"POST /gui/email-templates/preview":              true,
+	"POST /gui/email-templates/editor-window":        true,
+	"POST /gui/ip-rules/check":                       true,
+	"POST /gui/email-servers/:id/test":               true,
+	"POST /gui/ai/test":                              true,
+	"POST /gui/assistant/conversations":              true,
+	"POST /gui/assistant/conversations/:id/messages": true,
+	"POST /gui/assistant/conversations/:id/cancel":   true,
+	"DELETE /gui/assistant/conversations/:id":        true,
+	"POST /admin/email-templates/preview":            true,
+	"POST /admin/apps/:id/ip-rules/check":            true,
+	"POST /admin/apps/:id/email-test":                true,
+	"POST /admin/apps/:id/send-email":                true,
+	"POST /admin/email-servers/:id/test":             true,
 }
 
 func isMutatingMethod(method string) bool {

@@ -1,0 +1,76 @@
+{{define "assistant_panel"}}
+<style>
+    #assistantLauncher {
+        position: fixed;
+        right: 1.25rem;
+        bottom: 1.25rem;
+        z-index: 1040;
+        width: 3.25rem;
+        height: 3.25rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.35rem;
+    }
+    #assistantPanel { width: 440px; max-width: 100vw; }
+    #assistantMessages { min-height: 200px; background: var(--bs-body-bg); }
+    .assistant-msg { margin-bottom: 0.85rem; display: flex; }
+    .assistant-msg-user { justify-content: flex-end; }
+    .assistant-msg-content {
+        max-width: 92%;
+        padding: 0.6rem 0.75rem;
+        border-radius: 0.85rem;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+    }
+    .assistant-msg-user .assistant-msg-content { background: var(--bs-primary); color: #fff; border-bottom-right-radius: 0.2rem; white-space: pre-wrap; }
+    .assistant-msg-assistant .assistant-msg-content { background: var(--bs-tertiary-bg); border-bottom-left-radius: 0.2rem; }
+    .assistant-msg-assistant .assistant-answer { white-space: pre-wrap; }
+    .assistant-msg-assistant .assistant-msg-content pre { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: 0.35rem; padding: 0.55rem; overflow-x: auto; font-size: 0.82rem; }
+    .assistant-msg-assistant .assistant-msg-content code { padding: 0.1rem 0.25rem; border-radius: 0.25rem; background: var(--bs-body-bg); font-size: 0.85em; }
+    .assistant-msg-assistant .assistant-msg-content pre code { padding: 0; }
+    .assistant-tool-card { font-size: 0.78rem; border: 1px solid var(--bs-border-color); border-radius: 0.4rem; padding: 0.3rem 0.45rem; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.35rem; background: var(--bs-body-bg); }
+    .assistant-welcome { color: var(--bs-secondary-color); font-size: 0.9rem; text-align: center; padding: 1.25rem 0.5rem; }
+</style>
+
+<button id="assistantLauncher" type="button" class="btn btn-primary rounded-circle shadow"
+        data-bs-toggle="offcanvas" data-bs-target="#assistantPanel" aria-controls="assistantPanel"
+        aria-label="Open AI assistant" title="AI assistant">
+    <i class="bi bi-robot"></i>
+</button>
+
+<div class="offcanvas offcanvas-end" tabindex="-1" id="assistantPanel" aria-labelledby="assistantPanelLabel">
+    <div class="offcanvas-header border-bottom">
+        <h5 class="offcanvas-title d-flex align-items-center gap-2" id="assistantPanelLabel">
+            <i class="bi bi-robot"></i> AI Assistant
+            <span id="assistantStatusBadge" class="badge bg-secondary bg-opacity-10 text-secondary">Checking…</span>
+        </h5>
+        <div class="d-flex align-items-center gap-1">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="assistantNew" title="New chat" aria-label="New chat">
+                <i class="bi bi-plus-lg"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger" id="assistantDelete" title="Delete chat" aria-label="Delete chat">
+                <i class="bi bi-trash"></i>
+            </button>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+    </div>
+    <div class="offcanvas-body d-flex flex-column p-0">
+        <div id="assistantUnavailable" class="alert alert-secondary m-3 d-none small" role="status"></div>
+        <div id="assistantMessages" class="flex-grow-1 overflow-auto p-3" aria-live="polite" aria-label="Conversation"></div>
+        <div id="assistantError" class="alert alert-danger mx-3 mt-2 mb-0 py-2 small d-none" role="alert"></div>
+        <form id="assistantForm" class="border-top p-3">
+            <label for="assistantInput" class="visually-hidden">Message to AI assistant</label>
+            <textarea id="assistantInput" class="form-control" rows="2" maxlength="16000"
+                      placeholder="Ask about the admin interface or your organisation…" autocomplete="off"></textarea>
+            <div class="d-flex align-items-center justify-content-between mt-2 gap-2">
+                <small class="text-muted">Current page path and active page are sent with your message. Prompts go to the configured provider; never include secrets.</small>
+                <div class="d-flex gap-2 flex-shrink-0">
+                    <button type="button" id="assistantStop" class="btn btn-sm btn-outline-danger d-none">Stop</button>
+                    <button type="submit" id="assistantSend" class="btn btn-sm btn-primary">Send</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}

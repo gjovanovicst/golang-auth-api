@@ -151,6 +151,13 @@ Environment variables override stored values and `AI_API_KEY` is runtime-only. A
 a rollback script that removes the settings row/table; chat/tool conversations and pending
 actions will be added by their own migrations in the AI rollout.
 
+`20261236_add_assistant_conversations.sql` creates `assistant_conversations` (admin_id,
+organization_id, title, timestamps; cascades from admin/organisation) and
+`assistant_messages` (role, content, tool_calls/tool_results JSONB, per-message input/output
+tokens; cascades from the conversation). Conversations are admin- and org-scoped; chat
+content is not written to `ADMIN_ACTION`, and retention cleanup deletes conversations older
+than `AI_CONVERSATION_RETENTION_DAYS`. Additive, with a rollback that drops both tables.
+
 ## Checking the schema
 
 ```bash

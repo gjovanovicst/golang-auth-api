@@ -51,6 +51,7 @@ per IP.
 | **Logs** | Activity log with filters, CSV/JSON export and the audit-retention preset. Logs are scoped to the active organization; the retention preset stays global. |
 | **Settings** | DB-backed settings (CORS, 2FA defaults, brute force, trusted-device cookie) with their source (env / DB / default) |
 | **AI Provider** | Super-admin-only provider settings (enabled toggle, provider, base URL, model, write-only encrypted API key, Azure API version, token/temperature/timeout, Test connection). Env overrides are shown as badges; the page displays the data-egress notice and key source. See [AI assistant](27-admin-assistant.md). |
+| **AI Assistant** | Global bottom-right **AI** launcher on every authenticated page opens a chat panel: streaming replies, Stop, New chat, Delete, unavailability notice, and tool-call cards when tools are added. Conversations are private to the signed-in admin and active organisation; chat content is excluded from `ADMIN_ACTION` audit. See [AI assistant](27-admin-assistant.md). |
 | **Monitoring** | Health of PostgreSQL, Redis and SMTP, plus Prometheus metrics |
 | **My Account** | The admin's own password, email, 2FA, passkeys, magic link, backup email, trusted devices |
 

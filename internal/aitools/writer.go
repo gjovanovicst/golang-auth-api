@@ -2,6 +2,9 @@ package aitools
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -10,8 +13,10 @@ import (
 	"github.com/gjovanovicst/auth_api/internal/admin"
 	emailpkg "github.com/gjovanovicst/auth_api/internal/email"
 	logsvc "github.com/gjovanovicst/auth_api/internal/log"
+	"github.com/gjovanovicst/auth_api/internal/ratelimit"
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
@@ -34,29 +39,195 @@ var aiWritableSettings = map[string]bool{
 	"REFRESH_TOKEN_EXPIRATION_HOURS":  true,
 	"ALLOWED_REDIRECT_DOMAINS":        true,
 	"DEFAULT_REDIRECT_URI":            true,
+	"CORS_ALLOWED_ORIGINS":            true,
+	"CORS_ALLOWED_METHODS":            true,
+	"CORS_ALLOWED_HEADERS":            true,
+	"CORS_EXPOSE_HEADERS":             true,
+	"CORS_MAX_AGE_HOURS":              true,
+	"CORS_ALLOW_CREDENTIALS":          true,
 }
 
 type updateApplicationArgs struct {
-	AppID       string  `json:"app_id"`
-	Name        *string `json:"name,omitempty"`
-	Description *string `json:"description,omitempty"`
+	AppID                     string  `json:"app_id"`
+	Name                      *string `json:"name,omitempty"`
+	Description               *string `json:"description,omitempty"`
+	FrontendURL               *string `json:"frontend_url,omitempty"`
+	TwoFAIssuerName           *string `json:"two_fa_issuer_name,omitempty"`
+	TwoFAEnabled              *bool   `json:"two_fa_enabled,omitempty"`
+	TwoFARequired             *bool   `json:"two_fa_required,omitempty"`
+	Email2FAEnabled           *bool   `json:"email_2fa_enabled,omitempty"`
+	Passkey2FAEnabled         *bool   `json:"passkey_2fa_enabled,omitempty"`
+	PasskeyLoginEnabled       *bool   `json:"passkey_login_enabled,omitempty"`
+	MagicLinkEnabled          *bool   `json:"magic_link_enabled,omitempty"`
+	TwoFAMethods              *string `json:"two_fa_methods,omitempty"`
+	LoginNotificationsEnabled *bool   `json:"login_notifications_enabled,omitempty"`
+	SuspiciousActivityAlerts  *bool   `json:"suspicious_activity_alerts,omitempty"`
+	SMS2FAEnabled             *bool   `json:"sms_2fa_enabled,omitempty"`
+	TrustedDeviceEnabled      *bool   `json:"trusted_device_enabled,omitempty"`
+	TrustedDeviceMaxDays      *int    `json:"trusted_device_max_days,omitempty"`
+	BfLockoutEnabled          *bool   `json:"bf_lockout_enabled,omitempty"`
+	BfLockoutThreshold        *int    `json:"bf_lockout_threshold,omitempty"`
+	BfLockoutDurations        *string `json:"bf_lockout_durations,omitempty"`
+	BfLockoutWindow           *string `json:"bf_lockout_window,omitempty"`
+	BfLockoutTierTTL          *string `json:"bf_lockout_tier_ttl,omitempty"`
+	BfDelayEnabled            *bool   `json:"bf_delay_enabled,omitempty"`
+	BfDelayStartAfter         *int    `json:"bf_delay_start_after,omitempty"`
+	BfDelayMaxSeconds         *int    `json:"bf_delay_max_seconds,omitempty"`
+	BfDelayTierTTL            *string `json:"bf_delay_tier_ttl,omitempty"`
+	BfCaptchaEnabled          *bool   `json:"bf_captcha_enabled,omitempty"`
+	BfCaptchaSiteKey          *string `json:"bf_captcha_site_key,omitempty"`
+	BfCaptchaThreshold        *int    `json:"bf_captcha_threshold,omitempty"`
+	RLLoginPerMin             *int    `json:"rl_login_per_min,omitempty"`
+	RLRegisterPerMin          *int    `json:"rl_register_per_min,omitempty"`
+	RL2FAPerMin               *int    `json:"rl_2fa_per_min,omitempty"`
+	RLAPIPerMin               *int    `json:"rl_api_per_min,omitempty"`
+	AuditRetentionDays        *int    `json:"audit_retention_days,omitempty"`
+	ResetPasswordPath         *string `json:"reset_password_path,omitempty"`
+	MagicLinkPath             *string `json:"magic_link_path,omitempty"`
+	VerifyEmailPath           *string `json:"verify_email_path,omitempty"`
+	OIDCEnabled               *bool   `json:"oidc_enabled,omitempty"`
+	OIDCIDTokenTTL            *int    `json:"oidc_id_token_ttl,omitempty"`
+	OIDCIssuerURL             *string `json:"oidc_issuer_url,omitempty"`
+	LoginLogoURL              *string `json:"login_logo_url,omitempty"`
+	LoginTheme                *string `json:"login_theme,omitempty"`
+	LoginPrimaryColor         *string `json:"login_primary_color,omitempty"`
+	LoginSecondaryColor       *string `json:"login_secondary_color,omitempty"`
+	LoginDisplayName          *string `json:"login_display_name,omitempty"`
+	PwMinLength               *int    `json:"pw_min_length,omitempty"`
+	PwMaxLength               *int    `json:"pw_max_length,omitempty"`
+	PwRequireUpper            *bool   `json:"pw_require_upper,omitempty"`
+	PwRequireLower            *bool   `json:"pw_require_lower,omitempty"`
+	PwRequireDigit            *bool   `json:"pw_require_digit,omitempty"`
+	PwRequireSymbol           *bool   `json:"pw_require_symbol,omitempty"`
+	PwHistoryCount            *int    `json:"pw_history_count,omitempty"`
+	PwMaxAgeDays              *int    `json:"pw_max_age_days,omitempty"`
+	PwBreachCheckEnabled      *bool   `json:"pw_breach_check_enabled,omitempty"`
+	PwBreachMinCount          *int    `json:"pw_breach_min_count,omitempty"`
+	AccessTokenTTLMinutes     *int    `json:"access_token_ttl_minutes,omitempty"`
+	RefreshTokenTTLHours      *int    `json:"refresh_token_ttl_hours,omitempty"`
 }
 
 func (a updateApplicationArgs) validate() error {
 	if _, err := uuid.Parse(a.AppID); err != nil {
 		return errors.New("app_id must be a UUID")
 	}
-	if a.Name == nil && a.Description == nil {
-		return errors.New("name or description is required")
-	}
 	if a.Name != nil {
-		trimmed := strings.TrimSpace(*a.Name)
-		if trimmed == "" || len([]rune(trimmed)) > 200 {
+		if name := strings.TrimSpace(*a.Name); name == "" || len([]rune(name)) > 200 {
 			return errors.New("name must be 1-200 characters")
 		}
 	}
 	if a.Description != nil && len([]rune(*a.Description)) > 2000 {
 		return errors.New("description must be at most 2000 characters")
+	}
+	for name, value := range map[string]*string{
+		"frontend_url": a.FrontendURL, "two_fa_issuer_name": a.TwoFAIssuerName,
+		"oidc_issuer_url": a.OIDCIssuerURL, "login_logo_url": a.LoginLogoURL,
+		"reset_password_path": a.ResetPasswordPath, "magic_link_path": a.MagicLinkPath,
+		"verify_email_path": a.VerifyEmailPath,
+	} {
+		if value != nil && len([]rune(*value)) > 500 {
+			return fmt.Errorf("%s must be at most 500 characters", name)
+		}
+	}
+	for name, value := range map[string]*int{
+		"trusted_device_max_days": a.TrustedDeviceMaxDays, "pw_min_length": a.PwMinLength,
+		"pw_max_length": a.PwMaxLength, "pw_history_count": a.PwHistoryCount,
+		"pw_max_age_days": a.PwMaxAgeDays, "pw_breach_min_count": a.PwBreachMinCount,
+		"oidc_id_token_ttl": a.OIDCIDTokenTTL, "access_token_ttl_minutes": a.AccessTokenTTLMinutes,
+		"refresh_token_ttl_hours": a.RefreshTokenTTLHours, "audit_retention_days": a.AuditRetentionDays,
+	} {
+		if value != nil && *value < 0 {
+			return fmt.Errorf("%s must not be negative", name)
+		}
+	}
+	if a.TrustedDeviceMaxDays != nil && (*a.TrustedDeviceMaxDays < 1 || *a.TrustedDeviceMaxDays > 3650) {
+		return errors.New("trusted_device_max_days must be 1-3650")
+	}
+	if a.AuditRetentionDays != nil && (*a.AuditRetentionDays < 1 || *a.AuditRetentionDays > logsvc.MaxAuditRetentionDays) {
+		return fmt.Errorf("audit_retention_days must be 1-%d", logsvc.MaxAuditRetentionDays)
+	}
+	if a.LoginTheme != nil {
+		switch *a.LoginTheme {
+		case "auto", "light", "dark":
+		default:
+			return errors.New("login_theme must be auto, light or dark")
+		}
+	}
+	return nil
+}
+
+type createApplicationArgs struct {
+	TenantID             string `json:"tenant_id"`
+	Name                 string `json:"name"`
+	Description          string `json:"description,omitempty"`
+	FrontendURL          string `json:"frontend_url,omitempty"`
+	TwoFAIssuerName      string `json:"two_fa_issuer_name,omitempty"`
+	TwoFAEnabled         *bool  `json:"two_fa_enabled,omitempty"`
+	TwoFARequired        *bool  `json:"two_fa_required,omitempty"`
+	Email2FAEnabled      *bool  `json:"email_2fa_enabled,omitempty"`
+	Passkey2FAEnabled    *bool  `json:"passkey_2fa_enabled,omitempty"`
+	PasskeyLoginEnabled  *bool  `json:"passkey_login_enabled,omitempty"`
+	MagicLinkEnabled     *bool  `json:"magic_link_enabled,omitempty"`
+	SMS2FAEnabled        *bool  `json:"sms_2fa_enabled,omitempty"`
+	TrustedDeviceEnabled *bool  `json:"trusted_device_enabled,omitempty"`
+	TrustedDeviceMaxDays *int   `json:"trusted_device_max_days,omitempty"`
+	OIDCEnabled          *bool  `json:"oidc_enabled,omitempty"`
+}
+
+func (a createApplicationArgs) validate() error {
+	if _, err := uuid.Parse(a.TenantID); err != nil {
+		return errors.New("tenant_id must be a UUID")
+	}
+	if name := strings.TrimSpace(a.Name); name == "" || len([]rune(name)) > 200 {
+		return errors.New("name must be 1-200 characters")
+	}
+	if len([]rune(a.Description)) > 2000 {
+		return errors.New("description must be at most 2000 characters")
+	}
+	if len([]rune(a.FrontendURL)) > 500 || len([]rune(a.TwoFAIssuerName)) > 200 {
+		return errors.New("frontend_url or two_fa_issuer_name is too long")
+	}
+	if a.TrustedDeviceMaxDays != nil && (*a.TrustedDeviceMaxDays < 1 || *a.TrustedDeviceMaxDays > 3650) {
+		return errors.New("trusted_device_max_days must be 1-3650")
+	}
+	return nil
+}
+
+type createOIDCClientArgs struct {
+	AppID          string `json:"app_id"`
+	Name           string `json:"name"`
+	Description    string `json:"description,omitempty"`
+	RedirectURIs   string `json:"redirect_uris"`
+	GrantTypes     string `json:"allowed_grant_types,omitempty"`
+	Scopes         string `json:"allowed_scopes,omitempty"`
+	RequireConsent *bool  `json:"require_consent,omitempty"`
+	LogoURL        string `json:"logo_url,omitempty"`
+	LoginTheme     string `json:"login_theme,omitempty"`
+	LoginPrimary   string `json:"login_primary_color,omitempty"`
+}
+
+func (a createOIDCClientArgs) validate() error {
+	if _, err := uuid.Parse(a.AppID); err != nil {
+		return errors.New("app_id must be a UUID")
+	}
+	if name := strings.TrimSpace(a.Name); name == "" || len([]rune(name)) > 200 {
+		return errors.New("name must be 1-200 characters")
+	}
+	var uris []string
+	if err := json.Unmarshal([]byte(a.RedirectURIs), &uris); err != nil || len(uris) == 0 {
+		return errors.New("redirect_uris must be a non-empty JSON array of URLs")
+	}
+	for _, uri := range uris {
+		if !strings.HasPrefix(uri, "https://") && !strings.HasPrefix(uri, "http://") {
+			return errors.New("redirect_uris must be absolute http(s) URLs")
+		}
+	}
+	if a.LoginTheme != "" {
+		switch a.LoginTheme {
+		case "auto", "light", "dark":
+		default:
+			return errors.New("login_theme must be auto, light or dark")
+		}
 	}
 	return nil
 }
@@ -339,16 +510,207 @@ func (w *GormWriter) UpdateApplication(ctx context.Context, organizationID, admi
 		return "", err
 	}
 	updates := map[string]any{}
-	if args.Name != nil {
-		updates["name"] = strings.TrimSpace(*args.Name)
+	setString := func(key string, value *string) {
+		if value != nil {
+			updates[key] = strings.TrimSpace(*value)
+		}
 	}
-	if args.Description != nil {
-		updates["description"] = *args.Description
+	setBool := func(key string, value *bool) {
+		if value != nil {
+			updates[key] = *value
+		}
 	}
-	if err := w.DB.WithContext(ctx).Model(&models.Application{}).Where("id = ?", appID).Updates(updates).Error; err != nil {
-		return "", errors.New("application could not be updated")
+	setInt := func(key string, value *int) {
+		if value != nil {
+			updates[key] = *value
+		}
+	}
+	setString("name", args.Name)
+	setString("description", args.Description)
+	setString("frontend_url", args.FrontendURL)
+	setString("two_fa_issuer_name", args.TwoFAIssuerName)
+	setBool("two_fa_enabled", args.TwoFAEnabled)
+	setBool("two_fa_required", args.TwoFARequired)
+	setBool("email_2fa_enabled", args.Email2FAEnabled)
+	setBool("passkey_2fa_enabled", args.Passkey2FAEnabled)
+	setBool("passkey_login_enabled", args.PasskeyLoginEnabled)
+	setBool("magic_link_enabled", args.MagicLinkEnabled)
+	setString("two_fa_methods", args.TwoFAMethods)
+	setBool("login_notifications_enabled", args.LoginNotificationsEnabled)
+	setBool("suspicious_activity_alerts", args.SuspiciousActivityAlerts)
+	setBool("sms_2fa_enabled", args.SMS2FAEnabled)
+	setBool("trusted_device_enabled", args.TrustedDeviceEnabled)
+	setInt("trusted_device_max_days", args.TrustedDeviceMaxDays)
+	setBool("bf_lockout_enabled", args.BfLockoutEnabled)
+	setInt("bf_lockout_threshold", args.BfLockoutThreshold)
+	setString("bf_lockout_durations", args.BfLockoutDurations)
+	setString("bf_lockout_window", args.BfLockoutWindow)
+	setString("bf_lockout_tier_ttl", args.BfLockoutTierTTL)
+	setBool("bf_delay_enabled", args.BfDelayEnabled)
+	setInt("bf_delay_start_after", args.BfDelayStartAfter)
+	setInt("bf_delay_max_seconds", args.BfDelayMaxSeconds)
+	setString("bf_delay_tier_ttl", args.BfDelayTierTTL)
+	setBool("bf_captcha_enabled", args.BfCaptchaEnabled)
+	setString("bf_captcha_site_key", args.BfCaptchaSiteKey)
+	setInt("bf_captcha_threshold", args.BfCaptchaThreshold)
+	setInt("rl_login_per_min", args.RLLoginPerMin)
+	setInt("rl_register_per_min", args.RLRegisterPerMin)
+	setInt("rl_2fa_per_min", args.RL2FAPerMin)
+	setInt("rl_api_per_min", args.RLAPIPerMin)
+	setString("reset_password_path", args.ResetPasswordPath)
+	setString("magic_link_path", args.MagicLinkPath)
+	setString("verify_email_path", args.VerifyEmailPath)
+	setBool("oidc_enabled", args.OIDCEnabled)
+	setInt("oidc_id_token_ttl", args.OIDCIDTokenTTL)
+	setString("oidc_issuer_url", args.OIDCIssuerURL)
+	setString("login_logo_url", args.LoginLogoURL)
+	setString("login_theme", args.LoginTheme)
+	setString("login_primary_color", args.LoginPrimaryColor)
+	setString("login_secondary_color", args.LoginSecondaryColor)
+	setString("login_display_name", args.LoginDisplayName)
+	setInt("pw_min_length", args.PwMinLength)
+	setInt("pw_max_length", args.PwMaxLength)
+	setBool("pw_require_upper", args.PwRequireUpper)
+	setBool("pw_require_lower", args.PwRequireLower)
+	setBool("pw_require_digit", args.PwRequireDigit)
+	setBool("pw_require_symbol", args.PwRequireSymbol)
+	setInt("pw_history_count", args.PwHistoryCount)
+	setInt("pw_max_age_days", args.PwMaxAgeDays)
+	setBool("pw_breach_check_enabled", args.PwBreachCheckEnabled)
+	setInt("pw_breach_min_count", args.PwBreachMinCount)
+	setInt("access_token_ttl_minutes", args.AccessTokenTTLMinutes)
+	setInt("refresh_token_ttl_hours", args.RefreshTokenTTLHours)
+	if len(updates) == 0 && args.AuditRetentionDays == nil {
+		return "", errors.New("at least one application field is required")
+	}
+	if len(updates) > 0 {
+		if err := w.DB.WithContext(ctx).Model(&models.Application{}).Where("id = ?", appID).Updates(updates).Error; err != nil {
+			return "", errors.New("application could not be updated")
+		}
+	}
+	if args.AuditRetentionDays != nil {
+		if _, _, err := logsvc.SaveAppAuditRetention(w.DB, appID, args.AuditRetentionDays); err != nil {
+			return "", errors.New("application audit retention could not be updated")
+		}
+	}
+	if args.RLLoginPerMin != nil || args.RLRegisterPerMin != nil || args.RL2FAPerMin != nil || args.RLAPIPerMin != nil {
+		ratelimit.Invalidate(appID)
 	}
 	return fmt.Sprintf("Application %s updated.", appID), nil
+}
+
+func (w *GormWriter) CreateApplication(ctx context.Context, organizationID, adminID uuid.UUID, args createApplicationArgs) (string, error) {
+	if err := args.validate(); err != nil {
+		return "", err
+	}
+	tenantID, _ := uuid.Parse(args.TenantID)
+	var tenant models.Tenant
+	if err := w.DB.WithContext(ctx).Where("id = ? AND organization_id = ?", tenantID, organizationID).First(&tenant).Error; err != nil {
+		return "", errors.New("tenant not found in the active organisation")
+	}
+	app := models.Application{
+		TenantID: tenantID, Name: strings.TrimSpace(args.Name), Description: strings.TrimSpace(args.Description),
+		FrontendURL: strings.TrimSpace(args.FrontendURL), TwoFAIssuerName: strings.TrimSpace(args.TwoFAIssuerName),
+		TwoFAEnabled: true, PwMinLength: 8, PwMaxLength: 128, TrustedDeviceMaxDays: 30,
+	}
+	if args.TwoFAEnabled != nil {
+		app.TwoFAEnabled = *args.TwoFAEnabled
+	}
+	if args.TwoFARequired != nil {
+		app.TwoFARequired = *args.TwoFARequired
+	}
+	if args.Email2FAEnabled != nil {
+		app.Email2FAEnabled = *args.Email2FAEnabled
+	}
+	if args.Passkey2FAEnabled != nil {
+		app.Passkey2FAEnabled = *args.Passkey2FAEnabled
+	}
+	if args.PasskeyLoginEnabled != nil {
+		app.PasskeyLoginEnabled = *args.PasskeyLoginEnabled
+	}
+	if args.MagicLinkEnabled != nil {
+		app.MagicLinkEnabled = *args.MagicLinkEnabled
+	}
+	if args.SMS2FAEnabled != nil {
+		app.SMS2FAEnabled = *args.SMS2FAEnabled
+	}
+	if args.TrustedDeviceEnabled != nil {
+		app.TrustedDeviceEnabled = *args.TrustedDeviceEnabled
+	}
+	if args.TrustedDeviceMaxDays != nil {
+		app.TrustedDeviceMaxDays = *args.TrustedDeviceMaxDays
+	}
+	if args.OIDCEnabled != nil {
+		app.OIDCEnabled = *args.OIDCEnabled
+	}
+	if err := w.DB.WithContext(ctx).Create(&app).Error; err != nil {
+		return "", errors.New("application could not be created")
+	}
+	// GORM's default tag for two_fa_enabled is true; make an explicit false stick.
+	if args.TwoFAEnabled != nil && !*args.TwoFAEnabled {
+		if err := w.DB.WithContext(ctx).Model(&app).Update("two_fa_enabled", false).Error; err != nil {
+			return "", errors.New("application was created but two_fa_enabled could not be saved")
+		}
+	}
+	_ = admin.NewRepository(w.DB).SeedDefaultRolesForApp(app.ID)
+	return fmt.Sprintf("Application %s created (id %s, tenant %s).", app.Name, app.ID, tenant.ID), nil
+}
+
+func (w *GormWriter) CreateOIDCClient(ctx context.Context, organizationID, adminID uuid.UUID, args createOIDCClientArgs) (string, error) {
+	if err := args.validate(); err != nil {
+		return "", err
+	}
+	appID, err := w.requireApp(ctx, organizationID, args.AppID)
+	if err != nil {
+		return "", err
+	}
+	var count int64
+	if err := w.DB.WithContext(ctx).Model(&models.OIDCClient{}).Where("app_id = ?", appID).Count(&count).Error; err != nil {
+		return "", errors.New("could not check existing OIDC clients")
+	}
+	if count > 0 {
+		return "", errors.New("application already has an OIDC client; use update_oidc_client for metadata")
+	}
+	clientIDBytes := make([]byte, 16)
+	secretBytes := make([]byte, 32)
+	if _, err := rand.Read(clientIDBytes); err != nil {
+		return "", errors.New("could not generate an OIDC client id")
+	}
+	if _, err := rand.Read(secretBytes); err != nil {
+		return "", errors.New("could not generate an OIDC client secret")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(hex.EncodeToString(secretBytes)), 12)
+	if err != nil {
+		return "", errors.New("could not generate an OIDC client secret")
+	}
+	grants := strings.TrimSpace(args.GrantTypes)
+	if grants == "" {
+		grants = "authorization_code,refresh_token"
+	}
+	scopes := strings.TrimSpace(args.Scopes)
+	if scopes == "" {
+		scopes = "openid profile email"
+	}
+	theme := args.LoginTheme
+	if theme == "" {
+		theme = "auto"
+	}
+	requireConsent := true
+	if args.RequireConsent != nil {
+		requireConsent = *args.RequireConsent
+	}
+	client := models.OIDCClient{
+		AppID: appID, Name: strings.TrimSpace(args.Name), Description: strings.TrimSpace(args.Description),
+		ClientID: "ai-" + hex.EncodeToString(clientIDBytes), ClientSecretHash: string(hash),
+		RedirectURIs: strings.TrimSpace(args.RedirectURIs), AllowedGrantTypes: grants, AllowedScopes: scopes,
+		RequireConsent: requireConsent, IsConfidential: false, PKCERequired: true,
+		LogoURL: strings.TrimSpace(args.LogoURL), LoginTheme: theme, LoginPrimaryColor: strings.TrimSpace(args.LoginPrimary),
+		IsActive: true,
+	}
+	if err := w.DB.WithContext(ctx).Create(&client).Error; err != nil {
+		return "", errors.New("OIDC public client could not be created")
+	}
+	return fmt.Sprintf("Public PKCE OIDC client %s created for app %s (no secret returned; use authorization_code + PKCE).", client.ClientID, appID), nil
 }
 
 func (w *GormWriter) CreateIPRule(ctx context.Context, organizationID, adminID uuid.UUID, args createIPRuleArgs) (string, error) {

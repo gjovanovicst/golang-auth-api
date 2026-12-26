@@ -12,7 +12,13 @@
         justify-content: center;
         font-size: 1.35rem;
     }
-    #assistantPanel { width: 440px; max-width: 100vw; }
+    #assistantPanel { width: 720px; max-width: 100vw; }
+    #assistantPanel.assistant-maximized { width: 100vw !important; max-width: 100vw !important; height: 100vh; border-radius: 0; }
+    #assistantPanel.assistant-maximized .assistant-resize-handle { display: none; }
+    .assistant-resize-handle { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 5; touch-action: none; }
+    .assistant-resize-handle::after { content: ""; position: absolute; left: 2px; top: 50%; width: 3px; height: 48px; margin-top: -24px; border-radius: 3px; background: var(--bs-border-color); opacity: .7; }
+    .assistant-resize-handle:hover::after, .assistant-resize-handle:focus-visible::after, .assistant-resize-handle.active::after { opacity: 1; background: var(--bs-primary); }
+    body.assistant-resizing { cursor: ew-resize !important; user-select: none !important; }
     #assistantMessages { min-height: 200px; background: var(--bs-body-bg); }
     .assistant-msg { margin-bottom: 0.85rem; display: flex; }
     .assistant-msg-user { justify-content: flex-end; }
@@ -50,12 +56,19 @@
 </button>
 
 <div class="offcanvas offcanvas-end" tabindex="-1" id="assistantPanel" aria-labelledby="assistantPanelLabel">
+    <div id="assistantResizeHandle" class="assistant-resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize assistant panel" tabindex="0"></div>
     <div class="offcanvas-header border-bottom">
         <h5 class="offcanvas-title d-flex align-items-center gap-2" id="assistantPanelLabel">
             <i class="bi bi-robot"></i> AI Assistant
             <span id="assistantStatusBadge" class="badge bg-secondary bg-opacity-10 text-secondary">Checking…</span>
         </h5>
         <div class="d-flex align-items-center gap-1">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="assistantMinimize" data-bs-dismiss="offcanvas" title="Minimize assistant" aria-label="Minimize assistant">
+                <i class="bi bi-dash-lg"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="assistantMaximize" title="Maximize assistant" aria-label="Maximize assistant" aria-pressed="false">
+                <i class="bi bi-arrows-fullscreen"></i>
+            </button>
             <button type="button" class="btn btn-sm btn-outline-secondary" id="assistantHistoryToggle" title="Chat history" aria-label="Chat history" aria-expanded="false" aria-controls="assistantHistoryPanel">
                 <i class="bi bi-clock-history"></i>
             </button>

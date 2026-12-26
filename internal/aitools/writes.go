@@ -101,12 +101,99 @@ func optionBool(description string) map[string]any {
 }
 
 func (r *Registry) registerWriteTools() {
-	addWriteTool(r, "update_application",
-		"Propose an application update (name and/or description only). Read-only secrets and URLs are not accepted. Requires human confirmation; no state changes until confirmed.",
+	addWriteTool(r, "create_application",
+		"Propose creating an application in a tenant of the active organisation (name, description, frontend URL, 2FA/login flags, optional OIDC enable). Seeds the default RBAC roles. Secret fields are not accepted. Requires human confirmation.",
 		map[string]any{
-			"app_id":      stringProp("Application UUID in the active organisation."),
-			"name":        optionString("New application name (1-200 characters)."),
-			"description": optionString("New description (optional)."),
+			"tenant_id":               stringProp("Tenant UUID in the active organisation."),
+			"name":                    stringProp("Application name (1-200 characters)."),
+			"description":             optionString("Optional description."),
+			"frontend_url":            optionString("Frontend base URL, e.g. https://app.example.com."),
+			"two_fa_issuer_name":      optionString("Optional 2FA issuer name."),
+			"two_fa_enabled":          optionBool("Allow 2FA (default true)."),
+			"two_fa_required":         optionBool("Require 2FA for all users."),
+			"email_2fa_enabled":       optionBool("Allow email 2FA."),
+			"passkey_2fa_enabled":     optionBool("Allow passkey as 2FA."),
+			"passkey_login_enabled":   optionBool("Allow passwordless passkey login."),
+			"magic_link_enabled":      optionBool("Allow magic-link login."),
+			"sms_2fa_enabled":         optionBool("Allow SMS recovery/2FA."),
+			"trusted_device_enabled":  optionBool("Allow trusted devices."),
+			"trusted_device_max_days": intProp("Trusted device lifetime in days (1-3650).", 1, 3650),
+			"oidc_enabled":            optionBool("Enable the OIDC provider for this application."),
+		}, []string{"tenant_id", "name"},
+		func(raw json.RawMessage) (createApplicationArgs, error) {
+			var args createApplicationArgs
+			if err := decodeArgs(raw, &args); err != nil {
+				return args, err
+			}
+			return args, args.validate()
+		},
+		func(args createApplicationArgs) writeProposalInfo {
+			return writeProposalInfo{summary: "Create application " + args.Name + " in tenant " + args.TenantID, target: "tenant:" + args.TenantID + "/application"}
+		},
+		func(ctx context.Context, w *GormWriter, orgID, adminID uuid.UUID, args createApplicationArgs) (string, error) {
+			return w.CreateApplication(ctx, orgID, adminID, args)
+		})
+
+	addWriteTool(r, "update_application",
+		"Propose a safe application configuration update: name/description, frontend URL, login/2FA flags, password policy (PW fields), token TTLs, rate limits, audit retention, login branding, OIDC enabled/TTL/issuer and brute-force settings (captcha site key only). Never accepts secrets (SMTP/DSN/ingestion, captcha secret, OIDC keys, OAuth secrets). Requires human confirmation.",
+		map[string]any{
+			"app_id":                      stringProp("Application UUID in the active organisation."),
+			"name":                        optionString("New application name (1-200 characters)."),
+			"description":                 optionString("New description."),
+			"frontend_url":                optionString("Frontend base URL."),
+			"two_fa_issuer_name":          optionString("2FA issuer name."),
+			"two_fa_enabled":              optionBool("Allow 2FA."),
+			"two_fa_required":             optionBool("Require 2FA."),
+			"email_2fa_enabled":           optionBool("Allow email 2FA."),
+			"passkey_2fa_enabled":         optionBool("Allow passkey as 2FA."),
+			"passkey_login_enabled":       optionBool("Allow passwordless passkey login."),
+			"magic_link_enabled":          optionBool("Allow magic-link login."),
+			"two_fa_methods":              optionString("Comma-separated 2FA methods (totp,email,passkey)."),
+			"login_notifications_enabled": optionBool("Send login notifications."),
+			"suspicious_activity_alerts":  optionBool("Send suspicious-activity alerts."),
+			"sms_2fa_enabled":             optionBool("Allow SMS recovery/2FA."),
+			"trusted_device_enabled":      optionBool("Allow trusted devices."),
+			"trusted_device_max_days":     intProp("Trusted device lifetime in days.", 1, 3650),
+			"bf_lockout_enabled":          optionBool("Override brute-force lockout."),
+			"bf_lockout_threshold":        intProp("Failed attempts before lockout.", 1, 1000),
+			"bf_lockout_durations":        optionString("Comma-separated lockout durations (e.g. 15m,30m,1h)."),
+			"bf_lockout_window":           optionString("Lockout sliding window (e.g. 15m)."),
+			"bf_lockout_tier_ttl":         optionString("Lockout tier persistence TTL (e.g. 24h)."),
+			"bf_delay_enabled":            optionBool("Override progressive delay."),
+			"bf_delay_start_after":        intProp("Failures before delay starts.", 1, 1000),
+			"bf_delay_max_seconds":        intProp("Maximum delay in seconds.", 1, 3600),
+			"bf_delay_tier_ttl":           optionString("Delay tier persistence TTL (e.g. 24h)."),
+			"bf_captcha_enabled":          optionBool("Override CAPTCHA."),
+			"bf_captcha_site_key":         optionString("Public CAPTCHA site key (never the secret key)."),
+			"bf_captcha_threshold":        intProp("Failures before CAPTCHA.", 1, 1000),
+			"rl_login_per_min":            intProp("Login rate limit override (0 = default).", 0, 100000),
+			"rl_register_per_min":         intProp("Registration rate limit override (0 = default).", 0, 100000),
+			"rl_2fa_per_min":              intProp("2FA rate limit override (0 = default).", 0, 100000),
+			"rl_api_per_min":              intProp("API rate limit override (0 = default).", 0, 100000),
+			"audit_retention_days":        intProp("Per-app audit retention in days (1-3650).", 1, 3650),
+			"reset_password_path":         optionString("Reset link path suffix."),
+			"magic_link_path":             optionString("Magic-link path suffix."),
+			"verify_email_path":           optionString("Email-verification path suffix."),
+			"oidc_enabled":                optionBool("Enable the OIDC provider."),
+			"oidc_id_token_ttl":           intProp("OIDC ID-token TTL in seconds.", 1, 86400),
+			"oidc_issuer_url":             optionString("Optional OIDC issuer URL override."),
+			"login_logo_url":              optionString("Login page logo URL."),
+			"login_theme":                 enumProp("OIDC login theme.", "auto", "light", "dark"),
+			"login_primary_color":         optionString("Login primary color (hex)."),
+			"login_secondary_color":       optionString("Login secondary color (hex)."),
+			"login_display_name":          optionString("Login display name."),
+			"pw_min_length":               intProp("Minimum PW length.", 1, 1024),
+			"pw_max_length":               intProp("Maximum PW length.", 1, 1024),
+			"pw_require_upper":            optionBool("Require uppercase in PW."),
+			"pw_require_lower":            optionBool("Require lowercase in PW."),
+			"pw_require_digit":            optionBool("Require a digit in PW."),
+			"pw_require_symbol":           optionBool("Require a symbol in PW."),
+			"pw_history_count":            intProp("PW history entries.", 0, 100),
+			"pw_max_age_days":             intProp("PW maximum age in days (0 = never).", 0, 3650),
+			"pw_breach_check_enabled":     optionBool("Enable breached-PW screening."),
+			"pw_breach_min_count":         intProp("Minimum breach count.", 1, 1000000),
+			"access_token_ttl_minutes":    intProp("Access token TTL override in minutes.", 0, 525600),
+			"refresh_token_ttl_hours":     intProp("Refresh token TTL override in hours.", 0, 876000),
 		}, []string{"app_id"},
 		func(raw json.RawMessage) (updateApplicationArgs, error) {
 			var args updateApplicationArgs
@@ -304,6 +391,35 @@ func (r *Registry) registerWriteTools() {
 		},
 		func(ctx context.Context, w *GormWriter, orgID, adminID uuid.UUID, args updateSettingArgs) (string, error) {
 			return w.UpdateSetting(ctx, orgID, adminID, args)
+		})
+
+	addWriteTool(r, "create_oidc_client",
+		"Propose creating a public PKCE OIDC client for an application in the active organisation (no client secret is accepted or returned; confidential clients remain a human GUI operation). Requires human confirmation.",
+		map[string]any{
+			"app_id":              stringProp("Application UUID in the active organisation."),
+			"name":                stringProp("Client display name."),
+			"description":         optionString("Optional description."),
+			"redirect_uris":       stringProp(`JSON array of redirect URIs, e.g. ["https://app.example.com/callback"].`),
+			"allowed_grant_types": optionString("Optional comma-separated grants (default authorization_code,refresh_token)."),
+			"allowed_scopes":      optionString("Optional comma-separated scopes (default openid profile email)."),
+			"require_consent":     optionBool("Show the consent screen (default true)."),
+			"logo_url":            optionString("Optional client logo URL."),
+			"login_theme":         enumProp("Login theme.", "auto", "light", "dark"),
+			"login_primary_color": optionString("Optional login primary color."),
+		}, []string{"app_id", "name", "redirect_uris"},
+		func(raw json.RawMessage) (createOIDCClientArgs, error) {
+			var args createOIDCClientArgs
+			if err := decodeArgs(raw, &args); err != nil {
+				return args, err
+			}
+			return args, args.validate()
+		},
+		func(args createOIDCClientArgs) writeProposalInfo {
+			summary := "Create public PKCE OIDC client " + args.Name + " for app " + args.AppID
+			return writeProposalInfo{summary: summary, target: "application:" + args.AppID + "/oidc-client", appID: parseUUIDPtr(args.AppID)}
+		},
+		func(ctx context.Context, w *GormWriter, orgID, adminID uuid.UUID, args createOIDCClientArgs) (string, error) {
+			return w.CreateOIDCClient(ctx, orgID, adminID, args)
 		})
 
 	addWriteTool(r, "update_oidc_client",

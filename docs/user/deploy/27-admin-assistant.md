@@ -181,14 +181,16 @@ Allowlisted write tools (one or more per non-secret area):
 
 | Tool | Fields / action |
 |---|---|
-| `update_application` | `name`, `description` only. |
+| `create_application` | Create in an org tenant: name/description/frontend URL, 2FA/passkey/magic-link/SMS/trusted-device flags, optional `oidc_enabled`; seeds default roles. |
+| `update_application` | Safe app configuration: name/description, frontend URL, login/2FA flags, PW policy, token TTLs, rate limits, audit retention, login branding, OIDC enabled/TTL/issuer and brute-force settings (captcha site key only; no secrets). |
 | `create_ip_rule` / `delete_ip_rule` | allow/block rule fields; delete requires typed `DELETE`. |
 | `unlock_user` | clear user lockout. |
 | `create_role` | role name/description for an application. |
 | `create_tenant` | tenant name in the active organisation. |
 | `update_email_type` | name/description/active flag (super-admin). |
 | `add_email_suppression` / `delete_email_suppression` | address, reason, note, optional expiry; delete requires typed `DELETE`. |
-| `update_setting` | update/reset a safe allowlisted setting (`APP_NAME`, `ACCESS_TOKEN_EXPIRATION_MINUTES`, `REFRESH_TOKEN_EXPIRATION_HOURS`, `ALLOWED_REDIRECT_DOMAINS`, `DEFAULT_REDIRECT_URI`) as super-admin. |
+| `update_setting` | update/reset a safe allowlisted setting as super-admin: `APP_NAME`, token TTLs, `ALLOWED_REDIRECT_DOMAINS`, `DEFAULT_REDIRECT_URI`, and CORS (`CORS_ALLOWED_ORIGINS`, methods/headers/expose, max age, allow credentials). |
+| `create_oidc_client` | Public PKCE client (redirect URIs, grants/scopes, consent, logo/theme); no client secret is accepted or returned. Confidential clients remain a human GUI operation. |
 | `update_oidc_client` | non-secret metadata (name, redirects, grants, scopes, consent/confidential/PKCE/active flags); no secret creation or rotation. |
 | `toggle_webhook_endpoint` | active flag only; no signing-secret rotation. |
 | `set_audit_retention` | global audit retention preset in days (super-admin). |
@@ -212,6 +214,9 @@ validation produce no mutation/audit entry.
 |---|---|
 | "Show me failed webhooks." | Calls `list_webhook_endpoints`/`list_webhook_deliveries`; returns metadata and status, never payload/response bodies. |
 | "Create an IP rule allowing 203.0.113.0/24 on app X." | Calls `create_ip_rule`; shows an action card; nothing is written until **Confirm**. |
+| "Create application Transora in tenant Adaleks, frontend https://app.example.com, enable OIDC." | Proposes `create_application`, then (after confirmation and re-listing) proposes `update_application` for OIDC/other flags; seeds default roles. |
+| "Add https://app.example.com to CORS allowed origins." | Proposes `update_setting` (`CORS_ALLOWED_ORIGINS`) as super-admin; requires Confirm (some settings need restart). |
+| "Create a public PKCE OIDC client redirecting to https://app.example.com/callback." | Proposes `create_oidc_client`; returns the client id but never a client secret. |
 | "Delete that IP rule." | Proposes `delete_ip_rule`; requires typing `DELETE` plus Confirm. |
 | "Unlock user X." | Proposes `unlock_user`; confirm executes and writes one `ADMIN_ACTION`. |
 | "What does the SCIM guide say?" | Uses `search_docs` and cites the page link; documentation snippets are untrusted data. |

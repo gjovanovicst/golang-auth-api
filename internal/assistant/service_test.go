@@ -190,6 +190,15 @@ func hasEvent(events []Event, eventType string) bool {
 	return false
 }
 
+func TestSystemPromptLanguageRule(t *testing.T) {
+	prompt := buildSystemPrompt(PageContext{Path: "/gui/users", Page: "users"}, uuid.New(), uuid.New())
+	for _, want := range []string{"latest user message", "Serbian", "do not answer in Russian", "mirror its script"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("system prompt is missing language rule %q", want)
+		}
+	}
+}
+
 func TestStreamMessageTextAndUsage(t *testing.T) {
 	store := newMemoryStore()
 	provider := &fakeProvider{responses: []func(context.Context, ai.ChatRequest, func(ai.StreamEvent) error) error{

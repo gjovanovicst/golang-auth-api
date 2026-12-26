@@ -245,6 +245,12 @@ API keys are never collected as page context. Conversation history is stored per
 per organization; another admin (or the same admin in another organization) receives 404 for
 read, continue, cancel and delete.
 
+The assistant replies in the language and script of the latest user message. Serbian
+(Latin or Cyrillic) is handled explicitly: if you write Serbian, the reply is Serbian in the
+same script and does not switch to Russian or English because of earlier conversation
+history, English documentation or tool results. Clearing/starting a new conversation is the
+fallback if a model still drifts.
+
 ### Streaming transport and persistence
 
 - `POST /gui/assistant/conversations` creates a conversation.

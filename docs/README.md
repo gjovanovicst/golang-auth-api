@@ -11,6 +11,7 @@ Complete documentation for the Authentication API.
 | [Getting Started](getting-started.md) | Installation, prerequisites, and first steps |
 | [Configuration](configuration.md) | Environment variables, OAuth, and logging config |
 | [Admin GUI](admin-gui.md) | Setting up and using the admin panel |
+| [AI Assistant](user/deploy/27-admin-assistant.md) | Admin AI assistant setup, tools, privacy, safety and runbook |
 
 ---
 

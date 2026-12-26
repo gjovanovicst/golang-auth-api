@@ -210,6 +210,26 @@ lockout windows are listed in [`SECURITY.md`](https://github.com/gjovanovicst/go
 Unlock an account in the admin GUI (*Users → Unlock*) rather than restarting the API;
 the counter lives in Redis.
 
+### AI assistant is unavailable or misbehaving
+
+The assistant is optional and never blocks the GUI or public auth endpoints. Check the
+reason shown in the assistant panel and **Settings → AI Provider**:
+
+- `AI_ENABLED=false` (environment) overrides the DB toggle; provider/model/key must be set
+  and **Test connection** must pass. A stored-key decryption error means the webhook keyring
+  no longer has the matching key version — re-enter the provider key (see secret rotation).
+- Provider 429/5xx/timeouts fail closed: the panel shows an error, the GUI stays usable. Check
+  provider status/quota; a local Ollama/LM Studio endpoint can be used instead.
+- `AI_RATE_LIMIT_PER_MINUTE`, `AI_DAILY_TOKEN_LIMIT` and `AI_MAX_STEPS` can refuse a turn;
+  the panel shows a rate-limit/limit error and the usage summary shows token totals.
+- If the assistant appears to attempt unexpected mutations: disable it immediately (toggle or
+  `AI_ENABLED=false`), inspect `ADMIN_ACTION` entries with `via=ai-assistant` (below), and let
+  pending actions expire after 10 minutes. Nothing executes without an explicit admin
+  confirmation; write tools never mutate during a model turn.
+
+The full controls and tool catalog are in [Admin AI assistant](27-admin-assistant.md) and
+[SECURITY.md](https://github.com/gjovanovicst/golang-auth-api/blob/main/SECURITY.md).
+
 ---
 
 ## 4. Secret rotation
@@ -222,6 +242,7 @@ the counter lives in Redis.
 | OIDC client secret | bcrypt hash in the database | issue a new secret for the client, update the client | Old secret stops working immediately |
 | Admin API key | `ADMIN_API_KEY` env, or DB-backed keys | rotate in the GUI / replace the env value | Old key rejected on the next request |
 | Admin GUI password | bcrypt hash in `admin_accounts` | `make setup-admin` (interactive overwrite) | No effect on user sessions |
+| AI provider API key | encrypted `ai_settings` row or `AI_API_KEY` env | Settings → AI Provider re-save/clear, or replace env and restart | Old provider key stops working; assistant unavailable until a valid key is configured |
 
 ### Rotating `JWT_SECRET`
 
@@ -229,6 +250,24 @@ There is one signing key and no key ID, so rotation is a hard cut: generate a ne
 secret (32+ bytes), update the secret store, restart every instance, and expect a
 logout wave. Announce it. Do not keep the old value "for compatibility" — the API
 reads a single variable.
+
+### Rotating the AI provider API key
+
+1. If the key is suspected compromised, disable the assistant first (**Settings → AI
+   Provider** toggle or `AI_ENABLED=false`) so no new provider requests are made; the GUI and
+   public auth endpoints keep working.
+2. If `AI_API_KEY` is set in the environment, replace it and restart every API instance
+   (environment overrides the stored setting). Otherwise open **Settings → AI Provider**,
+   enter the new key and save; leave the field empty to keep the stored key, or tick remove to
+   clear it. The key is write-only and encrypted with the webhook keyring.
+3. Run **Test connection** and send one assistant message. Re-enable the assistant only after
+   the test succeeds.
+4. Rotate the provider key in the provider console and revoke the old key after the restart/
+   save; review the usage summary and `via=ai-assistant` audit entries for the exposure window.
+   The provider key is never included in audit entries, tool results or conversation rows.
+
+If the webhook encryption keyring itself is rotating, re-save the AI key before removing
+`WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS` (see above).
 
 ### Rotating `WEBHOOK_SECRET_ENCRYPTION_KEY`
 
@@ -389,3 +428,41 @@ which is easy to mistake for a broken restore.
 6. Webhook backlog: dead letters for the affected endpoint?
 7. Record what you saw and what you did in the incident ticket; if a runbook step was
    wrong, fix this page in the same week.
+
+## 8. AI assistant incident checklist
+
+Use when the assistant is suspected of leaking data, making unexpected changes, or spending
+unusually (the assistant is admin-GUI-only; public auth endpoints are unaffected).
+
+1. **Disable** — turn off **Settings → AI Provider** or set `AI_ENABLED=false` and restart.
+   This stops provider calls while the GUI/public API keep working.
+2. **Audit** — in the Logs page filter event type `ADMIN_ACTION` and inspect entries with
+   `via=ai-assistant` (action `ai:<tool>`, `confirmed=true`, target/app/organisation, args
+   hash and summary). Do not expect request bodies or secrets: they are never stored.
+   Equivalent SQL for a direct check:
+
+   ```sql
+   SELECT timestamp, details->>'admin' AS admin, details->>'action' AS action,
+          details->>'target' AS target, details->>'confirmed' AS confirmed
+   FROM activity_logs
+   WHERE event_type = 'ADMIN_ACTION' AND details->>'via' = 'ai-assistant'
+   ORDER BY timestamp DESC LIMIT 100;
+   ```
+
+3. **Pending actions** — no mutation occurs before confirmation. Pending cards disappear and
+   expire after 10 minutes; if a card is still in the open panel, press **Cancel**. Do not
+   share the action id; confirmation also requires the same admin session and CSRF token.
+4. **Provider key** — rotate the provider API key as above; revoke the old key at the
+   provider and review provider-side logs/billing for the exposure window. If the provider
+   received sensitive data, treat it as a third-party incident per your data policy.
+5. **Credentials** — if an unexpected confirmed action touched credentials or configuration,
+   rotate/disable the affected SMTP, OIDC, webhook, API-key or admin credentials and review
+   the changes in `ADMIN_ACTION` entries.
+6. **Conversations** — delete affected conversations from **AI Assistant → History → Delete**
+   (per-admin, per-organisation) and rely on `AI_CONVERSATION_RETENTION_DAYS` (default 30)
+   for the rest. Stored messages never contain provider keys or tool secrets by design; still
+   review any sensitive operator text that was typed into a prompt.
+7. **Cost** — review the panel usage summary (30-day/today tokens), the provider bill and
+   `AI_DAILY_TOKEN_LIMIT`; tighten `AI_RATE_LIMIT_PER_MINUTE`, `AI_MAX_STEPS` or
+   `AI_MAX_OUTPUT_TOKENS` if needed.
+8. Record the incident, timeline and whether the assistant was re-enabled in the ticket.

@@ -37,6 +37,27 @@ func TestRenderMarkdownFormatsSafeContent(t *testing.T) {
 	}
 }
 
+func TestRenderMarkdownTable(t *testing.T) {
+	input := "| Tool | Status |\n| :--- | ---: |\n| `search_docs` | **ok** |\n| <script>x</script> | 2 |"
+	output := RenderMarkdown(input)
+	for _, expected := range []string{
+		`<div class="assistant-table-wrap"><table class="assistant-table">`,
+		`<th style="text-align:left">Tool</th>`, `<th style="text-align:right">Status</th>`,
+		`<td style="text-align:left"><code>search_docs</code></td>`,
+		`<td style="text-align:left">&lt;script&gt;x&lt;/script&gt;</td>`,
+	} {
+		if !strings.Contains(output, expected) {
+			t.Fatalf("table output %q missing %q", output, expected)
+		}
+	}
+	if strings.Contains(output, "<script") || strings.Contains(output, "<p>|") {
+		t.Fatalf("table output was escaped/parsed incorrectly: %q", output)
+	}
+	if !strings.Contains(RenderMarkdown("| A | B |\n| --- | --- |\n| x | y |"), "<tbody><tr><td") {
+		t.Fatal("table body row missing")
+	}
+}
+
 func TestRenderMarkdownJavascriptLinksStayText(t *testing.T) {
 	output := RenderMarkdown("[click](javascript:alert(1))")
 	if strings.Contains(output, "<a ") {

@@ -148,3 +148,23 @@ func AdminScopeMiddleware() gin.HandlerFunc {
 func AppScopeMiddleware() gin.HandlerFunc {
 	return requireResourceScope("/app/", "app")
 }
+
+// AdminMetricsScopeMiddleware protects the admin-only /metrics endpoint, which is
+// registered outside the /admin group. Admin keys need metrics:read, admin:read (or
+// admin:*), or *; the static env key remains unrestricted.
+func AdminMetricsScopeMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if _, hasScopes := c.Get(web.ApiKeyScopesKey); !hasScopes {
+			c.Next()
+			return
+		}
+		if !HasScope(c, "metrics:read") && !HasScope(c, "admin:read") && !HasScope(c, "*") {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"error":          "API key is missing the required scope",
+				"required_scope": "metrics:read",
+			})
+			return
+		}
+		c.Next()
+	}
+}

@@ -129,6 +129,40 @@ func TestAppScopeMiddleware(t *testing.T) {
 // TestEveryAdminAndAppRouteHasScopeResource fails if a new /admin or /app route is added
 // without a scope resource mapping. This guards against the class of bug where a scope
 // control exists but no route invokes it.
+func TestAdminMetricsScopeMiddleware(t *testing.T) {
+	cases := []struct {
+		name      string
+		scopes    []string
+		scopesSet bool
+		want      int
+	}{
+		{"static key unrestricted", nil, false, http.StatusOK},
+		{"empty scopes denied", []string{}, true, http.StatusForbidden},
+		{"metrics read allowed", []string{"metrics:read"}, true, http.StatusOK},
+		{"admin read allowed", []string{"admin:read"}, true, http.StatusOK},
+		{"admin wildcard allowed", []string{"admin:*"}, true, http.StatusOK},
+		{"global wildcard allowed", []string{"*"}, true, http.StatusOK},
+		{"users read denied", []string{"users:read"}, true, http.StatusForbidden},
+		{"admin write denied for metrics", []string{"admin:write"}, true, http.StatusForbidden},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gin.SetMode(gin.TestMode)
+			router := gin.New()
+			router.Use(func(c *gin.Context) {
+				if tc.scopesSet {
+					c.Set(web.ApiKeyScopesKey, tc.scopes)
+				}
+				c.Next()
+			})
+			router.GET("/metrics", AdminMetricsScopeMiddleware(), func(c *gin.Context) { c.Status(http.StatusOK) })
+			if got := scopeRequest(t, router, http.MethodGet, "/metrics"); got != tc.want {
+				t.Fatalf("status=%d want=%d", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestEveryAdminAndAppRouteHasScopeResource(t *testing.T) {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
@@ -144,6 +178,12 @@ func TestEveryAdminAndAppRouteHasScopeResource(t *testing.T) {
 	if len(matches) == 0 {
 		t.Fatal("route inventory test found no admin/app routes; regex may be stale")
 	}
+	// /metrics is registered outside the /admin group but is admin-key protected.
+	metricsRoute := regexp.MustCompile(`metricsGroup\.GET\("/metrics"`)
+	metricsScope := regexp.MustCompile(`metricsGroup\.Use\(middleware\.AdminMetricsScopeMiddleware\(\)\)`)
+	if !metricsRoute.MatchString(string(source)) || !metricsScope.MatchString(string(source)) {
+		t.Error("/metrics must be registered and use AdminMetricsScopeMiddleware")
+	}
 	for _, match := range matches {
 		group, route := match[1], match[3]
 		prefix, fullPath := "/admin/", "/admin"+route
@@ -157,6 +197,46 @@ func TestEveryAdminAndAppRouteHasScopeResource(t *testing.T) {
 		}
 		if _, mapped := scopeRouteResource(fullPath, prefix); !mapped {
 			t.Errorf("route %s %s has no API-key scope resource mapping", group, route)
+		}
+	}
+}
+
+// TestEveryAdminAuthGroupHasScopeMiddleware guards the wiring itself: every route group
+// authenticated with the admin API key must also apply a scope middleware, so adding a
+// new admin-key group cannot silently skip the scope check.
+func TestEveryAdminAuthGroupHasScopeMiddleware(t *testing.T) {
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot locate test source")
+	}
+	root := filepath.Join(filepath.Dir(file), "..", "..")
+	raw, err := os.ReadFile(filepath.Join(root, "cmd", "api", "main.go"))
+	if err != nil {
+		t.Fatalf("read main.go: %v", err)
+	}
+	source := string(raw)
+	authPattern := regexp.MustCompile(`(?m)^\s*(\w+)\.Use\(middleware\.AdminAuthMiddleware\(`)
+	groups := authPattern.FindAllStringSubmatch(source, -1)
+	if len(groups) == 0 {
+		t.Fatal("no admin-key route groups found; regex may be stale")
+	}
+	for _, match := range groups {
+		group := match[1]
+		hasResourceScope := regexp.MustCompile(regexp.QuoteMeta(group) + `\.Use\(middleware\.AdminScopeMiddleware\(\)\)`).MatchString(source)
+		hasMetricsScope := regexp.MustCompile(regexp.QuoteMeta(group) + `\.Use\(middleware\.AdminMetricsScopeMiddleware\(\)\)`).MatchString(source)
+		if !hasResourceScope && !hasMetricsScope {
+			t.Errorf("admin route group %q uses AdminAuthMiddleware without a scope middleware", group)
+		}
+	}
+	appPattern := regexp.MustCompile(`(?m)^\s*(\w+)\.Use\(middleware\.AppApiKeyMiddleware\(`)
+	appGroups := appPattern.FindAllStringSubmatch(source, -1)
+	if len(appGroups) == 0 {
+		t.Fatal("no app-key route groups found; regex may be stale")
+	}
+	for _, match := range appGroups {
+		group := match[1]
+		if !regexp.MustCompile(regexp.QuoteMeta(group) + `\.Use\(middleware\.AppScopeMiddleware\(\)\)`).MatchString(source) {
+			t.Errorf("app route group %q uses AppApiKeyMiddleware without AppScopeMiddleware", group)
 		}
 	}
 }

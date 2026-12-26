@@ -191,7 +191,8 @@ design — operators must be able to pin critical values outside the database.
 ## API key scopes
 
 DB-backed admin and app API keys enforce their `scopes` on every `/admin/*` and
-`/app/:id/*` route (`resource:read` for GET/HEAD, `resource:write` for mutations).
+`/app/:id/*` route (`resource:read` for GET/HEAD, `resource:write` for mutations) and the
+admin `/metrics` endpoint (`metrics:read`, `admin:read`, `admin:*` or `*`).
 An **empty scope list denies all API access**; use `*` for unrestricted access,
 `resource:*` for all actions on one resource, or the broad `admin:read`/`admin:write`
 (admin keys) and `app:read`/`app:write` (app keys) scopes. The static `ADMIN_API_KEY`
@@ -199,7 +200,7 @@ environment key remains unrestricted by design.
 
 | Key type | Scope resources |
 |---|---|
-| Admin | `logs`, `tenants`, `apps`, `email`, `rbac`, `webhooks`, `users`, `ip-rules`, `oauth`, `oidc` |
+| Admin | `logs`, `tenants`, `apps`, `email`, `rbac`, `webhooks`, `users`, `ip-rules`, `oauth`, `oidc`, `metrics` |
 | App | `email`, `webhooks` |
 
 Examples: `users:read`, `tenants:write`, `apps:read,email:write`, `rbac:*`, `*`.

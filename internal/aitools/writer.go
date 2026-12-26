@@ -710,6 +710,14 @@ func (w *GormWriter) CreateOIDCClient(ctx context.Context, organizationID, admin
 	if err := w.DB.WithContext(ctx).Create(&client).Error; err != nil {
 		return "", errors.New("OIDC public client could not be created")
 	}
+	// GORM's model defaults would insert is_confidential=true and require_consent=true for
+	// zero-valued bool fields. Force the public-client flags explicitly so a public PKCE
+	// client is never stored as confidential/always-consenting.
+	if err := w.DB.WithContext(ctx).Model(&client).Updates(map[string]any{
+		"is_confidential": false, "pkce_required": true, "require_consent": requireConsent,
+	}).Error; err != nil {
+		return "", errors.New("OIDC public client was created but its flags could not be saved")
+	}
 	return fmt.Sprintf("Public PKCE OIDC client %s created for app %s (no secret returned; use authorization_code + PKCE).", client.ClientID, appID), nil
 }
 

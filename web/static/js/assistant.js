@@ -119,6 +119,110 @@
         }
     }
 
+    function renderActionCard(action) {
+        if (!action || !action.id) return;
+        var card = document.createElement('div');
+        card.className = 'assistant-action-card';
+        card.setAttribute('role', 'group');
+        card.setAttribute('aria-label', 'Pending assistant action');
+
+        var summary = document.createElement('div');
+        summary.className = 'assistant-action-summary';
+        summary.textContent = action.summary || 'Proposed action';
+        card.appendChild(summary);
+
+        var target = document.createElement('div');
+        target.className = 'assistant-action-target small';
+        target.textContent = 'Target: ' + (action.target || 'unknown') + ' · expires ' + (action.expires_at ? new Date(action.expires_at).toLocaleTimeString() : 'soon');
+        card.appendChild(target);
+
+        var result = document.createElement('div');
+        result.className = 'assistant-action-result small';
+        card.appendChild(result);
+
+        var actions = document.createElement('div');
+        actions.className = 'assistant-action-actions';
+        var input = null;
+        if (action.requires_typed_confirmation) {
+            input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'form-control form-control-sm';
+            input.style.maxWidth = '150px';
+            input.placeholder = action.confirmation_word || 'DELETE';
+            input.setAttribute('aria-label', 'Type ' + (action.confirmation_word || 'DELETE') + ' to confirm');
+            actions.appendChild(input);
+        }
+        var confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'btn btn-sm btn-danger';
+        confirmBtn.textContent = 'Confirm';
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn btn-sm btn-outline-secondary';
+        cancelBtn.textContent = 'Cancel';
+        actions.appendChild(confirmBtn);
+        actions.appendChild(cancelBtn);
+        card.appendChild(actions);
+        messagesEl.appendChild(card);
+        scrollMessages();
+
+        function finish(status, message) {
+            confirmBtn.disabled = true;
+            cancelBtn.disabled = true;
+            if (input) input.disabled = true;
+            result.textContent = message || '';
+            if (status === 'cancelled') {
+                card.classList.remove('border-warning-subtle');
+                card.style.opacity = '0.75';
+            }
+        }
+        function post(kind, body) {
+            confirmBtn.disabled = true;
+            cancelBtn.disabled = true;
+            if (input) input.disabled = true;
+            return fetch('/gui/assistant/actions/' + encodeURIComponent(action.id) + '/' + kind, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': csrfToken()},
+                body: JSON.stringify(body || {})
+            }).then(function (res) {
+                return res.json().catch(function () { return {}; }).then(function (payload) {
+                    if (!res.ok) throw new Error(payload.error || 'Could not process the action');
+                    return payload;
+                });
+            });
+        }
+        confirmBtn.addEventListener('click', function () {
+            if (action.requires_typed_confirmation && (!input || input.value.trim() !== (action.confirmation_word || 'DELETE'))) {
+                showError('Type ' + (action.confirmation_word || 'DELETE') + ' to confirm this action.');
+                confirmBtn.disabled = false;
+                cancelBtn.disabled = false;
+                if (input) input.disabled = false;
+                return;
+            }
+            showError('');
+            post('confirm', {confirmation: input ? input.value : ''}).then(function (payload) {
+                finish('completed', 'Executed: ' + (payload.result || 'done'));
+            }).catch(function (err) {
+                showError(err.message || 'The action could not be confirmed');
+                confirmBtn.disabled = false;
+                cancelBtn.disabled = false;
+                if (input) input.disabled = false;
+            });
+        });
+        cancelBtn.addEventListener('click', function () {
+            showError('');
+            post('cancel', {}).then(function () {
+                finish('cancelled', 'Cancelled — no changes were made.');
+            }).catch(function (err) {
+                showError(err.message || 'The action could not be cancelled');
+                confirmBtn.disabled = false;
+                cancelBtn.disabled = false;
+                if (input) input.disabled = false;
+            });
+        });
+    }
+
     function updateControls() {
         var unavailable = !status.available;
         if (statusBadge) {
@@ -330,6 +434,8 @@
             scrollMessages();
         } else if (ev.type === 'tool_result') {
             markToolCard(ev.tool_call_id, ev.tool_name, !!ev.ok);
+        } else if (ev.type === 'action_proposal') {
+            renderActionCard(ev.action);
         } else if (ev.type === 'done') {
             if (ev.content_html !== undefined && ev.content_html !== null) {
                 state.answer.innerHTML = ev.content_html;

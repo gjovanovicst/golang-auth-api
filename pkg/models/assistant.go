@@ -40,3 +40,35 @@ type AssistantMessage struct {
 func (AssistantMessage) TableName() string {
 	return "assistant_messages"
 }
+
+// AssistantAction is a pending or completed write action proposed by the assistant. It is
+// bound to one admin, organisation, session and conversation; the stored arguments are
+// canonical JSON (never secret fields) and the execution is one-time.
+type AssistantAction struct {
+	ID                        uuid.UUID       `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+	ConversationID            uuid.UUID       `gorm:"type:uuid;not null;index" json:"conversation_id"`
+	AdminID                   uuid.UUID       `gorm:"type:uuid;not null;index" json:"admin_id"`
+	OrganizationID            uuid.UUID       `gorm:"type:uuid;not null;index" json:"organization_id"`
+	SessionID                 string          `gorm:"type:varchar(128);not null" json:"-"`
+	ToolName                  string          `gorm:"type:varchar(100);not null" json:"tool"`
+	Args                      json.RawMessage `gorm:"type:jsonb;not null" json:"args,omitempty"`
+	ArgsHash                  string          `gorm:"type:varchar(64);not null" json:"args_hash"`
+	Summary                   string          `gorm:"type:text;not null" json:"summary"`
+	Target                    string          `gorm:"type:text;not null" json:"target"`
+	AppID                     *uuid.UUID      `gorm:"type:uuid;index" json:"app_id,omitempty"`
+	RequiresTypedConfirmation bool            `gorm:"not null;default:false" json:"requires_typed_confirmation"`
+	ConfirmationWord          string          `gorm:"type:varchar(40);not null;default:''" json:"confirmation_word,omitempty"`
+	Status                    string          `gorm:"type:varchar(20);not null;index;default:'pending'" json:"status"`
+	Result                    string          `gorm:"type:text" json:"result,omitempty"`
+	Error                     string          `gorm:"type:text" json:"error,omitempty"`
+	ExpiresAt                 time.Time       `gorm:"index" json:"expires_at"`
+	ConfirmedAt               *time.Time      `json:"confirmed_at,omitempty"`
+	CompletedAt               *time.Time      `json:"completed_at,omitempty"`
+	CreatedAt                 time.Time       `json:"created_at"`
+	UpdatedAt                 time.Time       `json:"updated_at"`
+}
+
+// TableName specifies the table name for AssistantAction.
+func (AssistantAction) TableName() string {
+	return "assistant_actions"
+}

@@ -87,12 +87,42 @@ var skippedMutations = map[string]bool{
 	"POST /gui/assistant/conversations":              true,
 	"POST /gui/assistant/conversations/:id/messages": true,
 	"POST /gui/assistant/conversations/:id/cancel":   true,
+	"POST /gui/assistant/actions/:id/confirm":        true,
+	"POST /gui/assistant/actions/:id/cancel":         true,
 	"DELETE /gui/assistant/conversations/:id":        true,
 	"POST /admin/email-templates/preview":            true,
 	"POST /admin/apps/:id/ip-rules/check":            true,
 	"POST /admin/apps/:id/email-test":                true,
 	"POST /admin/apps/:id/send-email":                true,
 	"POST /admin/email-servers/:id/test":             true,
+}
+
+// RecordAIAction writes exactly one ADMIN_ACTION for a human-confirmed assistant mutation.
+// The confirming HTTP route is excluded from AdminMutationMiddleware so this is the only
+// audit entry. Details never contain argument values, only the canonical args hash and a
+// non-secret human-readable summary.
+func RecordAIAction(actor string, organizationID, appID uuid.UUID, tool, target, argsHash, summary string) {
+	if actor == "" {
+		actor = "admin-api"
+	}
+	if appID == uuid.Nil {
+		appID = uuid.MustParse(DefaultAppID)
+	}
+	payload := map[string]interface{}{
+		"admin":     actor,
+		"action":    "ai:" + tool,
+		"target":    target,
+		"app_id":    appID.String(),
+		"via":       "ai-assistant",
+		"tool":      tool,
+		"args_hash": argsHash,
+		"summary":   summary,
+		"confirmed": true,
+	}
+	if organizationID != uuid.Nil {
+		payload["organization_id"] = organizationID.String()
+	}
+	logActivity(appID, EventAdminAction, "", "", payload)
 }
 
 func isMutatingMethod(method string) bool {

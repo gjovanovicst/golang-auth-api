@@ -126,10 +126,9 @@ provider receives exactly the text you send plus the sanitized page context desc
 
 ## Read-only tools (#92)
 
-The assistant ships a bounded, read-only tool catalog. Every call runs against the signed-in
-admin's active organisation; changing the active organisation changes the data the tools can
-read. Tool calls never mutate data. Confirmed write actions (create/update/delete and any
-email-test action) follow in #93.
+The assistant ships a bounded tool catalog: read-only tools plus allowlisted write tools that
+require explicit human confirmation. Every call runs against the signed-in admin's active
+organisation; changing the active organisation changes the data the tools can read.
 
 | Tool | Returns |
 |---|---|
@@ -162,6 +161,46 @@ Safety boundaries:
   and activity-log details/user agents never appear in a tool result.
 - `TRUSTED_PROXIES`/client-IP and OIDC consent hardening from v1.3.1 also apply to admin
   routes; the assistant remains admin-GUI-only.
+
+## Confirmed write actions (#93)
+
+Write tools never mutate state when the model calls them. A call creates a **pending action**
+bound to the signed-in admin, active organisation, GUI session, conversation and canonical
+arguments hash (10-minute TTL). The panel shows an action card with **Confirm** and
+**Cancel**; destructive tools (delete IP rule, delete email suppression) additionally
+require typing `DELETE`. Only the CSRF-protected confirmation route for the same admin,
+session and active organisation can claim the pending action; a second confirmation of an
+already completed action returns its stored result without executing again. Pending,
+cancelled, expired and failed actions do not change state.
+
+Allowlisted write tools (one or more per non-secret area):
+
+| Tool | Fields / action |
+|---|---|
+| `update_application` | `name`, `description` only. |
+| `create_ip_rule` / `delete_ip_rule` | allow/block rule fields; delete requires typed `DELETE`. |
+| `unlock_user` | clear user lockout. |
+| `create_role` | role name/description for an application. |
+| `create_tenant` | tenant name in the active organisation. |
+| `update_email_type` | name/description/active flag (super-admin). |
+| `add_email_suppression` / `delete_email_suppression` | address, reason, note, optional expiry; delete requires typed `DELETE`. |
+| `update_setting` | update/reset a safe allowlisted setting (`APP_NAME`, `ACCESS_TOKEN_EXPIRATION_MINUTES`, `REFRESH_TOKEN_EXPIRATION_HOURS`, `ALLOWED_REDIRECT_DOMAINS`, `DEFAULT_REDIRECT_URI`) as super-admin. |
+| `update_oidc_client` | non-secret metadata (name, redirects, grants, scopes, consent/confidential/PKCE/active flags); no secret creation or rotation. |
+| `toggle_webhook_endpoint` | active flag only; no signing-secret rotation. |
+| `set_audit_retention` | global audit retention preset in days (super-admin). |
+
+Excluded from AI in v2.0 (these remain human-only form inputs): passwords and password
+hashes, 2FA secrets/passkeys, API-key creation/secrets, SMTP/DSN/ingestion credentials,
+OIDC client secret creation/rotation, webhook secret creation/rotation, AI provider
+settings, and admin password/2FA. Tool schemas and strict argument decoding reject secret
+fields; use the corresponding GUI form for those operations.
+
+Audit: the confirming route is excluded from the generic admin mutation middleware. On
+successful execution the confirmation service writes exactly one `ADMIN_ACTION` entry with
+`admin`, `action: ai:<tool>`, `target`, `app_id`, `organization_id`, `via: ai-assistant`,
+`tool`, `args_hash`, `summary` and `confirmed: true`; the Logs page shows it. Argument
+values and secrets are not included in the audit entry. Cancellation, expiry and failed
+validation produce no mutation/audit entry.
 
 ## Chat panel (#91)
 
@@ -212,6 +251,9 @@ read, continue, cancel and delete.
 - `POST /gui/assistant/conversations/:id/messages` returns `text/event-stream` frames with
   `delta`, `tool_call`, `tool_result`, `usage`, `done` and `error` events.
 - `POST /gui/assistant/conversations/:id/cancel` cancels the active provider/tool turn.
+- `POST /gui/assistant/actions/:id/confirm` confirms one pending write action (CSRF-protected;
+  body may carry the typed `confirmation` word for destructive tools).
+- `POST /gui/assistant/actions/:id/cancel` cancels one pending write action.
 - `GET /gui/assistant/conversations/:id` returns history with server-rendered
   `content_html`; `GET /gui/assistant/conversations` lists recent conversations.
 - `DELETE /gui/assistant/conversations/:id` deletes the conversation and messages.
@@ -220,7 +262,7 @@ Messages, tool calls/results (JSONB) and per-message input/output token usage ar
 `assistant_conversations` / `assistant_messages` (migration `20261236`). Chat messages,
 conversation create/cancel/delete and the SSE endpoint are excluded from `ADMIN_ACTION`
 audit chatter; provider settings saves are the audited events, read-only tools do not write
-audit entries, and future confirmed writes will be audited.
+audit entries, and confirmed write actions write exactly one `ai:<tool>` entry.
 History is trimmed before each provider call (newest 24 messages, ~24,000 characters by
 default), each user message is capped at 16,000 characters and a turn is capped at
 `AI_MAX_STEPS` provider/tool steps (default 8). The provider request also gets the configured
@@ -245,7 +287,6 @@ message text as HTML. Unit tests cover `<script>`, event-handler markup, `javasc
 
 ### Current scope
 
-The assistant is read-only: the tool catalog in this guide is registered (#92), and
-confirmed write actions follow in #93. Only the admin GUI can use it; there is no
-public/end-user chat in v2.0. Confirmed write actions, their field allowlists/audit and the
-eval/red-team expansion follow in #93–#96 and will extend this guide.
+The assistant has read-only tools (#92) and human-confirmed, allowlisted write tools (#93).
+Only the admin GUI can use it; there is no public/end-user chat in v2.0. Additional
+confirmed write areas, evaluations and red-team expansion follow in #94–#96.

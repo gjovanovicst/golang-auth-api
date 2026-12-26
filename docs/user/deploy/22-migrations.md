@@ -149,7 +149,7 @@ encrypted with the existing webhook keyring (ciphertext + key version only); the
 holds enabled/provider/base URL/model/API version/token/temperature/timeout/updated-by.
 Environment variables override stored values and `AI_API_KEY` is runtime-only. Additive with
 a rollback script that removes the settings row/table; chat/tool conversations and pending
-actions will be added by their own migrations in the AI rollout.
+actions are added by 20261236/20261237.
 
 `20261236_add_assistant_conversations.sql` creates `assistant_conversations` (admin_id,
 organization_id, title, timestamps; cascades from admin/organisation) and
@@ -157,6 +157,12 @@ organization_id, title, timestamps; cascades from admin/organisation) and
 tokens; cascades from the conversation). Conversations are admin- and org-scoped; chat
 content is not written to `ADMIN_ACTION`, and retention cleanup deletes conversations older
 than `AI_CONVERSATION_RETENTION_DAYS`. Additive, with a rollback that drops both tables.
+
+`20261237_add_assistant_actions.sql` creates `assistant_actions`, the pending/completed
+state for human-confirmed assistant write tools: admin/org/conversation/session binding,
+allowlisted canonical args + hash, summary/target/app id, 10-minute expiry, status and
+idempotent execution result. It cascades from conversations/admin/organisation and has a
+rollback script; pending/cancelled actions are not audit mutations.
 
 ## Checking the schema
 

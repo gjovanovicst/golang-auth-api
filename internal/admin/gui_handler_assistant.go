@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/internal/assistant"
+	"github.com/gjovanovicst/auth_api/web"
 	"github.com/google/uuid"
 )
 
@@ -259,7 +260,96 @@ func (h *GUIHandler) AssistantSendMessage(c *gin.Context) {
 		flusher.Flush()
 		return nil
 	}
-	if err := h.Assistant.StreamMessage(c.Request.Context(), adminID, orgID, conversationID, message, pageContext, emit); err != nil {
+	if err := h.Assistant.StreamMessage(
+		assistant.WithAdminActor(assistant.WithGUISession(c.Request.Context(), c.GetString(web.GUISessionIDKey)), c.GetString(web.GUIAdminUsernameKey)),
+		adminID, orgID, conversationID, message, pageContext, emit,
+	); err != nil {
 		_ = emit(assistant.Event{Type: "error", Error: "Assistant request failed"})
 	}
+}
+
+type assistantActionRequest struct {
+	Confirmation string `json:"confirmation"`
+}
+
+// AssistantConfirmAction confirms one pending assistant action for the signed-in admin.
+// POST /gui/assistant/actions/:id/confirm
+func (h *GUIHandler) AssistantConfirmAction(c *gin.Context) {
+	if h.Assistant == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "AI assistant is not available"})
+		return
+	}
+	adminID, orgID, ok := assistantAdminAndOrg(c)
+	if !ok {
+		return
+	}
+	actionID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid action ID"})
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8*1024)
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "Request body is too large"})
+		return
+	}
+	var req assistantActionRequest
+	if len(strings.TrimSpace(string(body))) > 0 {
+		if err := json.Unmarshal(body, &req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
+			return
+		}
+	}
+	sessionID := c.GetString(web.GUISessionIDKey)
+	ctx := assistant.WithAdminActor(assistant.WithGUISession(c.Request.Context(), sessionID), c.GetString(web.GUIAdminUsernameKey))
+	result, err := h.Assistant.ConfirmAction(ctx, actionID, adminID, orgID, sessionID, req.Confirmation)
+	if err != nil {
+		status, message := assistantActionErrorResponse(err)
+		c.JSON(status, gin.H{"error": message})
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+// AssistantCancelAction cancels one still-pending assistant action.
+// POST /gui/assistant/actions/:id/cancel
+func (h *GUIHandler) AssistantCancelAction(c *gin.Context) {
+	if h.Assistant == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "AI assistant is not available"})
+		return
+	}
+	adminID, orgID, ok := assistantAdminAndOrg(c)
+	if !ok {
+		return
+	}
+	actionID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid action ID"})
+		return
+	}
+	sessionID := c.GetString(web.GUISessionIDKey)
+	ctx := assistant.WithAdminActor(assistant.WithGUISession(c.Request.Context(), sessionID), c.GetString(web.GUIAdminUsernameKey))
+	result, err := h.Assistant.CancelAction(ctx, actionID, adminID, orgID, sessionID)
+	if err != nil {
+		status, message := assistantActionErrorResponse(err)
+		c.JSON(status, gin.H{"error": message})
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+func assistantActionErrorResponse(err error) (int, string) {
+	var actionErr *assistant.ErrAction
+	if errors.As(err, &actionErr) {
+		switch actionErr.Message {
+		case assistant.ErrActionNotFound, assistant.ErrActionSession:
+			return http.StatusNotFound, "Assistant action not found"
+		case assistant.ErrActionTypedConfirm:
+			return http.StatusBadRequest, actionErr.Message
+		default:
+			return http.StatusConflict, actionErr.Message
+		}
+	}
+	return http.StatusInternalServerError, "Failed to process the assistant action"
 }

@@ -34,18 +34,34 @@ type toolSpec struct {
 
 // Registry implements the assistant ToolRegistry with read-only, organization-scoped tools.
 type Registry struct {
-	reader  Reader
-	docs    *docsIndex
-	docsErr error
-	order   []string
-	specs   map[string]toolSpec
+	reader     Reader
+	writer     *GormWriter
+	docs       *docsIndex
+	docsErr    error
+	order      []string
+	specs      map[string]toolSpec
+	writeOrder []string
+	writes     map[string]writeToolSpec
 }
 
 func NewRegistry(reader Reader) *Registry {
-	r := &Registry{reader: reader, specs: make(map[string]toolSpec)}
+	return newRegistry(reader, nil)
+}
+
+// NewRegistryWithWriter enables the allowlisted write tools. Without a writer only the
+// read-only catalog is exposed.
+func NewRegistryWithWriter(reader Reader, writer *GormWriter) *Registry {
+	return newRegistry(reader, writer)
+}
+
+func newRegistry(reader Reader, writer *GormWriter) *Registry {
+	r := &Registry{reader: reader, writer: writer, specs: make(map[string]toolSpec), writes: make(map[string]writeToolSpec)}
 	r.docs, r.docsErr = loadDocs()
 	r.registerDocsTools()
 	r.registerReadTools()
+	if writer != nil {
+		r.registerWriteTools()
+	}
 	return r
 }
 
@@ -60,9 +76,12 @@ func (r *Registry) add(name, description string, properties map[string]any, requ
 
 // Definitions returns the tool catalog in a stable registration order.
 func (r *Registry) Definitions() []ai.ToolDefinition {
-	out := make([]ai.ToolDefinition, 0, len(r.order))
+	out := make([]ai.ToolDefinition, 0, len(r.order)+len(r.writeOrder))
 	for _, name := range r.order {
 		out = append(out, r.specs[name].definition)
+	}
+	for _, name := range r.writeOrder {
+		out = append(out, r.writes[name].definition)
 	}
 	return out
 }
@@ -70,6 +89,9 @@ func (r *Registry) Definitions() []ai.ToolDefinition {
 // Execute runs one tool call, bounds its runtime and result size, and wraps the JSON in
 // tool_data delimiters so the model treats it as data rather than instructions.
 func (r *Registry) Execute(ctx context.Context, call ai.ToolCall, organizationID, adminID uuid.UUID) (string, error) {
+	if _, isWrite := r.writes[call.Name]; isWrite {
+		return "", errors.New("write tools must be proposed and confirmed")
+	}
 	spec, ok := r.specs[call.Name]
 	if !ok {
 		return "", fmt.Errorf("unknown tool %q", call.Name)

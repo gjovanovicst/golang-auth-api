@@ -333,7 +333,11 @@ func main() {
 	dashboardService := admin.NewDashboardService(database.DB)
 	settingsRepo := admin.NewSettingsRepository(database.DB)
 	settingsService := admin.NewSettingsService(settingsRepo)
-	assistantService.Tools = aitools.NewRegistry(aitools.NewGormReader(database.DB, settingsService))
+	assistantService.Actions = assistant.NewGormActionStore(database.DB)
+	assistantService.Tools = aitools.NewRegistryWithWriter(
+		aitools.NewGormReader(database.DB, settingsService),
+		aitools.NewGormWriter(database.DB, settingsService),
+	)
 	guiHandler := admin.NewGUIHandler(accountService, dashboardService, adminRepo, settingsService, emailService, rbacService, webauthnService)
 
 	// Initialize SSO Handler
@@ -936,6 +940,8 @@ func main() {
 			guiAuth.DELETE("/assistant/conversations/:id", guiHandler.AssistantDeleteConversation)
 			guiAuth.POST("/assistant/conversations/:id/messages", guiHandler.AssistantSendMessage)
 			guiAuth.POST("/assistant/conversations/:id/cancel", guiHandler.AssistantCancelTurn)
+			guiAuth.POST("/assistant/actions/:id/confirm", guiHandler.AssistantConfirmAction)
+			guiAuth.POST("/assistant/actions/:id/cancel", guiHandler.AssistantCancelAction)
 
 			// Tenant management
 			guiAuth.GET("/tenants", guiHandler.TenantPage)

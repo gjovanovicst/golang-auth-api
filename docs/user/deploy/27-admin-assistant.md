@@ -319,10 +319,11 @@ per-request timeout and the turn context is cancelled on Stop or client disconne
 
 Assistant Markdown is rendered server-side with an escape-first renderer: raw HTML is
 always escaped, only http(s) links become anchors with `rel="noopener noreferrer"`, and
-`javascript:`/`data:` links stay text. The streamed text is shown with `textContent`; the
-final server-rendered `content_html` replaces it only on `done`. The UI never injects user
+`javascript:`/`data:` links stay text. The final server-rendered `content_html` replaces it
+only on `done`. The streamed text is shown with `textContent`; the UI never injects user
 message text as HTML. Unit tests cover `<script>`, event-handler markup, `javascript:` and
-`data:` links, headings/lists/code blocks and bold/italic output.
+`data:` links, headings/lists/code blocks, bold/italic and GFM pipe tables. Tables render as
+bordered, responsive tables with horizontal scrolling inside the assistant panel.
 
 ### Threat model and new-tool checklist
 

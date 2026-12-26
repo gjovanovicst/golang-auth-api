@@ -18,6 +18,7 @@
     var attachBtn = document.getElementById('assistantAttach');
     var fileInput = document.getElementById('assistantFiles');
     var attachmentsEl = document.getElementById('assistantAttachments');
+    var commandMenu = document.getElementById('assistantSlashMenu');
     var historyPanel = document.getElementById('assistantHistoryPanel');
     var historyList = document.getElementById('assistantHistoryList');
     var errorBox = document.getElementById('assistantError');
@@ -33,6 +34,15 @@
     var maxImages = 3;
     var maxImageBytes = 5 * 1024 * 1024;
     var maxTotalImageBytes = 10 * 1024 * 1024;
+    var slashCommands = [
+        {name: 'help', description: 'Show available slash commands'},
+        {name: 'new', description: 'Start a new chat (current stays in History)'},
+        {name: 'clear', description: 'Delete the current chat after confirmation'},
+        {name: 'history', description: 'Toggle chat history'},
+        {name: 'attach', description: 'Attach images'},
+        {name: 'usage', description: 'Show token usage'},
+        {name: 'status', description: 'Show assistant status and usage'}
+    ];
     var conversationId = null;
     var status = {available: false, reason: 'Checking assistant availability…'};
     var sending = false;
@@ -148,7 +158,7 @@
         messagesEl.textContent = '';
         var welcome = document.createElement('div');
         welcome.className = 'assistant-welcome';
-        welcome.textContent = 'Ask about this page, users, teams, applications or activity in your active organisation. The assistant runs with your admin permissions and sends your prompt plus the current page path/page to the configured provider. Never paste secrets.';
+        welcome.textContent = 'Ask about this page, users, teams, applications or activity in your active organisation. Type /help for local slash commands. The assistant runs with your admin permissions and sends your prompt plus the current page path/page to the configured provider. Never paste secrets.';
         messagesEl.appendChild(welcome);
     }
 
@@ -323,6 +333,14 @@
         });
     }
 
+    function usageSummaryText(data) {
+        var w = (data && data.window) || {};
+        var text = 'Usage (30 days): ' + (w.input_tokens || 0) + ' in / ' + (w.output_tokens || 0) + ' out tokens';
+        text += ' · today: ' + ((data && data.daily_tokens) || 0);
+        if (data && data.daily_limit > 0) text += ' / ' + data.daily_limit;
+        return text;
+    }
+
     function refreshUsage() {
         if (!usageEl) return;
         fetch('/gui/assistant/usage', {
@@ -334,13 +352,132 @@
             return res.json();
         }).then(function (data) {
             if (!data) return;
-            var w = data.window || {};
-            var text = 'Usage (30 days): ' + (w.input_tokens || 0) + ' in / ' + (w.output_tokens || 0) + ' out tokens';
-            text += ' · today: ' + (data.daily_tokens || 0);
-            if (data.daily_limit > 0) text += ' / ' + data.daily_limit;
-            usageEl.textContent = text;
+            usageEl.textContent = usageSummaryText(data);
             usageEl.classList.remove('d-none');
         }).catch(function () { /* usage is non-critical */ });
+    }
+
+    function showLocalNote(text) {
+        var state = addAssistantBubble();
+        state.answer.textContent = text;
+        state.finished = true;
+        scrollMessages();
+    }
+
+    function hideSlashMenu() {
+        if (!commandMenu) return;
+        commandMenu.classList.add('d-none');
+        commandMenu.textContent = '';
+    }
+
+    function updateSlashMenu() {
+        if (!commandMenu || !input) return;
+        var text = input.value || '';
+        if (text.charAt(0) !== '/' || /\s/.test(text)) {
+            hideSlashMenu();
+            return;
+        }
+        var query = text.slice(1).toLowerCase();
+        var matches = slashCommands.filter(function (command) { return command.name.indexOf(query) === 0; });
+        if (!matches.length) {
+            hideSlashMenu();
+            return;
+        }
+        commandMenu.textContent = '';
+        matches.forEach(function (command) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'assistant-slash-command';
+            button.setAttribute('role', 'option');
+            var name = document.createElement('code');
+            name.textContent = '/' + command.name;
+            button.appendChild(name);
+            var description = document.createElement('span');
+            description.className = 'text-muted';
+            description.textContent = command.description;
+            button.appendChild(description);
+            button.addEventListener('click', function () {
+                input.value = '/' + command.name + ' ';
+                hideSlashMenu();
+                input.focus();
+            });
+            commandMenu.appendChild(button);
+        });
+        commandMenu.classList.remove('d-none');
+    }
+
+    function completeFirstSlashCommand() {
+        if (!commandMenu) return;
+        var first = commandMenu.querySelector('button');
+        if (first) first.click();
+    }
+
+    function slashHelpText() {
+        var lines = ['Slash commands are handled locally and are never sent to the model:', ''];
+        slashCommands.forEach(function (command) {
+            lines.push('/' + command.name + ' — ' + command.description);
+        });
+        return lines.join('\n');
+    }
+
+    function showStatusNote() {
+        var availability = status.available ? 'available' : ('unavailable: ' + (status.reason || 'unknown reason'));
+        var details = 'Assistant: ' + availability;
+        if (status.provider) details += '\nProvider: ' + status.provider;
+        if (status.model) details += '\nModel: ' + status.model;
+        if (status.warning) details += '\nWarning: ' + status.warning;
+        fetch('/gui/assistant/usage', {
+            method: 'GET', credentials: 'same-origin', headers: {'Accept': 'application/json'}
+        }).then(function (res) { return res.ok ? res.json() : null; })
+            .then(function (data) { if (data) details += '\n' + usageSummaryText(data); })
+            .catch(function () { /* status still useful */ })
+            .finally(function () { showLocalNote(details); });
+    }
+
+    function handleSlashCommand(text) {
+        var trimmed = (text || '').trim();
+        if (!trimmed || trimmed.charAt(0) !== '/') return false;
+        var parts = trimmed.split(/\s+/);
+        var command = parts[0].slice(1).toLowerCase();
+        var known = slashCommands.some(function (item) { return item.name === command; });
+        if (!known) {
+            showError('Unknown slash command. Type /help for available commands.');
+            return true;
+        }
+        if (parts.length > 1) {
+            showError('/' + command + ' does not take arguments.');
+            return true;
+        }
+        showError('');
+        if (input) input.value = '';
+        hideSlashMenu();
+        if (command === 'help') {
+            showLocalNote(slashHelpText());
+        } else if (command === 'new') {
+            resetConversation();
+            if (input) input.focus();
+        } else if (command === 'clear') {
+            if (!conversationId) {
+                resetConversation();
+            } else if (window.confirm('Delete the current conversation? This cannot be undone.')) {
+                deleteConversation();
+            } else if (input) {
+                input.value = trimmed;
+            }
+        } else if (command === 'history') {
+            if (historyToggle) historyToggle.click();
+        } else if (command === 'attach') {
+            if (fileInput) fileInput.click();
+        } else if (command === 'usage') {
+            fetch('/gui/assistant/usage', {
+                method: 'GET', credentials: 'same-origin', headers: {'Accept': 'application/json'}
+            }).then(function (res) { return res.ok ? res.json() : null; })
+                .then(function (data) { if (data) showLocalNote(usageSummaryText(data)); })
+                .catch(function () { showError('Could not load assistant usage.'); });
+        } else if (command === 'status') {
+            showStatusNote();
+        }
+        return true;
     }
 
     function allowedImageFile(file) {
@@ -487,6 +624,7 @@
         try { sessionStorage.removeItem(storageKey); } catch (e) { /* ignore */ }
         toolCards = new Map();
         clearAttachments();
+        hideSlashMenu();
         addWelcome();
         refreshHistoryList();
     }
@@ -709,6 +847,14 @@
     function sendMessage() {
         if (sending || !status.available) return;
         var text = (input.value || '').trim();
+        if (text.charAt(0) === '/' && commandMenu && !commandMenu.classList.contains('d-none') &&
+            !/^\/[a-z]+$/i.test(text)) {
+            // Clicking Send while a partial /command is shown completes it first.
+            completeFirstSlashCommand();
+            return;
+        }
+        hideSlashMenu();
+        if (handleSlashCommand(text)) return;
         var files = pendingFiles.slice();
         if (!text && !files.length) return;
         showError('');
@@ -874,8 +1020,25 @@
         });
     }
     if (input) {
+        input.addEventListener('input', updateSlashMenu);
         input.addEventListener('keydown', function (event) {
+            if (event.key === 'Tab' && commandMenu && !commandMenu.classList.contains('d-none')) {
+                event.preventDefault();
+                completeFirstSlashCommand();
+                return;
+            }
+            if (event.key === 'Escape' && commandMenu && !commandMenu.classList.contains('d-none')) {
+                hideSlashMenu();
+                return;
+            }
             if (event.key === 'Enter' && !event.shiftKey) {
+                var current = (input.value || '').trim();
+                if (commandMenu && !commandMenu.classList.contains('d-none') &&
+                    current.charAt(0) === '/' && !/^\/[a-z]+$/i.test(current)) {
+                    event.preventDefault();
+                    completeFirstSlashCommand();
+                    return;
+                }
                 event.preventDefault();
                 sendMessage();
             }

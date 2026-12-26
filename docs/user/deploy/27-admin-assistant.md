@@ -288,6 +288,26 @@ English documentation or tool results. The same rule answers Russian in Russian,
 English, and any other language in that language. Clearing/starting a new conversation is the
 fallback if a model still drifts.
 
+### Slash commands
+
+The composer supports local UI commands. They are handled in the browser, never sent to
+the provider, never consume tokens and are not stored in conversation history/audit:
+
+| Command | Action |
+|---|---|
+| `/help` | Show the command list in a local note |
+| `/new` | Start a new chat; the current conversation stays in History |
+| `/clear` | Delete the current conversation after a confirmation dialog |
+| `/history` | Toggle the conversation history panel |
+| `/attach` | Open the image picker (PNG/JPEG/WebP limits above) |
+| `/usage` | Show the 30-day token usage / today's daily limit |
+| `/status` | Show assistant availability, provider/model and usage |
+
+Typing `/` opens a filtered command menu (click or Tab to complete; Enter on an exact
+command executes it). Unknown commands show an error instead of being sent to the model.
+`/clear` is destructive and always asks first. Local notes are UI-only and disappear on a
+reload; the commands themselves never appear in the stored transcript.
+
 ### Streaming transport and persistence
 
 - `POST /gui/assistant/conversations` creates a conversation.

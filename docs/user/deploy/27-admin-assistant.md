@@ -87,6 +87,10 @@ badge):
 | `AI_MAX_OUTPUT_TOKENS` | Max output tokens |
 | `AI_TEMPERATURE` | Temperature |
 | `AI_TIMEOUT_SECONDS` | Timeout |
+| `AI_RATE_LIMIT_PER_MINUTE` | Per-admin/per-GUI-session message rate limit |
+| `AI_DAILY_TOKEN_LIMIT` | Per-admin per-organisation daily token cap (empty/0 = unlimited) |
+| `AI_MAX_STEPS` | Maximum provider/tool steps per turn |
+| `AI_CONVERSATION_RETENTION_DAYS` | Conversation retention window |
 
 `AI_API_KEY` is read from the environment only at runtime and is never written to the
 database. If no environment key is set, the encrypted DB key is used.
@@ -280,8 +284,14 @@ per-request timeout and the turn context is cancelled on Stop or client disconne
 
 - Conversations with no activity for `AI_CONVERSATION_RETENTION_DAYS` (default 30) are
   removed by a background worker at startup and every six hours; messages cascade.
-- `AI_RATE_LIMIT_PER_MINUTE` (default 30) limits messages per admin per minute. The limiter
-  is in-process; multi-instance deployments should also limit at the proxy.
+- `AI_RATE_LIMIT_PER_MINUTE` (default 30) limits messages per admin **and per GUI session**
+  per minute. The limiter is in-process; multi-instance deployments should also limit at the
+  proxy.
+- `AI_DAILY_TOKEN_LIMIT` (optional, empty/0 = unlimited) refuses further assistant turns for
+  that admin in that organisation once the UTC-day input+output token total reaches the cap;
+  the GUI and public auth endpoints stay usable.
+- The assistant panel shows a safe usage summary (30-day input/output tokens and today's
+  tokens/limit) from stored message usage. It never includes message content.
 - A turn rejects a second concurrent message in the same conversation with an error event.
 
 ### Markdown safety
@@ -293,8 +303,33 @@ final server-rendered `content_html` replaces it only on `done`. The UI never in
 message text as HTML. Unit tests cover `<script>`, event-handler markup, `javascript:` and
 `data:` links, headings/lists/code blocks and bold/italic output.
 
-### Current scope
+### Threat model and new-tool checklist
 
-The assistant has read-only tools (#92) and human-confirmed, allowlisted write tools (#93).
-Only the admin GUI can use it; there is no public/end-user chat in v2.0. Additional
-confirmed write areas, evaluations and red-team expansion follow in #94–#96.
+**Assets:** admin credentials/2FA, API keys, OIDC/webhook/AI/SMTP secrets, other tenants'
+data, audit trail integrity and operator budget.
+
+**Threats and controls:**
+
+| Threat | Control |
+|---|---|
+| Prompt injection via logs/users/docs/tool output | Tool results are delimited as `<tool_data>` and treated as untrusted in the system prompt; the model has no shell/SQL/HTTP/file tools; write tools never execute before a human CSRF-protected confirmation. |
+| Secret/PII exfiltration to the provider | Read tools use allowlist DTOs; secret fields are never selected into results; write schemas reject unknown/secret fields; prompts/results/audit never contain credentials; provider settings show a data-egress notice and egress is documented. |
+| Unauthorized or cross-tenant writes | Tools run with the admin's active organisation; every target is re-checked; global resources require super-admin; confirmations bind admin, organisation, GUI session, conversation and args hash. |
+| Model claims a mutation was made | Write tools only create a pending action; the system prompt forbids claiming success before UI confirmation; the audit entry exists only for a confirmed execution. |
+| Runaway spend/abuse | Per-admin and per-GUI-session message rate limit, max tool steps, max output tokens, provider timeout, history/context trimming, optional daily token cap, per-turn cancellation, provider 429/5xx/timeout handling, and a global kill switch (`AI_ENABLED`/settings) that keeps the GUI available. |
+| Data retention leakage | Configurable conversation retention (default 30 days), retention worker, per-admin delete/clear and no secret storage in conversations. |
+| Provider/key compromise | API key encrypted with the versioned webhook keyring, write-only, env override; public base URLs must be HTTPS, cleartext only for loopback/private hosts, credentials in URL rejected, no cross-host redirects; redirects/proxying are operator-controlled (restrict super-admins). |
+
+**Checklist for adding a tool:** give it a name/description/JSON schema; classify read vs write;
+keep it allowlist-only with strict argument decoding; enforce the active organisation and
+super-admin rules; never select secret fields into the result; bound rows/time/output; add
+redaction tests and (for writes) no-change-before-confirm/one-execution/idempotency/typed
+confirmation/audit tests; update the tool catalog, admin docs and CHANGELOG. Writes must
+execute through the pending-action service (never direct from model text) and add exactly one
+`ADMIN_ACTION`.
+
+## Current scope
+
+The assistant has read-only tools (#92), human-confirmed write tools (#93) and the safety/
+privacy/cost controls above (#94). Only the admin GUI can use it; there is no public/end-user
+chat in v2.0. Evaluations and red-team expansion follow in #95–#96.

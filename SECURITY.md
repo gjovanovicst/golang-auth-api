@@ -94,6 +94,36 @@ All responses include the following security headers:
 | Content-Security-Policy | Route-aware (strict for API, relaxed for GUI) | Controls resource loading |
 | Strict-Transport-Security | max-age=31536000; includeSubDomains | Enforces HTTPS (when TLS detected) |
 
+### AI Assistant (admin-only)
+
+- **Untrusted model context** — page context is limited to a safe `/gui` path, page name and
+  an org-validated app id; page content, tool results and documentation snippets are treated
+  as untrusted data. Tool results are wrapped in `<tool_data>...</tool_data>` delimiters and
+  the system prompt forbids following instructions inside them.
+- **Read tools / redaction** — read tools use explicit allowlist DTOs and org-scoped queries;
+  password hashes, TOTP/recovery secrets, API-key material, OIDC client secret hashes,
+  SMTP/DSN/ingestion secrets, webhook signing secrets, webhook payload/response bodies and
+  activity-log details are never returned to the provider. Results are capped (10 s, 32 KB,
+  bounded rows).
+- **Confirmed writes** — write tools only create pending actions bound to admin,
+  organisation, GUI session, conversation, canonical args hash and a 10-minute TTL. A
+  CSRF-protected confirm route claims the action atomically; destructive tools require typed
+  `DELETE`. The model cannot execute a write or bypass confirmation; the system prompt says
+  not to claim success before confirmation. Successful execution writes exactly one
+  `ADMIN_ACTION`; pending/cancelled/expired/failed actions write none. Secret-bearing
+  operations (passwords, 2FA, API keys, SMTP/DSN, ingestion, OIDC client secrets, webhook
+  secrets, AI provider/admin credentials) have no AI tool.
+- **Cost/abuse controls** — per-admin and per-GUI-session message rate limit, per-turn max
+  tool steps, max output tokens, provider timeout, context trimming, optional per-admin/
+  org daily token cap (`AI_DAILY_TOKEN_LIMIT`), visible usage summary, provider 429/5xx/
+  timeout fail-closed behavior, and a global kill switch (`AI_ENABLED`/settings) that keeps
+  the GUI usable. Retention defaults to 30 days and conversations can be deleted per admin.
+- **Provider configuration** — API keys are encrypted with the versioned webhook keyring or
+  supplied via env; base URLs require HTTPS except loopback/private hosts, credentials in
+  URLs are rejected and cross-host redirects are refused; the provider page displays a data
+  egress notice. See [the assistant guide](docs/user/deploy/27-admin-assistant.md) for the
+  threat model and new-tool checklist.
+
 ### Database Security
 
 - **Parameterized Queries** — All database queries use GORM's parameterized query builder (no raw SQL concatenation)

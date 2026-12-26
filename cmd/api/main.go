@@ -241,6 +241,9 @@ func main() {
 	if steps := viper.GetInt("AI_MAX_STEPS"); steps > 0 {
 		assistantService.MaxSteps = steps
 	}
+	if limit := viper.GetInt("AI_DAILY_TOKEN_LIMIT"); limit > 0 {
+		assistantService.DailyTokenLimit = limit
+	}
 	go func() {
 		cleanup := func() {
 			removed, cleanupErr := assistantService.CleanupExpired(context.Background())
@@ -934,6 +937,7 @@ func main() {
 
 			// Admin AI assistant chat (admin-scoped conversations, org-scoped tools)
 			guiAuth.GET("/assistant/status", guiHandler.AssistantStatus)
+			guiAuth.GET("/assistant/usage", guiHandler.AssistantUsage)
 			guiAuth.GET("/assistant/conversations", guiHandler.AssistantListConversations)
 			guiAuth.POST("/assistant/conversations", guiHandler.AssistantCreateConversation)
 			guiAuth.GET("/assistant/conversations/:id", guiHandler.AssistantGetConversation)

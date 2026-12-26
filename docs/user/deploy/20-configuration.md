@@ -69,7 +69,8 @@ Per-application overrides: `access_token_ttl_minutes` and `refresh_token_ttl_hou
 | `AI_TEMPERATURE` | stored default 0.2 | Overrides the default sampling temperature (0–2). |
 | `AI_TIMEOUT_SECONDS` | stored default 60 | Overrides the provider request timeout (1–600). |
 | `AI_CONVERSATION_RETENTION_DAYS` | `30` | Assistant conversations whose last activity is older than this are deleted by the retention worker (runs at startup and every 6 hours). |
-| `AI_RATE_LIMIT_PER_MINUTE` | `30` | Per-admin assistant message limit in a one-minute sliding window. The limiter is in-process, so it is per API instance; use the admin GUI's protected access and reverse-proxy limits for multi-instance deployments. |
+| `AI_RATE_LIMIT_PER_MINUTE` | `30` | Per-admin **and per-GUI-session** assistant message limit in a one-minute sliding window. The limiter is in-process, so it is per API instance; use the admin GUI's protected access and reverse-proxy limits for multi-instance deployments. |
+| `AI_DAILY_TOKEN_LIMIT` | unlimited | Optional per-admin per-organisation daily token cap (input + output tokens, UTC day). When reached the assistant refuses further turns until tomorrow; the GUI remains usable. |
 | `AI_MAX_STEPS` | `8` | Maximum provider/tool steps in one assistant turn before it fails with a max-step error. |
 
 Rotation keeps both keys loaded: new writes use the current key, old rows decrypt with the

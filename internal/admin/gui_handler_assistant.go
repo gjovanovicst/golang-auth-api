@@ -37,6 +37,25 @@ func (h *GUIHandler) AssistantStatus(c *gin.Context) {
 	c.JSON(http.StatusOK, h.Assistant.Status(c.Request.Context()))
 }
 
+// AssistantUsage returns the signed-in admin's safe token usage summary.
+// GET /gui/assistant/usage
+func (h *GUIHandler) AssistantUsage(c *gin.Context) {
+	if h.Assistant == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "AI assistant is not available"})
+		return
+	}
+	adminID, orgID, ok := assistantAdminAndOrg(c)
+	if !ok {
+		return
+	}
+	usage, err := h.Assistant.Usage(c.Request.Context(), adminID, orgID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load assistant usage"})
+		return
+	}
+	c.JSON(http.StatusOK, usage)
+}
+
 // AssistantCreateConversation creates a new admin-scoped conversation.
 // POST /gui/assistant/conversations
 func (h *GUIHandler) AssistantCreateConversation(c *gin.Context) {

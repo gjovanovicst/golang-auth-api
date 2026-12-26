@@ -40,6 +40,10 @@
     .assistant-answer th, .assistant-answer td { border: 1px solid var(--bs-border-color); padding: 0.35rem 0.5rem; vertical-align: top; overflow-wrap: anywhere; }
     .assistant-answer th { background: var(--bs-body-bg); font-weight: 600; }
     .assistant-answer tbody tr:nth-child(even) td { background: var(--bs-tertiary-bg); }
+    .assistant-attachments { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.5rem; }
+    .assistant-attachment { position: relative; width: 64px; height: 64px; border: 1px solid var(--bs-border-color); border-radius: 0.4rem; overflow: hidden; background: var(--bs-body-bg); }
+    .assistant-attachment img { width: 100%; height: 100%; object-fit: cover; }
+    .assistant-attachment-remove { position: absolute; top: -0.35rem; right: -0.35rem; width: 1.2rem; height: 1.2rem; padding: 0; line-height: 1; border-radius: 50%; }
     .assistant-tool-card { font-size: 0.78rem; border: 1px solid var(--bs-border-color); border-radius: 0.4rem; padding: 0.3rem 0.45rem; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.35rem; background: var(--bs-body-bg); }
     .assistant-action-card { margin-bottom: 0.65rem; padding: 0.55rem 0.65rem; border: 1px solid var(--bs-warning-border-subtle); border-radius: 0.5rem; background: var(--bs-warning-bg-subtle); font-size: 0.82rem; }
     .assistant-action-card .assistant-action-summary { font-weight: 600; }
@@ -99,9 +103,14 @@
             <label for="assistantInput" class="visually-hidden">Message to AI assistant</label>
             <textarea id="assistantInput" class="form-control" rows="2" maxlength="16000"
                       placeholder="Ask about the admin interface or your organisation…" autocomplete="off"></textarea>
+            <div id="assistantAttachments" class="assistant-attachments mt-2 d-none" aria-live="polite"></div>
+            <input type="file" id="assistantFiles" class="d-none" accept="image/png,image/jpeg,image/webp" multiple>
             <div class="d-flex align-items-center justify-content-between mt-2 gap-2">
-                <small class="text-muted">Current page path and active page are sent with your message. Prompts go to the configured provider; never include secrets.</small>
+                <small class="text-muted">Current page path and active page are sent with your message. Images are sent to the configured provider and are not stored in chat history; screenshots can contain secrets — never upload passwords or API keys.</small>
                 <div class="d-flex gap-2 flex-shrink-0">
+                    <button type="button" id="assistantAttach" class="btn btn-sm btn-outline-secondary" title="Attach image" aria-label="Attach image (PNG, JPEG or WebP)">
+                        <i class="bi bi-paperclip"></i>
+                    </button>
                     <button type="button" id="assistantStop" class="btn btn-sm btn-outline-danger d-none">Stop</button>
                     <button type="submit" id="assistantSend" class="btn btn-sm btn-primary">Send</button>
                 </div>

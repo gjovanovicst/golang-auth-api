@@ -105,6 +105,45 @@ func TestFakeProviderErrorsTimeoutsAndRawStreams(t *testing.T) {
 	}
 }
 
+func TestFakeProviderImageAttachments(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		provider  string
+		baseURL   func(*aitest.Server) string
+		imagePath string
+	}{
+		{"openai", "openai-compatible", (*aitest.Server).OpenAIBaseURL, "messages.0.content"},
+		{"anthropic", "anthropic", (*aitest.Server).AnthropicBaseURL, "messages.0.content"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := aitest.NewServer(aitest.Response{Text: "seen", InputTokens: 1, OutputTokens: 1})
+			defer server.Close()
+			provider := newFakeProvider(t, tc.provider, tc.baseURL(server), "test-key")
+			err := provider.StreamChat(context.Background(), ai.ChatRequest{
+				Messages: []ai.ChatMessage{{Role: "user", Content: "what is this?", Images: []ai.ImageAttachment{{MIME: "image/png", Data: []byte("pngdata")}}}},
+			}, func(ai.StreamEvent) error { return nil })
+			if err != nil {
+				t.Fatalf("stream: %v", err)
+			}
+			request := server.LastRequest()
+			if request == nil {
+				t.Fatal("no provider request captured")
+			}
+			body := string(request.Body)
+			if tc.name == "openai" {
+				if !strings.Contains(body, `"type":"image_url"`) || !strings.Contains(body, "data:image/png;base64,cG5nZGF0YQ==") {
+					t.Fatalf("openai image payload missing: %s", body)
+				}
+			}
+			if tc.name == "anthropic" {
+				if !strings.Contains(body, `"type":"image"`) || !strings.Contains(body, `"media_type":"image/png"`) || !strings.Contains(body, `"data":"cG5nZGF0YQ=="`) {
+					t.Fatalf("anthropic image payload missing: %s", body)
+				}
+			}
+		})
+	}
+}
+
 func TestFakeProviderExhaustedScript(t *testing.T) {
 	server := aitest.NewServer()
 	defer server.Close()

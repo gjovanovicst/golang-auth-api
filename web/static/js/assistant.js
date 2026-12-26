@@ -15,6 +15,9 @@
     var historyToggle = document.getElementById('assistantHistoryToggle');
     var maximizeBtn = document.getElementById('assistantMaximize');
     var resizeHandle = document.getElementById('assistantResizeHandle');
+    var attachBtn = document.getElementById('assistantAttach');
+    var fileInput = document.getElementById('assistantFiles');
+    var attachmentsEl = document.getElementById('assistantAttachments');
     var historyPanel = document.getElementById('assistantHistoryPanel');
     var historyList = document.getElementById('assistantHistoryList');
     var errorBox = document.getElementById('assistantError');
@@ -25,6 +28,11 @@
     var storageKey = 'authapi.assistant.conversation';
     var widthKey = 'authapi.assistant.width';
     var minPanelWidth = 360;
+    var pendingFiles = [];
+    var previewURLs = [];
+    var maxImages = 3;
+    var maxImageBytes = 5 * 1024 * 1024;
+    var maxTotalImageBytes = 10 * 1024 * 1024;
     var conversationId = null;
     var status = {available: false, reason: 'Checking assistant availability…'};
     var sending = false;
@@ -335,6 +343,91 @@
         }).catch(function () { /* usage is non-critical */ });
     }
 
+    function allowedImageFile(file) {
+        var type = (file.type || '').toLowerCase();
+        if (type === 'image/png' || type === 'image/jpeg' || type === 'image/webp') return true;
+        var name = (file.name || '').toLowerCase();
+        return /\.(png|jpe?g|webp)$/.test(name);
+    }
+
+    function addImageFiles(files) {
+        var incoming = Array.prototype.slice.call(files || []);
+        if (!incoming.length) return;
+        var total = pendingFiles.reduce(function (sum, f) { return sum + f.size; }, 0);
+        for (var i = 0; i < incoming.length; i++) {
+            var file = incoming[i];
+            if (pendingFiles.length >= maxImages) {
+                showError('You can attach at most ' + maxImages + ' images per message.');
+                break;
+            }
+            if (!allowedImageFile(file)) {
+                showError('Only PNG, JPEG and WebP images are supported.');
+                continue;
+            }
+            if (file.size > maxImageBytes) {
+                showError('Each image must be 5 MB or smaller.');
+                continue;
+            }
+            if (total + file.size > maxTotalImageBytes) {
+                showError('Attached images may total at most 10 MB.');
+                continue;
+            }
+            pendingFiles.push(file);
+            total += file.size;
+        }
+        if (fileInput) fileInput.value = '';
+        renderAttachments();
+    }
+
+    function renderAttachments() {
+        if (!attachmentsEl) return;
+        previewURLs.forEach(function (url) { try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ } });
+        previewURLs = [];
+        attachmentsEl.textContent = '';
+        if (!pendingFiles.length) {
+            attachmentsEl.classList.add('d-none');
+            return;
+        }
+        attachmentsEl.classList.remove('d-none');
+        pendingFiles.forEach(function (file, index) {
+            var wrap = document.createElement('div');
+            wrap.className = 'assistant-attachment';
+            var img = document.createElement('img');
+            var url = URL.createObjectURL(file);
+            previewURLs.push(url);
+            img.src = url;
+            img.alt = file.name || ('image ' + (index + 1));
+            wrap.appendChild(img);
+            var remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'btn btn-danger btn-sm assistant-attachment-remove';
+            remove.title = 'Remove image';
+            remove.setAttribute('aria-label', 'Remove ' + (file.name || 'image'));
+            remove.textContent = '×';
+            remove.addEventListener('click', function () {
+                pendingFiles.splice(index, 1);
+                renderAttachments();
+            });
+            wrap.appendChild(remove);
+            attachmentsEl.appendChild(wrap);
+        });
+    }
+
+    function clearAttachments() {
+        pendingFiles = [];
+        if (fileInput) fileInput.value = '';
+        renderAttachments();
+    }
+
+    function setupAttachments() {
+        if (!attachBtn || !fileInput) return;
+        attachBtn.addEventListener('click', function () {
+            if (sending || !status.available) return;
+            fileInput.click();
+        });
+        fileInput.addEventListener('change', function () { addImageFiles(fileInput.files); });
+    }
+
     function updateControls() {
         var unavailable = !status.available;
         if (statusBadge) {
@@ -353,6 +446,8 @@
         }
         if (input) input.disabled = sending || unavailable;
         if (sendBtn) sendBtn.disabled = sending || unavailable;
+        if (attachBtn) attachBtn.disabled = sending || unavailable;
+        if (fileInput) fileInput.disabled = sending || unavailable;
         if (newBtn) newBtn.disabled = sending;
         if (deleteBtn) deleteBtn.disabled = sending;
         if (stopBtn) {
@@ -391,6 +486,7 @@
         historyLoaded = true;
         try { sessionStorage.removeItem(storageKey); } catch (e) { /* ignore */ }
         toolCards = new Map();
+        clearAttachments();
         addWelcome();
         refreshHistoryList();
     }
@@ -613,10 +709,11 @@
     function sendMessage() {
         if (sending || !status.available) return;
         var text = (input.value || '').trim();
-        if (!text) return;
+        var files = pendingFiles.slice();
+        if (!text && !files.length) return;
         showError('');
         input.value = '';
-        addUserBubble(text);
+        addUserBubble(text || 'Attached image');
         var state = addAssistantBubble();
         state.raw = '';
         state.finished = false;
@@ -633,6 +730,22 @@
                 page: pageContent ? (pageContent.getAttribute('data-active-page') || '') : '',
                 app_id: new URLSearchParams(window.location.search).get('app_id') || ''
             };
+            if (files.length) {
+                var formData = new FormData();
+                formData.append('message', text);
+                formData.append('page', JSON.stringify(page));
+                files.forEach(function (file) { formData.append('images', file, file.name || 'image'); });
+                return fetch('/gui/assistant/conversations/' + encodeURIComponent(id) + '/messages', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    signal: abortController.signal,
+                    headers: {
+                        'Accept': 'text/event-stream',
+                        'X-CSRF-Token': csrfToken()
+                    },
+                    body: formData
+                });
+            }
             return fetch('/gui/assistant/conversations/' + encodeURIComponent(id) + '/messages', {
                 method: 'POST',
                 credentials: 'same-origin',
@@ -645,6 +758,7 @@
                 body: JSON.stringify({message: text, page: page})
             });
         }).then(function (res) {
+            if (res.ok) clearAttachments();
             if (!res.ok) {
                 return res.json().catch(function () { return {}; }).then(function (body) {
                     throw new Error(body.error || ('Assistant request failed (' + res.status + ')'));
@@ -796,6 +910,7 @@
         });
     }
     setupPanelResize();
+    setupAttachments();
     refreshStatus();
     addWelcome();
 })();

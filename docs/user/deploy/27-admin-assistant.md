@@ -121,12 +121,17 @@ fully usable and makes the assistant unavailable; it does not affect user authen
 
 ### Data egress notice
 
-When the assistant is enabled, prompts, conversation history, page context and read-tool
-results and documentation snippets are sent to the configured provider. A hosted provider
-receives that data outside this host; a local provider
+When the assistant is enabled, prompts, conversation history, page context, read-tool results,
+documentation snippets and any images attached to the **current** message are sent to the
+configured provider. A hosted provider receives that data outside this host; a local provider
 (Ollama/LM Studio on loopback/private network) keeps it on the host. The provider settings
 page displays this notice and the key status at all times. Do not paste secrets; the
 provider receives exactly the text you send plus the sanitized page context described below.
+Attached images are not persisted in `assistant_messages`/`assistant_conversations` and are
+only sent with the turn that uploaded them; a follow-up about the image requires attaching it
+again. The configured model must support vision/images; otherwise the provider error is shown
+and no attachment is stored. Screenshots may contain passwords, API keys or user data — the
+composer warns about this and never uploads automatically.
 
 ## Read-only tools (#92)
 
@@ -229,6 +234,11 @@ validation produce no mutation/audit entry.
 Every authenticated admin page (except the login page) renders a bottom-right **AI**
 launcher. It opens an offcanvas panel with:
 
+- **Images/screenshots** — attach 1–3 PNG, JPEG or WebP images (max 5 MB each, 10 MB total)
+  with the paperclip button; previews and removal are available before sending. Images are
+  sent with the current message to the configured provider, must be supported by the model
+  (vision), and are not stored in conversation history; reattach for a later turn. Warnings
+  cover screenshots that may contain secrets.
 - a **720px default width** (bounded by the viewport); drag the left edge (mouse/touch, or
   focus the separator and use Left/Right arrows) to resize, **Minimize** hides the panel,
   **Maximize/Restore** toggles full-screen, and the chosen width is remembered in the browser.

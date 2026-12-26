@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -51,7 +52,21 @@ func (p *openAIProvider) payload(req ChatRequest, stream bool) map[string]interf
 	messages := make([]map[string]interface{}, 0, len(req.Messages))
 	for _, msg := range req.Messages {
 		item := map[string]interface{}{"role": msg.Role}
-		if msg.Role == "assistant" && len(msg.ToolCalls) > 0 {
+		if msg.Role == "user" && len(msg.Images) > 0 {
+			parts := make([]map[string]interface{}, 0, len(msg.Images)+1)
+			if msg.Content != "" {
+				parts = append(parts, map[string]interface{}{"type": "text", "text": msg.Content})
+			}
+			for _, image := range msg.Images {
+				parts = append(parts, map[string]interface{}{
+					"type": "image_url",
+					"image_url": map[string]interface{}{
+						"url": "data:" + image.MIME + ";base64," + base64.StdEncoding.EncodeToString(image.Data),
+					},
+				})
+			}
+			item["content"] = parts
+		} else if msg.Role == "assistant" && len(msg.ToolCalls) > 0 {
 			if msg.Content != "" {
 				item["content"] = msg.Content
 			} else {

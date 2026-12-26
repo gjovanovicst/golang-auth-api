@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -59,7 +60,22 @@ func (p *anthropicProvider) payload(req ChatRequest, stream bool) (map[string]in
 				systemParts = append(systemParts, msg.Content)
 			}
 		case "user":
-			appendBlocks("user", []map[string]interface{}{{"type": "text", "text": msg.Content}})
+			blocks := make([]map[string]interface{}, 0, len(msg.Images)+1)
+			if msg.Content != "" {
+				blocks = append(blocks, map[string]interface{}{"type": "text", "text": msg.Content})
+			}
+			for _, image := range msg.Images {
+				blocks = append(blocks, map[string]interface{}{
+					"type": "image",
+					"source": map[string]interface{}{
+						"type": "base64", "media_type": image.MIME,
+						"data": base64.StdEncoding.EncodeToString(image.Data),
+					},
+				})
+			}
+			if len(blocks) > 0 {
+				appendBlocks("user", blocks)
+			}
 		case "assistant":
 			var blocks []map[string]interface{}
 			if msg.Content != "" {

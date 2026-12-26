@@ -89,7 +89,6 @@
 
                 <form method="POST" action="/oidc/{{.AppID}}/authorize">
                     <input type="hidden" name="consent_token" value="{{.ConsentToken}}">
-                    <input type="hidden" name="user_id" value="{{.UserID}}">
                     {{if .UITheme}}<input type="hidden" name="ui_theme" value="{{.UITheme}}">{{end}}
 
                     <div class="d-grid gap-2">

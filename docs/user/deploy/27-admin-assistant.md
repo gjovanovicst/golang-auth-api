@@ -133,16 +133,23 @@ launcher. It opens an offcanvas panel with:
   applied when the turn completes),
 - **Stop** (cancels the in-flight provider call/turn; a stopped turn is not saved as a
   completed assistant answer),
-- **New chat** (clears the panel and starts a new conversation on the next message),
+- **History** (clock button) lists the signed-in admin's latest 20 conversations in the
+  active organisation. Selecting one loads its full history and continues that conversation;
+  the current conversation is highlighted. The list refreshes after a turn completes,
+  after a new conversation starts, and after delete.
+- **New chat** (clears the panel and starts a new conversation on the next message; the
+  previous conversation stays available under History until retention or Delete),
 - **Delete** (deletes the current conversation and its messages server-side),
 - tool-call cards when tools are enabled in the following AI rollout,
 - an **Unavailable** state with the safe reason when the provider is disabled or not
   configured.
 
 The panel restores the last conversation from `sessionStorage` when it is opened again in
-the same browser session. If that conversation was deleted or belongs to another admin/org,
-the server returns 404 and the panel starts fresh. Keyboard: Enter sends, Shift+Enter inserts
-a newline; all controls are regular focusable buttons/inputs.
+the same browser session. The **History** list reads `GET /gui/assistant/conversations`
+(latest 20) and can load/continue any saved conversation in a new tab or browser session;
+a conversation deleted elsewhere or owned by another admin/org returns 404 and is removed
+from the active state. Keyboard: Enter sends, Shift+Enter inserts a newline; all controls
+are regular focusable buttons/inputs.
 
 ### What is sent as page context
 

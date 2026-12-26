@@ -30,6 +30,11 @@
     .assistant-msg-assistant .assistant-msg-content code { padding: 0.1rem 0.25rem; border-radius: 0.25rem; background: var(--bs-body-bg); font-size: 0.85em; }
     .assistant-msg-assistant .assistant-msg-content pre code { padding: 0; }
     .assistant-tool-card { font-size: 0.78rem; border: 1px solid var(--bs-border-color); border-radius: 0.4rem; padding: 0.3rem 0.45rem; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.35rem; background: var(--bs-body-bg); }
+    .assistant-history-list { max-height: 220px; overflow-y: auto; }
+    .assistant-history-item { border: 0; border-top: 1px solid var(--bs-border-color); padding: 0.5rem 0.75rem; text-align: left; }
+    .assistant-history-title { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .assistant-history-date { font-size: 0.7rem; color: var(--bs-secondary-color); }
+    .assistant-history-item.active .assistant-history-date { color: rgba(255, 255, 255, 0.75); }
     .assistant-welcome { color: var(--bs-secondary-color); font-size: 0.9rem; text-align: center; padding: 1.25rem 0.5rem; }
 </style>
 
@@ -46,6 +51,9 @@
             <span id="assistantStatusBadge" class="badge bg-secondary bg-opacity-10 text-secondary">Checking…</span>
         </h5>
         <div class="d-flex align-items-center gap-1">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="assistantHistoryToggle" title="Chat history" aria-label="Chat history" aria-expanded="false" aria-controls="assistantHistoryPanel">
+                <i class="bi bi-clock-history"></i>
+            </button>
             <button type="button" class="btn btn-sm btn-outline-secondary" id="assistantNew" title="New chat" aria-label="New chat">
                 <i class="bi bi-plus-lg"></i>
             </button>
@@ -54,6 +62,10 @@
             </button>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
         </div>
+    </div>
+    <div id="assistantHistoryPanel" class="border-bottom d-none">
+        <div class="px-3 pt-2 pb-1 small text-muted">Recent chats</div>
+        <div id="assistantHistoryList" class="list-group list-group-flush assistant-history-list" role="list" aria-label="Recent chats"></div>
     </div>
     <div class="offcanvas-body d-flex flex-column p-0">
         <div id="assistantUnavailable" class="alert alert-secondary m-3 d-none small" role="status"></div>

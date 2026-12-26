@@ -12,6 +12,9 @@
     var stopBtn = document.getElementById('assistantStop');
     var newBtn = document.getElementById('assistantNew');
     var deleteBtn = document.getElementById('assistantDelete');
+    var historyToggle = document.getElementById('assistantHistoryToggle');
+    var historyPanel = document.getElementById('assistantHistoryPanel');
+    var historyList = document.getElementById('assistantHistoryList');
     var errorBox = document.getElementById('assistantError');
     var unavailableBox = document.getElementById('assistantUnavailable');
     var statusBadge = document.getElementById('assistantStatusBadge');
@@ -172,6 +175,124 @@
         try { sessionStorage.removeItem(storageKey); } catch (e) { /* ignore */ }
         toolCards = new Map();
         addWelcome();
+        refreshHistoryList();
+    }
+
+    function formatHistoryDate(value) {
+        try {
+            var date = new Date(value);
+            if (isNaN(date.getTime())) return '';
+            return date.toLocaleString();
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function refreshHistoryList() {
+        if (!historyList) return Promise.resolve();
+        return fetch('/gui/assistant/conversations', {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {'Accept': 'application/json'}
+        }).then(function (res) {
+            if (!res.ok) throw new Error('Could not load chat history');
+            return res.json();
+        }).then(function (data) {
+            var conversations = (data && data.conversations) || [];
+            historyList.textContent = '';
+            if (!conversations.length) {
+                var empty = document.createElement('div');
+                empty.className = 'text-muted small p-3';
+                empty.textContent = 'No saved conversations yet.';
+                historyList.appendChild(empty);
+                return;
+            }
+            conversations.forEach(function (conversation) {
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'list-group-item list-group-item-action assistant-history-item';
+                if (conversation.id === conversationId) button.classList.add('active');
+                var title = document.createElement('div');
+                title.className = 'assistant-history-title';
+                title.textContent = conversation.title || 'New chat';
+                button.title = title.textContent;
+                button.appendChild(title);
+                var date = document.createElement('div');
+                date.className = 'assistant-history-date';
+                date.textContent = formatHistoryDate(conversation.updated_at);
+                button.appendChild(date);
+                button.addEventListener('click', function () {
+                    openConversation(conversation.id);
+                });
+                historyList.appendChild(button);
+            });
+        }).catch(function () {
+            historyList.textContent = '';
+            var error = document.createElement('div');
+            error.className = 'text-muted small p-3';
+            error.textContent = 'Could not load chat history.';
+            historyList.appendChild(error);
+        });
+    }
+
+    function renderConversation(data) {
+        messagesEl.textContent = '';
+        toolCards = new Map();
+        (data.messages || []).forEach(function (message) {
+            if (message.role === 'user') {
+                addUserBubble(message.content || '');
+                return;
+            }
+            var state = addAssistantBubble();
+            state.raw = message.content || '';
+            var calls = message.tool_calls || [];
+            for (var i = 0; i < calls.length; i++) {
+                ensureToolCard(state, calls[i].id, calls[i].name, calls[i].status === 'done' ? 'done' : (calls[i].status === 'error' ? 'failed' : ''));
+                if (calls[i].status) markToolCard(calls[i].id, calls[i].name, calls[i].status === 'done');
+            }
+            if (message.content_html) {
+                state.answer.innerHTML = message.content_html;
+            } else {
+                state.answer.textContent = state.raw;
+            }
+        });
+        if (!messagesEl.children.length) addWelcome();
+        scrollMessages();
+    }
+
+    function openConversation(id) {
+        if (sending) return;
+        showError('');
+        fetch('/gui/assistant/conversations/' + encodeURIComponent(id), {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {'Accept': 'application/json'}
+        }).then(function (res) {
+            if (res.status === 404) {
+                if (id === conversationId) {
+                    conversationId = null;
+                    try { sessionStorage.removeItem(storageKey); } catch (e) { /* ignore */ }
+                }
+                return null;
+            }
+            if (!res.ok) throw new Error('Could not load conversation');
+            return res.json();
+        }).then(function (data) {
+            if (!data) {
+                refreshHistoryList();
+                return;
+            }
+            conversationId = data.id;
+            historyLoaded = true;
+            try { sessionStorage.setItem(storageKey, conversationId); } catch (e) { /* ignore */ }
+            renderConversation(data);
+            if (historyPanel) historyPanel.classList.add('d-none');
+            if (historyToggle) historyToggle.setAttribute('aria-expanded', 'false');
+            refreshHistoryList();
+            if (input) input.focus();
+        }).catch(function (err) {
+            showError(err && err.message ? err.message : 'Could not load conversation');
+        });
     }
 
     function ensureConversation() {
@@ -359,6 +480,7 @@
             if (stopTimer) { clearTimeout(stopTimer); stopTimer = null; }
             abortController = null;
             stopRequested = false;
+            refreshHistoryList();
         });
     }
 
@@ -385,28 +507,8 @@
         }).then(function (data) {
             if (!data) return;
             conversationId = data.id;
-            messagesEl.textContent = '';
-            toolCards = new Map();
-            (data.messages || []).forEach(function (message) {
-                if (message.role === 'user') {
-                    addUserBubble(message.content || '');
-                    return;
-                }
-                var state = addAssistantBubble();
-                state.raw = message.content || '';
-                var calls = message.tool_calls || [];
-                for (var i = 0; i < calls.length; i++) {
-                    ensureToolCard(state, calls[i].id, calls[i].name, calls[i].status === 'done' ? 'done' : (calls[i].status === 'error' ? 'failed' : ''));
-                    if (calls[i].status) markToolCard(calls[i].id, calls[i].name, calls[i].status === 'done');
-                }
-                if (message.content_html) {
-                    state.answer.innerHTML = message.content_html;
-                } else {
-                    state.answer.textContent = state.raw;
-                }
-            });
-            if (!messagesEl.children.length) addWelcome();
-            scrollMessages();
+            renderConversation(data);
+            refreshHistoryList();
         }).catch(function () {
             addWelcome();
         });
@@ -446,6 +548,13 @@
         });
     }
     if (stopBtn) stopBtn.addEventListener('click', stopAssistant);
+    if (historyToggle) historyToggle.addEventListener('click', function () {
+        if (!historyPanel) return;
+        var showing = historyPanel.classList.contains('d-none');
+        historyPanel.classList.toggle('d-none', !showing);
+        historyToggle.setAttribute('aria-expanded', showing ? 'true' : 'false');
+        if (showing) refreshHistoryList();
+    });
     if (newBtn) newBtn.addEventListener('click', function () {
         if (sending) return;
         showError('');
@@ -462,6 +571,7 @@
                     loadStoredConversation();
                 }
             });
+            refreshHistoryList();
             if (!messagesEl.children.length) addWelcome();
         });
     }

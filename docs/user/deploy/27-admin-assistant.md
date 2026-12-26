@@ -229,6 +229,9 @@ validation produce no mutation/audit entry.
 Every authenticated admin page (except the login page) renders a bottom-right **AI**
 launcher. It opens an offcanvas panel with:
 
+- a **720px default width** (bounded by the viewport); drag the left edge (mouse/touch, or
+  focus the separator and use Left/Right arrows) to resize, **Minimize** hides the panel,
+  **Maximize/Restore** toggles full-screen, and the chosen width is remembered in the browser.
 - streaming assistant replies (raw text streams as it arrives; safe Markdown formatting is
   applied when the turn completes),
 - **Stop** (cancels the in-flight provider call/turn; a stopped turn is not saved as a

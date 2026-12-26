@@ -13,6 +13,8 @@
     var newBtn = document.getElementById('assistantNew');
     var deleteBtn = document.getElementById('assistantDelete');
     var historyToggle = document.getElementById('assistantHistoryToggle');
+    var maximizeBtn = document.getElementById('assistantMaximize');
+    var resizeHandle = document.getElementById('assistantResizeHandle');
     var historyPanel = document.getElementById('assistantHistoryPanel');
     var historyList = document.getElementById('assistantHistoryList');
     var errorBox = document.getElementById('assistantError');
@@ -21,6 +23,8 @@
     var statusBadge = document.getElementById('assistantStatusBadge');
 
     var storageKey = 'authapi.assistant.conversation';
+    var widthKey = 'authapi.assistant.width';
+    var minPanelWidth = 360;
     var conversationId = null;
     var status = {available: false, reason: 'Checking assistant availability…'};
     var sending = false;
@@ -29,6 +33,93 @@
     var stopRequested = false;
     var toolCards = new Map();
     var historyLoaded = false;
+
+    function clampPanelWidth(width) {
+        var max = Math.max(minPanelWidth, window.innerWidth);
+        return Math.min(Math.max(width, minPanelWidth), max);
+    }
+
+    function setPanelWidth(width, persist) {
+        var clamped = clampPanelWidth(width);
+        panel.style.width = clamped + 'px';
+        if (persist) {
+            try { localStorage.setItem(widthKey, String(Math.round(clamped))); } catch (e) { /* ignore */ }
+        }
+        return clamped;
+    }
+
+    function restorePanelWidth() {
+        if (panel.classList.contains('assistant-maximized')) return;
+        var stored = 0;
+        try { stored = parseInt(localStorage.getItem(widthKey) || '', 10); } catch (e) { stored = 0; }
+        if (stored > 0) setPanelWidth(stored, false);
+    }
+
+    function setMaximized(on) {
+        panel.classList.toggle('assistant-maximized', !!on);
+        if (maximizeBtn) {
+            maximizeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            maximizeBtn.title = on ? 'Restore assistant size' : 'Maximize assistant';
+            maximizeBtn.setAttribute('aria-label', maximizeBtn.title);
+            var icon = maximizeBtn.querySelector('i');
+            if (icon) icon.className = on ? 'bi bi-fullscreen-exit' : 'bi bi-arrows-fullscreen';
+        }
+        if (!on) restorePanelWidth();
+    }
+
+    function setupPanelResize() {
+        if (!panel || !resizeHandle) return;
+        restorePanelWidth();
+        if (maximizeBtn) maximizeBtn.addEventListener('click', function () {
+            setMaximized(!panel.classList.contains('assistant-maximized'));
+        });
+        var resizing = false;
+        var startX = 0;
+        var startWidth = 0;
+        function begin(event) {
+            if (panel.classList.contains('assistant-maximized')) setMaximized(false);
+            resizing = true;
+            startX = event.clientX;
+            startWidth = panel.getBoundingClientRect().width;
+            resizeHandle.classList.add('active');
+            document.body.classList.add('assistant-resizing');
+            if (resizeHandle.setPointerCapture) {
+                try { resizeHandle.setPointerCapture(event.pointerId); } catch (e) { /* ignore */ }
+            }
+            event.preventDefault();
+        }
+        function move(event) {
+            if (!resizing) return;
+            setPanelWidth(startWidth + (startX - event.clientX), false);
+        }
+        function end(event) {
+            if (!resizing) return;
+            resizing = false;
+            resizeHandle.classList.remove('active');
+            document.body.classList.remove('assistant-resizing');
+            if (event && resizeHandle.releasePointerCapture && resizeHandle.hasPointerCapture) {
+                try { if (resizeHandle.hasPointerCapture(event.pointerId)) resizeHandle.releasePointerCapture(event.pointerId); } catch (e) { /* ignore */ }
+            }
+            var finalWidth = panel.getBoundingClientRect().width;
+            setPanelWidth(finalWidth, true);
+        }
+        resizeHandle.addEventListener('pointerdown', begin);
+        resizeHandle.addEventListener('pointermove', move);
+        resizeHandle.addEventListener('pointerup', end);
+        resizeHandle.addEventListener('pointercancel', end);
+        resizeHandle.addEventListener('keydown', function (event) {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            event.preventDefault();
+            if (panel.classList.contains('assistant-maximized')) setMaximized(false);
+            var delta = event.key === 'ArrowLeft' ? 24 : -24;
+            setPanelWidth(panel.getBoundingClientRect().width + delta, true);
+        });
+        window.addEventListener('resize', function () {
+            if (panel.classList.contains('assistant-maximized')) return;
+            var current = panel.getBoundingClientRect().width;
+            if (current > window.innerWidth) setPanelWidth(window.innerWidth, true);
+        });
+    }
 
     function csrfToken() {
         var meta = document.querySelector('meta[name="csrf-token"]');
@@ -704,6 +795,7 @@
             if (!messagesEl.children.length) addWelcome();
         });
     }
+    setupPanelResize();
     refreshStatus();
     addWelcome();
 })();

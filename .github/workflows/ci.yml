@@ -42,7 +42,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: "1.23"
+          go-version: "1.26"
 
       - name: Cache Go modules
         uses: actions/cache@v3
@@ -95,7 +95,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: "1.23"
+          go-version: "1.26"
 
       - name: Build application
         run: go build -v ./cmd/api
@@ -125,7 +125,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: "1.23"
+          go-version: "1.26"
 
       - name: Run Gosec Security Scanner
         run: |
@@ -150,7 +150,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: "1.23"
+          go-version: "1.26"
 
       - name: Regenerate the spec from handler annotations
         run: make swag-init
@@ -214,7 +214,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: "1.23"
+          go-version: "1.26"
 
       - name: Build the API
         run: go build -o /tmp/auth-api ./cmd/api
@@ -257,7 +257,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: "1.23"
+          go-version: "1.26"
 
       - name: Vet, test and build the SDK
         working-directory: sdk/go

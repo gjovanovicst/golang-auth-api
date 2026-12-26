@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-26
+
+### Security
+- **Dependency security update and Go 1.26 toolchain** — upgrades `golang.org/x/net` to v0.64.0 (Go 1.26), `golang.org/x/text` to v0.44.0, `github.com/jackc/pgx/v5` to v5.9.2, and the matching `x/crypto`/`x/sys`/`x/term`/`x/tools`/`x/sync`/`puddle` versions. This clears all 8 reachable `govulncheck` findings reported for v1.3.1 (HTTP/2 server DoS/panic family, x/text panic and infinite loop, pgx SQL injection via dollar-quoted literals); `govulncheck ./...` now reports 0 affected vulnerabilities. The Docker builder, CI and README now require Go 1.26. No API, configuration or database schema changes.
+
 ## [1.3.1] - 2026-12-26
 
 ### Security

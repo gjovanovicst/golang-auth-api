@@ -16,6 +16,13 @@ This document tracks all breaking changes in the Authentication API, providing c
 
 ---
 
+## 1.3.2 — Go 1.26 / dependency security update
+
+- **Building from source requires Go 1.26 or newer.** The release raises the module's
+  minimum Go version to 1.26 to use the patched `golang.org/x/net`, `golang.org/x/text` and
+  `pgx` versions. Pre-built images and archives are unaffected for API consumers; there are
+  no API, configuration or schema changes. See [v1.3.2 release notes](releases/v1.3.2.md).
+
 ## Unreleased security hotfix (1.3.1)
 
 - **DB-backed API keys now enforce scopes.** Admin and app keys created through the GUI/API

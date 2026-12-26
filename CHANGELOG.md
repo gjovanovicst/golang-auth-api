@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-26
+
 ### Security
 - **Security hotfix for four authorization/client-IP issues** (reported by Adam Palmer, CWA Security — @adam-palmer1):
   - **OIDC consent binding:** `POST /oidc/{app_id}/authorize` no longer trusts a posted `user_id`; the signed consent token carries the authenticated user only after login/existing session and is bound to the app. Anonymous tokens or mismatched user ids cannot issue codes.

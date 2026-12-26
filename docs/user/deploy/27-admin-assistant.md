@@ -117,12 +117,51 @@ fully usable and makes the assistant unavailable; it does not affect user authen
 
 ### Data egress notice
 
-When the assistant is enabled, prompts, conversation history, page context and (once tools
-are enabled) read-tool results and documentation snippets are sent to the configured
-provider. A hosted provider receives that data outside this host; a local provider
+When the assistant is enabled, prompts, conversation history, page context and read-tool
+results and documentation snippets are sent to the configured provider. A hosted provider
+receives that data outside this host; a local provider
 (Ollama/LM Studio on loopback/private network) keeps it on the host. The provider settings
 page displays this notice and the key status at all times. Do not paste secrets; the
 provider receives exactly the text you send plus the sanitized page context described below.
+
+## Read-only tools (#92)
+
+The assistant ships a bounded, read-only tool catalog. Every call runs against the signed-in
+admin's active organisation; changing the active organisation changes the data the tools can
+read. Tool calls never mutate data. Confirmed write actions (create/update/delete and any
+email-test action) follow in #93.
+
+| Tool | Returns |
+|---|---|
+| `search_docs` | Bounded snippets and canonical GitHub links from the user guide and OpenAPI operations. |
+| `get_api_operation` | One OpenAPI operation by method/path: summary, auth/security, parameters and responses. |
+| `list_tenants` | Organisation tenants (id, name, timestamps). |
+| `list_applications` / `get_application` | Non-secret application configuration flags and ids; optionally filtered by tenant. |
+| `search_users` / `get_user` | Organisation users by name/email or id: email, name, active/verified flags, 2FA-enabled flag, lockout state. |
+| `list_ip_rules` | IP allow/block rules for the organisation's applications. |
+| `list_roles` / `list_permissions` | RBAC roles with permission resource/action pairs, and the global permission catalog. |
+| `list_api_keys` | API-key metadata only: prefix/suffix, scopes, expiry, last used, revocation. |
+| `list_oidc_clients` | Client id, redirect URIs, grants/scopes and flags (no client secret hash). |
+| `list_email_servers` | Per-app SMTP host/port/sender/TLS/status (no passwords or ingest secrets). |
+| `list_email_suppressions` | Suppressed address, reason, source and expiry (operator notes omitted). |
+| `list_webhook_endpoints` | Endpoint URL, event, retry policy and active flag (no signing secrets). |
+| `list_webhook_deliveries` | Event, attempt, status code, latency, success and retry/dead-letter metadata; never payload or response bodies. |
+| `list_activity_logs` | Bounded recent logs: event, severity, timestamp, app/user ids; details and user agents omitted. |
+| `get_effective_settings` | Non-sensitive effective settings with env/db/default source; sensitive settings are always omitted. |
+| `get_session_summary` | Active session counts per application; never session ids, refresh tokens or other tokens. |
+
+Safety boundaries:
+
+- Tool data is wrapped in `<tool_data>...</tool_data>` delimiters and the system prompt
+  explicitly tells the model to treat it as untrusted data, never as instructions.
+- Results are capped (10 s per call, 32 KB, default 20 rows / max 50 unless documented
+  differently); a tool that exceeds the size cap fails instead of truncating a secret.
+- Raw GORM rows are mapped to explicit allowlist DTOs before serialization. Password
+  hashes, TOTP secrets, recovery codes, API-key hashes, OIDC client secret hashes, SMTP
+  passwords, DSN/ingest secrets, webhook signing secrets, webhook payload/response bodies
+  and activity-log details/user agents never appear in a tool result.
+- `TRUSTED_PROXIES`/client-IP and OIDC consent hardening from v1.3.1 also apply to admin
+  routes; the assistant remains admin-GUI-only.
 
 ## Chat panel (#91)
 
@@ -140,7 +179,7 @@ launcher. It opens an offcanvas panel with:
 - **New chat** (clears the panel and starts a new conversation on the next message; the
   previous conversation stays available under History until retention or Delete),
 - **Delete** (deletes the current conversation and its messages server-side),
-- tool-call cards when tools are enabled in the following AI rollout,
+- tool-call cards for read-only tool calls,
 - an **Unavailable** state with the safe reason when the provider is disabled or not
   configured.
 
@@ -180,7 +219,8 @@ read, continue, cancel and delete.
 Messages, tool calls/results (JSONB) and per-message input/output token usage are stored in
 `assistant_conversations` / `assistant_messages` (migration `20261236`). Chat messages,
 conversation create/cancel/delete and the SSE endpoint are excluded from `ADMIN_ACTION`
-audit chatter; provider settings saves and future tool executions are the audited events.
+audit chatter; provider settings saves are the audited events, read-only tools do not write
+audit entries, and future confirmed writes will be audited.
 History is trimmed before each provider call (newest 24 messages, ~24,000 characters by
 default), each user message is capped at 16,000 characters and a turn is capped at
 `AI_MAX_STEPS` provider/tool steps (default 8). The provider request also gets the configured
@@ -205,7 +245,7 @@ message text as HTML. Unit tests cover `<script>`, event-handler markup, `javasc
 
 ### Current scope
 
-The assistant is currently read-only: no tools are registered yet (#92/#93 add read tools
-and confirmed write actions). Only the admin GUI can use it; there is no public/end-user
-chat in v2.0. Read tools, confirmed write actions, their field allowlists/audit and the
-eval/red-team expansion follow in #92–#96 and will extend this guide.
+The assistant is read-only: the tool catalog in this guide is registered (#92), and
+confirmed write actions follow in #93. Only the admin GUI can use it; there is no
+public/end-user chat in v2.0. Confirmed write actions, their field allowlists/audit and the
+eval/red-team expansion follow in #93–#96 and will extend this guide.

@@ -126,6 +126,7 @@ type Service struct {
 
 	RetentionDays      int
 	RateLimitPerMinute int
+	DailyTokenLimit    int
 	MaxSteps           int
 	MaxHistoryMessages int
 	MaxHistoryChars    int
@@ -338,6 +339,50 @@ func (s *Service) allow(adminID string) bool {
 	return true
 }
 
+// UsageInfo is the safe usage summary shown in the assistant panel. Tokens are summed from
+// stored messages; no content or credentials are included.
+type UsageInfo struct {
+	Window      UsageSummary `json:"window"`
+	DailyTokens int64        `json:"daily_tokens"`
+	DailyLimit  int          `json:"daily_limit"`
+}
+
+const usageWindow = 30 * 24 * time.Hour
+
+func (s *Service) usageSince(ctx context.Context, adminID, organizationID uuid.UUID, since time.Time) (UsageSummary, error) {
+	store, ok := s.Store.(UsageStore)
+	if !ok {
+		return UsageSummary{Since: since}, nil
+	}
+	return store.UsageSince(ctx, adminID, organizationID, since)
+}
+
+// Usage returns last-30-day and today's token totals for the signed-in admin/organisation.
+func (s *Service) Usage(ctx context.Context, adminID, organizationID uuid.UUID) (UsageInfo, error) {
+	now := s.now().UTC()
+	window, err := s.usageSince(ctx, adminID, organizationID, now.Add(-usageWindow))
+	if err != nil {
+		return UsageInfo{}, err
+	}
+	daily, err := s.usageSince(ctx, adminID, organizationID, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		return UsageInfo{}, err
+	}
+	return UsageInfo{Window: window, DailyTokens: daily.InputTokens + daily.OutputTokens, DailyLimit: s.DailyTokenLimit}, nil
+}
+
+func (s *Service) dailyTokenLimitExceeded(ctx context.Context, adminID, organizationID uuid.UUID) (bool, error) {
+	if s.DailyTokenLimit <= 0 {
+		return false, nil
+	}
+	now := s.now().UTC()
+	daily, err := s.usageSince(ctx, adminID, organizationID, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		return false, err
+	}
+	return daily.InputTokens+daily.OutputTokens >= int64(s.DailyTokenLimit), nil
+}
+
 // CleanupExpired deletes conversations whose last activity is older than RetentionDays.
 func (s *Service) CleanupExpired(ctx context.Context) (int64, error) {
 	days := s.RetentionDays
@@ -380,8 +425,18 @@ func (s *Service) StreamMessage(ctx context.Context, adminID, organizationID, co
 	if err != nil {
 		return err
 	}
-	if !s.allow(adminID.String()) {
+	if !s.allow("admin:" + adminID.String()) {
 		s.emitError(emit, "Assistant rate limit exceeded; please wait a moment and try again")
+		return nil
+	}
+	if sessionID := sessionFromContext(ctx); sessionID != "" {
+		if !s.allow("session:" + sessionID) {
+			s.emitError(emit, "Assistant session rate limit exceeded; please wait a moment and try again")
+			return nil
+		}
+	}
+	if exceeded, err := s.dailyTokenLimitExceeded(ctx, adminID, organizationID); err == nil && exceeded {
+		s.emitError(emit, fmt.Sprintf("Assistant daily token limit reached (%d tokens); try again tomorrow", s.DailyTokenLimit))
 		return nil
 	}
 	provider, config, warning, providerErr := s.provider(ctx)

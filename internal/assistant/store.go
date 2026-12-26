@@ -130,6 +130,33 @@ func (s *GormStore) DeleteExpired(ctx context.Context, before time.Time) (int64,
 	return removed, err
 }
 
+// UsageSummary is aggregated assistant token usage for one admin in one organisation.
+type UsageSummary struct {
+	InputTokens  int64     `json:"input_tokens"`
+	OutputTokens int64     `json:"output_tokens"`
+	Messages     int64     `json:"messages"`
+	Since        time.Time `json:"since"`
+}
+
+// UsageStore is implemented by stores that can aggregate token usage (GormStore in
+// production). Service.Usage falls back to zero when a test store does not implement it.
+type UsageStore interface {
+	UsageSince(ctx context.Context, adminID, organizationID uuid.UUID, since time.Time) (UsageSummary, error)
+}
+
+// UsageSince returns token totals for messages in the admin's conversations in the
+// organisation at or after since. It never returns message content.
+func (s *GormStore) UsageSince(ctx context.Context, adminID, organizationID uuid.UUID, since time.Time) (UsageSummary, error) {
+	var summary UsageSummary
+	err := s.DB.WithContext(ctx).Model(&models.AssistantMessage{}).
+		Joins("JOIN assistant_conversations ON assistant_conversations.id = assistant_messages.conversation_id").
+		Where("assistant_conversations.admin_id = ? AND assistant_conversations.organization_id = ? AND assistant_messages.created_at >= ?", adminID, organizationID, since).
+		Select("COALESCE(SUM(assistant_messages.input_tokens),0) AS input_tokens, COALESCE(SUM(assistant_messages.output_tokens),0) AS output_tokens, COUNT(assistant_messages.id) AS messages").
+		Scan(&summary).Error
+	summary.Since = since
+	return summary, err
+}
+
 // IsNotFound reports whether err is a GORM not-found error.
 func IsNotFound(err error) bool {
 	return errors.Is(err, gorm.ErrRecordNotFound)

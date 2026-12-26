@@ -17,6 +17,7 @@
     var historyList = document.getElementById('assistantHistoryList');
     var errorBox = document.getElementById('assistantError');
     var unavailableBox = document.getElementById('assistantUnavailable');
+    var usageEl = document.getElementById('assistantUsage');
     var statusBadge = document.getElementById('assistantStatusBadge');
 
     var storageKey = 'authapi.assistant.conversation';
@@ -223,6 +224,26 @@
         });
     }
 
+    function refreshUsage() {
+        if (!usageEl) return;
+        fetch('/gui/assistant/usage', {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {'Accept': 'application/json'}
+        }).then(function (res) {
+            if (!res.ok) throw new Error('usage');
+            return res.json();
+        }).then(function (data) {
+            if (!data) return;
+            var w = data.window || {};
+            var text = 'Usage (30 days): ' + (w.input_tokens || 0) + ' in / ' + (w.output_tokens || 0) + ' out tokens';
+            text += ' · today: ' + (data.daily_tokens || 0);
+            if (data.daily_limit > 0) text += ' / ' + data.daily_limit;
+            usageEl.textContent = text;
+            usageEl.classList.remove('d-none');
+        }).catch(function () { /* usage is non-critical */ });
+    }
+
     function updateControls() {
         var unavailable = !status.available;
         if (statusBadge) {
@@ -265,6 +286,7 @@
         }).then(function (data) {
             status = data || {available: false, reason: 'AI assistant is not available'};
             updateControls();
+            refreshUsage();
             return status;
         }).catch(function () {
             status = {available: false, reason: 'Could not check assistant availability.'};
@@ -453,6 +475,7 @@
             if (stopTimer) { clearTimeout(stopTimer); stopTimer = null; }
             setBusy(false);
             scrollMessages();
+            refreshUsage();
         } else if (ev.type === 'error') {
             var message = ev.error || 'Assistant request failed';
             if (!state.raw) state.answer.textContent = message;

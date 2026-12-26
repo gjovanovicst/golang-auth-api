@@ -19,7 +19,8 @@ This document tracks all breaking changes in the Authentication API, providing c
 ## Unreleased security hardening
 
 - **DB-backed API keys now enforce scopes.** Admin and app keys created through the GUI/API
-  are checked against the route resource scope on every `/admin/*` and `/app/:id/*` request.
+  are checked against the route resource scope on every `/admin/*` and `/app/:id/*` request,
+  plus the admin `/metrics` endpoint (`metrics:read`, `admin:read` or `*`).
   Keys with an empty scope list are denied (previously they had full access because no
   route called the scope checker); use explicit scopes such as `users:read,tenants:write`
   or `*` for unrestricted access. The static `ADMIN_API_KEY` environment key is unchanged

@@ -339,7 +339,7 @@ environment key remains unrestricted by design.
 
 | Key type | Scope resources |
 |---|---|
-| Admin | `logs`, `organizations`, `teams`, `scim`, `tenants`, `apps`, `email`, `rbac`, `webhooks`, `users`, `ip-rules`, `oauth`, `oidc` |
+| Admin | `logs`, `organizations`, `teams`, `scim`, `tenants`, `apps`, `email`, `rbac`, `webhooks`, `users`, `ip-rules`, `oauth`, `oidc`, `metrics` |
 | App | `email`, `webhooks` |
 
 Examples: `users:read`, `tenants:write`, `apps:read,email:write`, `rbac:*`, `*`.

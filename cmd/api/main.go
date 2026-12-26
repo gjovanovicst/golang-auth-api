@@ -557,6 +557,7 @@ func main() {
 
 	// Metrics endpoint (Admin API Key required — prevents exposing internal telemetry)
 	metricsGroup := r.Group("", middleware.AdminAuthMiddleware(adminRepo))
+	metricsGroup.Use(middleware.AdminMetricsScopeMiddleware())
 	{
 		metricsGroup.GET("/metrics", healthHandler.Metrics)
 	}

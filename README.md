@@ -100,6 +100,7 @@ For detailed setup instructions, see [Getting Started](docs/getting-started.md).
 | **[API Endpoints](docs/api-endpoints.md)** | Full endpoint reference and auth flows |
 | **[Multi-Tenancy](docs/multi-tenancy.md)** | Tenant/app management and data isolation |
 | **[Admin GUI](docs/admin-gui.md)** | Built-in admin panel setup and usage |
+| **[AI Assistant](docs/user/deploy/27-admin-assistant.md)** | Provider setup, read/write tools, confirmation/audit, privacy and testing |
 | **[Activity Logging](docs/activity-logging.md)** | Smart logging, anomaly detection, retention |
 | **[Database Migrations](docs/database-migrations.md)** | Migration system and commands |
 | **[Testing](docs/testing.md)** | Running tests and coverage |

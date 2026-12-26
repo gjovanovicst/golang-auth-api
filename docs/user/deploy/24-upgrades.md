@@ -22,6 +22,51 @@ After the restart, sign in to *Webhooks → Deliveries* and check that the list 
 (it now filters by status) and open *Email Servers → Suppressed addresses* once to
 confirm the new page renders.
 
+## Upgrading to 2.0.0 — organisation layer
+
+2.0.0 is a breaking identity/tenancy release: organisations sit above tenants and
+applications, end-user identity becomes organisation-level, and admins can be scoped to
+organisations. Read `docs/BREAKING_CHANGES.md` and the migration notes in
+[22-migrations.md](22-migrations.md) first. The design is in
+[design/v2-tenancy.md](../../design/v2-tenancy.md); `20261231` is not an online migration.
+
+### Required maintenance window
+
+1. Announce the window and take a **verified backup**; do a restore drill if the deployment
+   has not tested one recently ([Backups](23-backups.md)).
+2. Stop the API (and any other writer). Do not run the identity migration while the old
+   binary is serving traffic.
+3. Apply all pending migrations in order with `make migrate-up`; the critical sequence is
+   `20261227`–`20261231`:
+   - `20261227` creates organisations, maps every existing tenant to one (the default tenant
+     keeps the deterministic default organisation id), makes existing admins super-admins
+     and creates admin org memberships;
+   - `20261228` adds the optional organisation scope to admin API keys;
+   - `20261229` creates organisation teams and team role grants;
+   - `20261230` backfills user organisation/memberships and the alias table;
+   - `20261231` merges duplicate users per organisation/email, moves credentials/grants,
+     forces a reset when merged password hashes differ, copies 2FA when the canonical row
+     has none, drops `users.app_id` and invalidates old user sessions (users must sign in
+     again). `20261232`–`20261237` are the subsequent additive org-log/SCIM/AI migrations
+     and can be applied by the same `make migrate-up`.
+4. Start the **2.0.0** binary and watch the boot log. Existing admin sessions remain valid;
+   existing global admin API keys remain global, app keys keep their application scope.
+5. Verify: default organisation exists; the org switcher works; a v1.3 tenant and its
+   application ids are unchanged; an org admin gets 404/403 outside their organisation;
+   a user logs in after the session reset; `/profile/export` includes `organization_id`;
+   admin API `X-Organization-ID` conflicts return 400 and cross-org ids return 404.
+6. Keep the pre-upgrade dump until the deployment has been stable for the retention window.
+
+### Rollback
+
+After `20261231` has merged rows, the only supported rollback is **restore the verified
+pre-migration backup and deploy the previous 1.3.x binary**. The
+`20261231_org_user_identity_rollback.sql` script deliberately refuses to run; do not try to
+run it against a partially migrated/merged database. Before the identity switch (only
+`20261227`–`20261230` applied, no v2 write traffic), the additive rollback scripts can be
+run in reverse order, and the migration fixture/rollback tests are in
+`internal/database/tenancy_migration_test.go`.
+
 ## Before you upgrade
 
 1. Read the release notes and

@@ -167,13 +167,13 @@ func (h *Handler) Authorize(c *gin.Context) {
 
 	// Build a short-lived consent token that encodes the full auth request so
 	// the POST handler can reconstruct it without storing state server-side.
-	consentToken := h.buildConsentToken(app.ID, req)
-
-	// Check if the session cookie has an authenticated user
+	// It is bound to the authenticated user only after a successful login (or an
+	// existing OIDC session); anonymous login-page tokens have no user binding.
 	userID := h.sessionUserID(c, app.ID.String())
 	uiThemeOverride := c.Query("ui_theme")
 	theme, primaryColor := clientThemeWithOverride(client, app, uiThemeOverride)
 	if userID == "" {
+		consentToken := h.buildConsentToken(app.ID, req, "")
 		// Not logged in — render the OIDC login page
 		c.HTML(http.StatusOK, "oidc_login", gin.H{
 			"AppID":        app.ID.String(),
@@ -204,10 +204,12 @@ func (h *Handler) Authorize(c *gin.Context) {
 			c.Redirect(http.StatusFound, redirectURL)
 			return
 		}
+		consentToken := h.buildConsentToken(app.ID, req, userID)
 		h.issueCodeAndRedirect(c, app, client, userID, req, consentToken)
 		return
 	}
 
+	consentToken := h.buildConsentToken(app.ID, req, userID)
 	c.HTML(http.StatusOK, "oidc_consent", gin.H{
 		"AppID":        app.ID.String(),
 		"AppName":      app.Name,
@@ -215,7 +217,6 @@ func (h *Handler) Authorize(c *gin.Context) {
 		"ClientLogo":   client.LogoURL,
 		"ConsentToken": consentToken,
 		"Scopes":       scopes,
-		"UserID":       userID,
 		"Theme":        theme,
 		"PrimaryColor": primaryColor,
 	})
@@ -243,11 +244,12 @@ func (h *Handler) AuthorizeSubmit(c *gin.Context) {
 		return
 	}
 
-	origReq, err := h.parseConsentToken(req.ConsentToken)
-	if err != nil {
+	origState, err := h.parseConsentToken(req.ConsentToken)
+	if err != nil || origState.AppID != app.ID.String() {
 		h.renderError(c, app, "invalid or expired session token")
 		return
 	}
+	origReq := &origState.Request
 
 	client, err := h.Repo.GetClientByClientID(origReq.ClientID)
 	if err != nil {
@@ -297,20 +299,21 @@ func (h *Handler) AuthorizeSubmit(c *gin.Context) {
 			return
 		}
 
-		// Proceed to consent or auto-approve
+		// Proceed to consent or auto-approve. The consent token is bound to the
+		// authenticated user so the consent POST can never choose another user_id.
 		if !client.RequireConsent {
 			h.issueCodeAndRedirectForUser(c, app, client, user.ID.String(), origReq)
 			return
 		}
 		scopes := strings.Fields(origReq.Scope)
+		consentToken := h.buildConsentToken(app.ID, *origReq, user.ID.String())
 		c.HTML(http.StatusOK, "oidc_consent", gin.H{
 			"AppID":        app.ID.String(),
 			"AppName":      app.Name,
 			"ClientName":   client.Name,
 			"ClientLogo":   client.LogoURL,
-			"ConsentToken": req.ConsentToken,
+			"ConsentToken": consentToken,
 			"Scopes":       scopes,
-			"UserID":       user.ID.String(),
 			"Theme":        theme,
 			"PrimaryColor": primaryColor,
 			"UITheme":      postUITheme,
@@ -319,11 +322,20 @@ func (h *Handler) AuthorizeSubmit(c *gin.Context) {
 	}
 
 	// ── Consent form submission ────────────────────────────────────────────
-	userID := c.PostForm("user_id")
 	action := c.PostForm("action")
 
 	if action == "deny" {
 		redirectWithError(c, origReq.RedirectURI, origReq.State, "access_denied", "User denied access")
+		return
+	}
+
+	// The user identity comes only from the signed consent token, which is
+	// issued after a successful login or existing OIDC session. Never read the
+	// user id from the POST form: an anonymous visitor could impersonate any
+	// user without this binding.
+	userID, consentErr := consentUserID(origState, c.PostForm("user_id"))
+	if consentErr != nil {
+		h.renderError(c, app, "invalid or expired consent session; sign in again")
 		return
 	}
 
@@ -1139,10 +1151,30 @@ func clientThemeWithOverride(client *models.OIDCClient, app *models.Application,
 	return theme, primaryColor
 }
 
+type oidcConsentState struct {
+	Request dto.OIDCAuthorizeRequest
+	AppID   string
+	UserID  string
+}
+
+// consentUserID returns the user_id that may be used for a consent approval. The
+// identity must come from the signed token's authenticated-user binding; a posted
+// user_id is only tolerated when it matches that binding and can never add/replace it.
+func consentUserID(state *oidcConsentState, formUserID string) (string, error) {
+	if state == nil || state.UserID == "" {
+		return "", fmt.Errorf("consent session is not authenticated")
+	}
+	if formUserID = strings.TrimSpace(formUserID); formUserID != "" && formUserID != state.UserID {
+		return "", fmt.Errorf("consent user mismatch")
+	}
+	return state.UserID, nil
+}
+
 // buildConsentToken encodes the original authorization request into a signed token
-// stored in a hidden form field. This avoids storing state server-side.
-// Simple implementation: hex-encoded random bytes + base64 of the request params.
-func (h *Handler) buildConsentToken(appID uuid.UUID, req dto.OIDCAuthorizeRequest) string {
+// stored in a hidden form field. When userID is non-empty the token is bound to that
+// authenticated user; consent submission must take the identity from this token and
+// never from a POSTed user_id.
+func (h *Handler) buildConsentToken(appID uuid.UUID, req dto.OIDCAuthorizeRequest, userID string) string {
 	v := url.Values{}
 	v.Set("app_id", appID.String())
 	v.Set("client_id", req.ClientID)
@@ -1152,6 +1184,9 @@ func (h *Handler) buildConsentToken(appID uuid.UUID, req dto.OIDCAuthorizeReques
 	v.Set("nonce", req.Nonce)
 	v.Set("code_challenge", req.CodeChallenge)
 	v.Set("code_challenge_method", req.CodeChallengeMethod)
+	if userID != "" {
+		v.Set("_uid", userID)
+	}
 	// Add a random nonce to prevent replay
 	rnd := make([]byte, 8)
 	_, _ = rand.Read(rnd)
@@ -1165,8 +1200,9 @@ func (h *Handler) buildConsentToken(appID uuid.UUID, req dto.OIDCAuthorizeReques
 	return payload + "." + sig
 }
 
-// parseConsentToken decodes a consent token back to an OIDCAuthorizeRequest.
-func (h *Handler) parseConsentToken(token string) (*dto.OIDCAuthorizeRequest, error) {
+// parseConsentToken verifies and decodes a consent token, returning the auth request
+// plus the app and optional authenticated user binding embedded by the server.
+func (h *Handler) parseConsentToken(token string) (*oidcConsentState, error) {
 	// Split on the last dot: payload.signature
 	dotIdx := strings.LastIndex(token, ".")
 	if dotIdx < 0 {
@@ -1196,15 +1232,20 @@ func (h *Handler) parseConsentToken(token string) (*dto.OIDCAuthorizeRequest, er
 		}
 	}
 
-	return &dto.OIDCAuthorizeRequest{
-		ClientID:            v.Get("client_id"),
-		RedirectURI:         v.Get("redirect_uri"),
-		Scope:               v.Get("scope"),
-		State:               v.Get("state"),
-		Nonce:               v.Get("nonce"),
-		CodeChallenge:       v.Get("code_challenge"),
-		CodeChallengeMethod: v.Get("code_challenge_method"),
-	}, nil
+	state := &oidcConsentState{
+		AppID:  v.Get("app_id"),
+		UserID: v.Get("_uid"),
+		Request: dto.OIDCAuthorizeRequest{
+			ClientID:            v.Get("client_id"),
+			RedirectURI:         v.Get("redirect_uri"),
+			Scope:               v.Get("scope"),
+			State:               v.Get("state"),
+			Nonce:               v.Get("nonce"),
+			CodeChallenge:       v.Get("code_challenge"),
+			CodeChallengeMethod: v.Get("code_challenge_method"),
+		},
+	}
+	return state, nil
 }
 
 // sessionUserID checks the OIDC session cookie for an authenticated user.

@@ -36,7 +36,7 @@
                     <label for="editKeyScopes" class="form-label small text-muted">Scopes <span class="text-muted">(optional)</span></label>
                     <input type="text" class="form-control" id="editKeyScopes" name="scopes"
                            value="{{.Scopes}}" placeholder="e.g. users:read,auth:*">
-                    <div class="form-text">Comma-separated <code>resource:action</code> scopes. Leave blank for unrestricted access. Use <code>resource:*</code> for all actions on a resource.</div>
+                    <div class="form-text">Comma-separated <code>resource:action</code> scopes. Empty scopes deny all API access; use <code>*</code> for unrestricted access. Use <code>resource:*</code> for all actions on a resource.</div>
                 </div>
             </div>
             <div class="mt-3 d-flex gap-2">

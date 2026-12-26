@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"net/http"
@@ -541,6 +543,42 @@ func GUIPasskeyLoginRateLimit() gin.HandlerFunc {
 		Window:           60 * time.Second,
 		LockoutThreshold: 20,
 		LockoutDuration:  15 * time.Minute,
+	})
+}
+
+// guiTwoFATempTokenKey rate-limits the admin GUI 2FA flow by the temporary login token
+// (hashed so an arbitrary form value cannot create unbounded Redis key names), falling
+// back to the client IP when no token is supplied.
+func guiTwoFATempTokenKey(c *gin.Context) string {
+	token := strings.TrimSpace(c.PostForm("temp_token"))
+	if token == "" {
+		return c.ClientIP()
+	}
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+// GUIAdmin2FAVerifyRateLimit limits admin GUI 2FA verification attempts per temporary
+// token. After the limit, the handler invalidates the temporary session; this stops
+// TOTP guessing even when the admin password is known.
+func GUIAdmin2FAVerifyRateLimit() gin.HandlerFunc {
+	return RateLimitMiddleware(RateLimitConfig{
+		KeyPrefix:     "gui:2fa-verify",
+		KeyFunc:       guiTwoFATempTokenKey,
+		MaxAttempts:   5,
+		Window:        10 * time.Minute,
+		UseContextKey: true,
+	})
+}
+
+// GUIAdmin2FAResendRateLimit limits resend requests per temporary token.
+func GUIAdmin2FAResendRateLimit() gin.HandlerFunc {
+	return RateLimitMiddleware(RateLimitConfig{
+		KeyPrefix:     "gui:2fa-resend",
+		KeyFunc:       guiTwoFATempTokenKey,
+		MaxAttempts:   3,
+		Window:        10 * time.Minute,
+		UseContextKey: true,
 	})
 }
 

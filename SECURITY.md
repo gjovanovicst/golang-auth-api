@@ -2,13 +2,14 @@
 
 ## Supported Versions
 
-This project is in pre-release (`1.0.0-alpha.N`), so there are no stable release branches yet.
-Security fixes land on `main` and ship in the next milestone.
+Security fixes land on `main` and in the current minor release line (`1.3.x`). Older
+releases do not receive backports.
 
 | Version | Supported |
 |---------|-----------|
-| `main` (next `1.0.0-alpha.N`) | Yes |
-| Older alpha milestones | No |
+| `main` (next v2.0) | Yes |
+| `1.3.x` | Yes |
+| Older releases | No |
 
 ## Reporting a Vulnerability
 
@@ -54,7 +55,7 @@ Recent advisories are listed on the repository's
 - **Session Management** — Redis-backed sessions with cryptographically random 256-bit session IDs
 - **Cookie Security** — HttpOnly, Secure (in production), SameSite=Strict
 - **CSRF Protection** — Token-based CSRF protection on all mutation endpoints; tokens validated using `crypto/subtle.ConstantTimeCompare` to prevent timing attacks
-- **Rate Limiting** — GUI login rate-limited to 5 attempts per 60 seconds per IP, with hard lockout after 10 attempts for 15 minutes
+- **Rate Limiting** — GUI login rate-limited to 5 attempts per 60 seconds per IP, with hard lockout after 10 attempts for 15 minutes. During login, admin 2FA verification allows 5 requests per temporary login token (a blocked request invalidates the token) and also revokes the temporary token after 5 failed codes per admin account; 2FA email resend allows 3 requests per 10 minutes per temporary token. The temporary login token is single-use on success.
 - **Admin Setup** — Initial admin account created via CLI wizard with masked password input
 
 ### API Security
@@ -71,7 +72,10 @@ Recent advisories are listed on the repository's
   Applications → Rate Limits). The policy is cached per application in Redis and
   invalidated when the application is saved; GUI and OIDC limiters are not overridable.
 - **In-Memory Fallback** — Rate limiting continues to function (per-instance) when Redis is unavailable
-- **API Key Authentication** — SHA-256 hashed API keys for admin and per-application access; raw keys shown once at creation
+- **API Key Authentication** — SHA-256 hashed API keys for admin and per-application access; raw keys shown once at creation. DB-backed admin and app keys enforce resource scopes on every `/admin/*`, `/app/:id/*` and admin `/metrics` route (`resource:read` / `resource:write`, `resource:*`, broad `admin:read`/`admin:write` or `app:read`/`app:write`, or `*`); an empty scope list denies all API access. The static `ADMIN_API_KEY` environment key is unrestricted by design. Scope mapping is covered by a route-inventory test so a new admin/app route without a scope resource fails CI; `/metrics` requires `metrics:read`, `admin:read` or `*`.
+- **Admin 2FA login hardening** — the GUI 2FA verification and resend routes are rate-limited per temporary login token; after the attempt limit the temporary login token is invalidated. The API 2FA verification route is rate-limited per IP.
+- **Client IP / trusted proxies** — `TRUSTED_PROXIES` defaults to empty (trust no proxy), so `X-Forwarded-For`, `X-Real-IP` and similar headers from arbitrary clients are ignored. Rate limits, IP allow/deny rules and audit entries use the Gin resolved client IP (`c.ClientIP()`); only explicitly listed reverse proxy IPs/CIDRs may supply forwarding headers.
+- **OIDC consent binding** — the OIDC consent token is a signed, expiring token that embeds the authenticated user only after a successful login or existing OIDC session; consent submission takes the user from that token (never from a posted `user_id`), and the token's app id must match the endpoint app.
 - **Webhook Secret Encryption** — signing secrets are stored as AES-256-GCM ciphertext (`secret_enc`, key version per row); the plaintext is shown once at creation or rotation and the legacy `secret` column is emptied. The service refuses to start when the key is missing but rows depend on it. The master key itself can be rotated with a versioned keyring (`WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS`) plus `make reencrypt-webhooks` — no endpoint secret has to be handed out again
 - **Input Validation** — All request DTOs validated with struct tags; password fields capped at 128 characters to prevent bcrypt DoS
 - **Error Sanitization** — Internal error details never exposed to API clients
@@ -112,6 +116,13 @@ make security          # gosec static analysis + nancy dependency audit
 make lint              # golangci-lint
 go test -race ./...    # Race condition detection
 ```
+
+`go test ./...` also includes security regression tests for authorization invariants:
+OIDC consent user/app binding, API-key scope enforcement (including a route-inventory test
+over `cmd/api/main.go` that fails when a new `/admin` or `/app` route has no scope mapping),
+admin GUI 2FA attempt limits, and trusted-proxy/client-IP handling. Add a regression test
+alongside every authorization or client-IP fix; a control without a test that fails when
+the control is removed is not considered complete.
 
 ## JWT Secret Requirements
 

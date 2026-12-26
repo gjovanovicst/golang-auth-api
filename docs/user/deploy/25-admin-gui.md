@@ -328,6 +328,26 @@ env  >  database (GUI)  >  default
 If a change in the GUI has no effect, the value is set in the environment. This is by
 design — operators must be able to pin critical values outside the database.
 
+## API key scopes
+
+DB-backed admin and app API keys enforce their `scopes` on every `/admin/*` and
+`/app/:id/*` route (`resource:read` for GET/HEAD, `resource:write` for mutations).
+An **empty scope list denies all API access**; use `*` for unrestricted access,
+`resource:*` for all actions on one resource, or the broad `admin:read`/`admin:write`
+(admin keys) and `app:read`/`app:write` (app keys) scopes. The static `ADMIN_API_KEY`
+environment key remains unrestricted by design.
+
+| Key type | Scope resources |
+|---|---|
+| Admin | `logs`, `organizations`, `teams`, `scim`, `tenants`, `apps`, `email`, `rbac`, `webhooks`, `users`, `ip-rules`, `oauth`, `oidc`, `metrics` |
+| App | `email`, `webhooks` |
+
+Examples: `users:read`, `tenants:write`, `apps:read,email:write`, `rbac:*`, `*`.
+App-scoped admin sub-routes are least-privilege: `/admin/apps/{id}/ip-rules` needs
+`ip-rules:*`, `/admin/apps/{id}/email-*` needs `email:*`, `/admin/apps/{id}/oauth-config`
+needs `oauth:*` (otherwise `apps:*`). A route added without a scope resource mapping is
+denied for DB keys and fails the route-inventory test in CI.
+
 ## Security notes
 
 - The GUI session cookie is `HttpOnly`; never expose `/gui` on a domain you do not

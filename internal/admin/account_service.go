@@ -66,6 +66,21 @@ func (s *AccountService) CreateSession(adminID string) (string, error) {
 	return sessionID, nil
 }
 
+// MaxAdmin2FAAttempts is the number of failed verification codes allowed per admin
+// account during the temporary 2FA login window before the temporary session is revoked.
+const MaxAdmin2FAAttempts int64 = 5
+
+// Record2FAFailure increments the failed admin 2FA verification counter for an account.
+func (s *AccountService) Record2FAFailure(adminID string) (int64, error) {
+	return redis.IncrementAdmin2FAFailures(adminID, 10*time.Minute)
+}
+
+// Clear2FAFailures clears the failed admin 2FA verification counter after a successful
+// verification.
+func (s *AccountService) Clear2FAFailures(adminID string) {
+	_ = redis.DeleteAdmin2FAFailures(adminID)
+}
+
 // Create2FATempSession stores a temporary session token for an admin who has
 // passed password authentication but still needs to complete 2FA verification.
 // Returns the temp token.

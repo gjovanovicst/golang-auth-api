@@ -7,39 +7,20 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// GetClientIP extracts the real client IP address from the request
+// GetClientIP returns the client IP as resolved by Gin's trusted-proxy logic.
+// X-Forwarded-For, X-Real-IP and similar headers are honoured only when the direct
+// peer is listed in TRUSTED_PROXIES (the default trusts no proxy); never read those
+// headers directly here, or any client can spoof its IP for rate limits and IP rules.
 func GetClientIP(c *gin.Context) string {
-	// Check for X-Forwarded-For header (most common)
-	forwarded := c.GetHeader("X-Forwarded-For")
-	if forwarded != "" {
-		// X-Forwarded-For can contain multiple IPs, use the first one
-		ips := strings.Split(forwarded, ",")
-		if len(ips) > 0 {
-			ip := strings.TrimSpace(ips[0])
-			if ip != "" && ip != "unknown" {
-				return ip
-			}
-		}
+	if ip := strings.TrimSpace(c.ClientIP()); ip != "" {
+		return ip
 	}
 
-	// Check for X-Real-IP header
-	realIP := c.GetHeader("X-Real-IP")
-	if realIP != "" && realIP != "unknown" {
-		return realIP
-	}
-
-	// Check for CF-Connecting-IP header (Cloudflare)
-	cfIP := c.GetHeader("CF-Connecting-IP")
-	if cfIP != "" && cfIP != "unknown" {
-		return cfIP
-	}
-
-	// Fallback to RemoteAddr
+	// Fallback to RemoteAddr when Gin could not resolve a value.
 	ip, _, err := net.SplitHostPort(c.Request.RemoteAddr)
 	if err != nil {
-		return c.Request.RemoteAddr // Return as is if parsing fails
+		return c.Request.RemoteAddr
 	}
-
 	return ip
 }
 

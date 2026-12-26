@@ -313,7 +313,9 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 	orgKey := "e2e-org-key-" + uuid.NewString()
 	keySum := sha256.Sum256([]byte(orgKey))
 	keyHash := hex.EncodeToString(keySum[:])
-	if err := db.Exec(`INSERT INTO api_keys (key_type, name, key_hash, key_prefix, key_suffix, scopes, organization_id, is_revoked) VALUES ('admin', ?, ?, 'e2eorg', 'key', '', ?, false)`,
+	// This test exercises organisation scoping, not scope restrictions, so the key gets
+	// the explicit unrestricted scope (empty scopes are denied since 1.3.1).
+	if err := db.Exec(`INSERT INTO api_keys (key_type, name, key_hash, key_prefix, key_suffix, scopes, organization_id, is_revoked) VALUES ('admin', ?, ?, 'e2eorg', 'key', '*', ?, false)`,
 		"E2E org-bound key", keyHash, orgID).Error; err != nil {
 		t.Fatalf("insert org-bound admin key: %v", err)
 	}

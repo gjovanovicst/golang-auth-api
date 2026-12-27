@@ -206,6 +206,10 @@ func MigrateDatabase() {
 		&models.AssistantConversation{}, // Admin AI chat conversations (v2.0)
 		&models.AssistantMessage{},      // Admin AI chat messages (v2.0)
 		&models.AssistantAction{},       // Admin AI confirmed actions (v2.0)
+		&models.OrganizationDomain{},    // DNS-verified organisation domains (v2.1)
+		&models.OrganizationSSOProvider{}, // Organisation OIDC/SAML upstream providers (v2.1)
+		&models.UserExternalIdentity{},  // External IdP subject → organisation user (v2.1)
+		&models.OrganizationSSOPolicy{}, // Organisation/app SSO enforcement policy (v2.1)
 		&models.ApiKey{},                // API keys (admin + per-app)
 		&models.SystemSetting{},         // System settings (DB-backed config)
 		&models.EmailServerConfig{},     // Per-app SMTP configuration

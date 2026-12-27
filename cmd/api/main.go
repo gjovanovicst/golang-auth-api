@@ -28,6 +28,7 @@ import (
 	logService "github.com/gjovanovicst/auth_api/internal/log"
 	"github.com/gjovanovicst/auth_api/internal/middleware"
 	"github.com/gjovanovicst/auth_api/internal/oidc"
+	"github.com/gjovanovicst/auth_api/internal/orgsso"
 	"github.com/gjovanovicst/auth_api/internal/ratelimit"
 	"github.com/gjovanovicst/auth_api/internal/rbac"
 	"github.com/gjovanovicst/auth_api/internal/redis"
@@ -315,6 +316,7 @@ func main() {
 	adminHandler.RBACService = rbacService
 	adminHandler.SCIMService = scimService
 	adminHandler.WebhookService = webhookService
+	adminHandler.SSOService = orgsso.NewService(orgsso.NewGormStore(database.DB), webhookCipher)
 
 	// Initialize Health & Metrics Handler
 	smtpAddr := health.ResolveSMTPAddr(database.DB)
@@ -714,6 +716,16 @@ func main() {
 		adminRoutes.POST("/organizations/:id/admins", adminHandler.CreateOrganizationAdmin)
 		adminRoutes.PUT("/organizations/:id/admins/:admin_id", adminHandler.UpdateOrganizationAdmin)
 		adminRoutes.DELETE("/organizations/:id/admins/:admin_id", adminHandler.DeleteOrganizationAdmin)
+		adminRoutes.GET("/organizations/:id/domains", adminHandler.ListOrganizationDomains)
+		adminRoutes.POST("/organizations/:id/domains", adminHandler.CreateOrganizationDomain)
+		adminRoutes.POST("/organizations/:id/domains/:domain_id/verify", adminHandler.VerifyOrganizationDomain)
+		adminRoutes.DELETE("/organizations/:id/domains/:domain_id", adminHandler.DeleteOrganizationDomain)
+		adminRoutes.GET("/organizations/:id/sso-providers", adminHandler.ListOrganizationSSOProviders)
+		adminRoutes.POST("/organizations/:id/sso-providers", adminHandler.CreateOrganizationSSOProvider)
+		adminRoutes.GET("/organizations/:id/sso-providers/:provider_id", adminHandler.GetOrganizationSSOProvider)
+		adminRoutes.PUT("/organizations/:id/sso-providers/:provider_id", adminHandler.UpdateOrganizationSSOProvider)
+		adminRoutes.DELETE("/organizations/:id/sso-providers/:provider_id", adminHandler.DeleteOrganizationSSOProvider)
+		adminRoutes.POST("/organizations/:id/sso-providers/:provider_id/test", adminHandler.TestOrganizationSSOProvider)
 
 		// Organisation teams (v2.0)
 		adminRoutes.GET("/teams", adminHandler.ListTeams)

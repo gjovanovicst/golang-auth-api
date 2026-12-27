@@ -68,13 +68,16 @@ organizations. A tenant created
 without an explicit organization in the admin API (`organization_id`) uses the default
 organization. An organization can only be deleted when it owns no tenants.
 
-The **Tenants**, **Applications** and **Users** pages have an **Organization** selector.
-The selected organization is remembered in the `gui_active_org` cookie (a stale or unknown
+The sidebar has an **Organization** switcher on every authenticated admin page. The
+selected organization is remembered in the `gui_active_org` cookie (a stale or unknown
 value falls back to the default organization for super-admins and to one of the admin's
 memberships for org admins), the pages, filters and forms are scoped by it, and a tenant,
 application or user of another organization answers 404 even when its URL is opened
-directly. New tenants and applications are created in the active
-organization. The organization action on the Organizations page switches the active
+directly. New tenants and applications are created in the active organization. The
+switcher also shows the caller's role (Super-admin, Owner or Admin) and, for super-admins,
+a **Manage** link to the Organizations page. Tenant and application selectors remain
+page-local filters: they describe resources inside the active organization and are not
+global context. The organization action on the Organizations page switches the active
 organization and opens its tenants.
 
 The Users page scopes the list and app filter to the active organization's applications,
@@ -117,7 +120,8 @@ preset remain deployment-global.
 Webhooks, OAuth provider configs and OIDC clients are scoped too: endpoint/client/config
 CRUD, delivery logs, redelivery, secret rotation, metadata export/import and signing-key
 rotation use the active organization's applications and answer 404 for another
-organization's resources. Webhook/OIDC/OAuth pages have the organization selector.
+organization's resources. These pages are scoped to the active organization selected in the
+sidebar.
 
 The admin API applies the same scope when the optional `X-Organization-ID` header is sent:
 `GET/POST /admin/tenants`, `POST /admin/apps`, `GET /admin/apps/{id}`,

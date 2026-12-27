@@ -55,6 +55,47 @@
         .sidebar-footer {
             flex-shrink: 0;
         }
+        .sidebar-org {
+            padding: 0.75rem 0.75rem 0.25rem;
+        }
+        .sidebar-org-label {
+            display: block;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: rgba(255, 255, 255, 0.45);
+            margin-bottom: 0.35rem;
+        }
+        .sidebar-org-select {
+            width: 100%;
+            background-color: rgba(255, 255, 255, 0.08);
+            color: #fff;
+            border-color: rgba(255, 255, 255, 0.16);
+            font-size: 0.82rem;
+        }
+        .sidebar-org-select:focus {
+            background-color: rgba(255, 255, 255, 0.12);
+            color: #fff;
+            border-color: rgba(255, 255, 255, 0.35);
+            box-shadow: 0 0 0 0.15rem rgba(255, 255, 255, 0.08);
+        }
+        .sidebar-org-select option {
+            background-color: #212529;
+            color: #fff;
+        }
+        .sidebar-org-meta {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            margin-top: 0.4rem;
+            font-size: 0.72rem;
+        }
+        .sidebar-org-hint {
+            margin-top: 0.25rem;
+            font-size: 0.68rem;
+            line-height: 1.25;
+            color: rgba(255, 255, 255, 0.38);
+        }
         .main-content {
             margin-left: var(--sidebar-width);
             min-height: 100vh;
@@ -130,6 +171,10 @@
             </a>
         </div>
         <hr class="text-secondary mx-3 my-0">
+        <div id="sidebarOrgSwitcher" hx-get="/gui/org-switcher" hx-trigger="load"
+             hx-target="this" hx-swap="innerHTML" aria-live="polite">
+            <div class="sidebar-org small text-white-50">Loading organization…</div>
+        </div>
 
         <!-- Scrollable navigation area -->
         <div class="sidebar-nav-scroll">

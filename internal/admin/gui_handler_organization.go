@@ -12,14 +12,15 @@ import (
 	"github.com/google/uuid"
 )
 
-// OrgSwitcher renders the active-organization selector shown on the Tenants and
-// Applications pages. Changing the select sets the gui_active_org cookie and reloads the
-// page; the server validates the value on every request.
+// OrgSwitcher renders the active-organization selector shown in the sidebar on every
+// authenticated admin page. Changing the select sets the gui_active_org cookie and reloads
+// the page; the server validates the value on every request.
 // GET /gui/org-switcher
 func (h *GUIHandler) OrgSwitcher(c *gin.Context) {
 	var organizations []models.Organization
 	var err error
-	if h.guiIsSuperAdmin(c) {
+	isSuperAdmin := h.guiIsSuperAdmin(c)
+	if isSuperAdmin {
 		organizations, err = h.Repo.ListAllOrganizations()
 	} else {
 		adminID, parseErr := uuid.Parse(getAdminID(c))
@@ -36,15 +37,30 @@ func (h *GUIHandler) OrgSwitcher(c *gin.Context) {
 		return
 	}
 
+	role := ""
+	if !isSuperAdmin {
+		if adminID, parseErr := uuid.Parse(getAdminID(c)); parseErr == nil {
+			if activeID, idErr := uuid.Parse(guiActiveOrganizationID(c)); idErr == nil {
+				if membership, membershipErr := h.Repo.GetAdminOrgMembership(adminID, activeID); membershipErr == nil && membership != nil {
+					role = membership.Role
+				}
+			}
+		}
+	}
+
 	type switcherData struct {
 		Organizations          []models.Organization
 		ActiveOrganizationID   string
 		ActiveOrganizationName string
+		IsSuperAdmin           bool
+		Role                   string
 	}
 	c.HTML(http.StatusOK, "org_switcher", switcherData{
 		Organizations:          organizations,
 		ActiveOrganizationID:   guiActiveOrganizationID(c),
 		ActiveOrganizationName: activeOrganizationName(c),
+		IsSuperAdmin:           isSuperAdmin,
+		Role:                   role,
 	})
 }
 

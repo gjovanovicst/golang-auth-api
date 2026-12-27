@@ -22,6 +22,7 @@ Complete documentation for the Authentication API.
 | [API Endpoints](api-endpoints.md) | Full endpoint reference and authentication flows |
 | [API Reference (detailed)](API.md) | Complete request/response schemas and examples |
 | [Multi-Tenancy](multi-tenancy.md) | Tenant/app management, data isolation, OAuth per-app |
+| [Enterprise SSO (OIDC)](user/deploy/28-enterprise-sso.md) | Organisation OIDC federation, JIT, security and admin API |
 | [Activity Logging](activity-logging.md) | Smart logging, anomaly detection, retention policies |
 | [Swagger UI](http://localhost:8080/swagger/index.html) | Interactive API docs (when running) |
 

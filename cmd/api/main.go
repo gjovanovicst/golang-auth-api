@@ -316,7 +316,11 @@ func main() {
 	adminHandler.RBACService = rbacService
 	adminHandler.SCIMService = scimService
 	adminHandler.WebhookService = webhookService
-	adminHandler.SSOService = orgsso.NewService(orgsso.NewGormStore(database.DB), webhookCipher)
+	orgSSOService := orgsso.NewService(orgsso.NewGormStore(database.DB), webhookCipher)
+	orgSSOService.PublicURL = strings.TrimRight(viper.GetString("PUBLIC_URL"), "/")
+	adminHandler.SSOService = orgSSOService
+	orgSSOLogin := orgsso.NewLoginService(orgSSOService, database.DB, userRepo, socialService, orgsso.NewRedisStateStore())
+	orgSSOHandler := orgsso.NewHandler(orgSSOLogin)
 
 	// Initialize Health & Metrics Handler
 	smtpAddr := health.ResolveSMTPAddr(database.DB)
@@ -595,6 +599,16 @@ func main() {
 		auth.GET("/google/link/callback", socialHandler.GoogleLinkCallback)
 		auth.GET("/facebook/link/callback", socialHandler.FacebookLinkCallback)
 		auth.GET("/github/link/callback", socialHandler.GithubLinkCallback)
+	}
+
+	// Enterprise single sign-on (upstream OIDC SP). Public login routes deliberately carry
+	// the app/provider in the URL/state; admin configuration stays behind /admin.
+	enterpriseSSO := r.Group("/auth/sso")
+	{
+		enterpriseSSO.GET("/:app_id/providers", orgSSOHandler.Providers)
+		enterpriseSSO.GET("/:app_id/:provider_id/start", middleware.APILoginRateLimit(), orgSSOHandler.Start)
+		enterpriseSSO.GET("/oidc/callback", orgSSOHandler.OIDCCallback)
+		enterpriseSSO.POST("/exchange", middleware.APILoginRateLimit(), orgSSOHandler.Exchange)
 	}
 
 	// Account linking initiation routes (require JWT authentication)

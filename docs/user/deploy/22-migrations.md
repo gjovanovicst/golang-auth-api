@@ -171,9 +171,10 @@ encrypted with the versioned webhook keyring, never returned), `user_external_id
 (immutable provider subject → organisation user links) and `organization_sso_policies`
 (org default plus optional per-application `optional`/`required` mode, enforced with partial
 unique indexes). It is additive, changes no existing row or token, and has a rollback that
-drops only these tables. The admin API for domains/providers and the OIDC login/JIT flow are
-delivered incrementally under issue #133; the login flow is not enabled until the provider
-and domain are configured and tested.
+drops only these tables. The admin API for domains/providers and the OIDC login/callback/
+JIT flow are delivered incrementally under issue #133; see
+[Enterprise SSO (OIDC)](28-enterprise-sso.md). SAML, policy enforcement and GUI remain in
+the v2.1 milestone.
 
 ## Checking the schema
 

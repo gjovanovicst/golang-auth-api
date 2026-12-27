@@ -69,11 +69,20 @@ type OrganizationSSOProviderResponse struct {
 	OIDCDiscoveryURL       string    `json:"oidc_discovery_url,omitempty"`
 	OIDCClientID           string    `json:"oidc_client_id,omitempty"`
 	OIDCClientSecretStored bool      `json:"oidc_client_secret_stored"`
+	OIDCRedirectURI        string    `json:"oidc_redirect_uri,omitempty"`
 	OIDCScopes             []string  `json:"oidc_scopes,omitempty"`
 	OIDCEmailClaim         string    `json:"oidc_email_claim,omitempty"`
 	OIDCGroupsClaim        string    `json:"oidc_groups_claim,omitempty"`
 	CreatedAt              time.Time `json:"created_at"`
 	UpdatedAt              time.Time `json:"updated_at"`
+}
+
+// PublicSSOProviderResponse is the minimal provider information exposed to an app login
+// page. It intentionally contains no issuer, client id, secret, certificate or domain.
+type PublicSSOProviderResponse struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Kind string `json:"kind"`
 }
 
 // OIDCProviderTestResponse is returned by the provider connection test.

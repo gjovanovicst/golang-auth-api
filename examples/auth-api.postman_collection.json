@@ -6368,6 +6368,120 @@
       ]
     },
     {
+      "name": "SSO",
+      "item": [
+        {
+          "name": "Exchange SSO code for tokens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/sso/exchange",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "sso",
+                "exchange"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Organisation OIDC callback",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/sso/oidc/callback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "sso",
+                "oidc",
+                "callback"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List enabled SSO providers for an application",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/sso/{{app_id}}/providers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "sso",
+                "{{app_id}}",
+                "providers"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Start organisation OIDC login",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/sso/{{app_id}}/{{provider_id}}/start",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "sso",
+                "{{app_id}}",
+                "{{provider_id}}",
+                "start"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "authentication",
       "item": [
         {

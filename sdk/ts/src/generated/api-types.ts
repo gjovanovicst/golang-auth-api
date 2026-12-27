@@ -610,6 +610,7 @@ export interface OrganizationSSOProviderResponse {
 	"oidc_email_claim"?: string;
 	"oidc_groups_claim"?: string;
 	"oidc_issuer"?: string;
+	"oidc_redirect_uri"?: string;
 	"oidc_scopes"?: string[];
 	"organization_id"?: string;
 	"updated_at"?: string;

@@ -27,6 +27,7 @@ func AppIDMiddleware() gin.HandlerFunc {
 			(len(path) >= 4 && path[:4] == "/gui") ||
 			(len(path) >= 5 && path[:5] == "/oidc") ||
 			(len(path) >= 9 && path[:9] == "/webhooks") ||
+			strings.HasPrefix(path, "/auth/sso") ||
 			path == "/scim" || (len(path) >= 6 && path[:6] == "/scim/") {
 			c.Next()
 			return

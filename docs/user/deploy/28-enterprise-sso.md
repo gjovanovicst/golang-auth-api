@@ -1,10 +1,11 @@
 # Enterprise SSO (OIDC)
 
 **Status:** v2.1 federation work. Upstream **OIDC** login/callback/JIT and admin API
-configuration are implemented. The first SAML slice adds IdP metadata validation and the
-per-provider SP metadata endpoint; SAML start/ACS login, the admin GUI, policy enforcement
-and SCIM completion are delivered by the remaining v2.1 issues. The section below describes
-the available OIDC API flow and the SAML metadata endpoint.
+configuration are implemented. SAML IdP metadata/config, per-provider SP metadata and the
+SAML AuthnRequest/ACS login flow are also implemented — see
+[SAML 2.0](29-enterprise-sso-saml.md). The admin GUI, policy enforcement and SCIM
+completion are delivered by the remaining v2.1 issues. The section below describes the
+available OIDC API flow.
 
 ## How it works
 
@@ -104,6 +105,7 @@ frontends, `lax`/`strict` for same-site deployments).
 
 ## Current limits
 
-- SAML 2.0 SP, org/app policy enforcement (`optional`/`required`), the admin GUI and SCIM
-  completion are not part of this initial OIDC guide; see the v2.1 milestone.
+- SAML 2.0 login is covered in [SAML 2.0](29-enterprise-sso-saml.md); org/app policy
+  enforcement (`optional`/`required`), the admin GUI and SCIM completion remain in the v2.1
+  milestone.
 - `20261231` rollback remains restore-from-backup + previous binary.

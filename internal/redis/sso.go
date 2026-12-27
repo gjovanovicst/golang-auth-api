@@ -54,3 +54,15 @@ func SetSSOExchangeCode(code, payload string, ttl time.Duration) error {
 func ConsumeSSOExchangeCode(code string) (string, error) {
 	return popSSOValue("sso:exchange:" + code)
 }
+
+// ClaimSAMLAssertion records a SAML assertion ID for the assertion lifetime. It returns
+// false when the ID was already recorded (replay).
+func ClaimSAMLAssertion(assertionID string, ttl time.Duration) (bool, error) {
+	if Rdb == nil {
+		return false, errors.New("redis is not connected")
+	}
+	if ttl <= 0 {
+		return false, errors.New("SAML assertion has no remaining lifetime")
+	}
+	return Rdb.SetNX(ctx, "saml:assertion:"+assertionID, "1", ttl).Result()
+}

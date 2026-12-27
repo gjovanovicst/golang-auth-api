@@ -240,6 +240,36 @@ func (s *Service) TestSAMLProvider(organizationID, providerID uuid.UUID) (*SAMLT
 	}, nil
 }
 
+// samlServiceProvider builds the crewjam ServiceProvider for a configured SAML provider.
+func (s *Service) samlServiceProvider(provider *models.OrganizationSSOProvider) (*saml.ServiceProvider, error) {
+	descriptor, _, err := s.parseSAMLMetadata(provider.SAMLMetadataXML)
+	if err != nil {
+		return nil, err
+	}
+	metadataURL, err := parseSAMLAbsoluteURL(s.SAMLMetadataURL(provider.ID))
+	if err != nil {
+		return nil, err
+	}
+	acsURL, err := parseSAMLAbsoluteURL(s.SAMLACSURL(provider.ID))
+	if err != nil {
+		return nil, err
+	}
+	nameIDFormat := provider.SAMLNameIDFormat
+	if strings.TrimSpace(nameIDFormat) == "" {
+		nameIDFormat = defaultSAMLNameIDFormat
+	}
+	return &saml.ServiceProvider{
+		EntityID:                 metadataURL.String(),
+		MetadataURL:              *metadataURL,
+		AcsURL:                   *acsURL,
+		IDPMetadata:              descriptor,
+		AuthnNameIDFormat:        saml.NameIDFormat(nameIDFormat),
+		RejectExpiredIDPMetadata: true,
+		RejectSHA1Signatures:     true,
+		AllowIDPInitiated:        false,
+	}, nil
+}
+
 // ProviderMetadataXML returns the public SP metadata document for a SAML provider. The SP
 // entity id and ACS URL are provider-specific so one IdP entity can serve multiple orgs.
 func (s *Service) ProviderMetadataXML(providerID uuid.UUID) (string, error) {
@@ -250,28 +280,9 @@ func (s *Service) ProviderMetadataXML(providerID uuid.UUID) (string, error) {
 	if provider == nil || provider.Kind != KindSAML {
 		return "", ErrProviderNotFound
 	}
-	descriptor, _, err := s.parseSAMLMetadata(provider.SAMLMetadataXML)
+	sp, err := s.samlServiceProvider(provider)
 	if err != nil {
 		return "", err
-	}
-	metadataURL, err := parseSAMLAbsoluteURL(s.SAMLMetadataURL(providerID))
-	if err != nil {
-		return "", err
-	}
-	acsURL, err := parseSAMLAbsoluteURL(s.SAMLACSURL(providerID))
-	if err != nil {
-		return "", err
-	}
-	nameIDFormat := provider.SAMLNameIDFormat
-	if strings.TrimSpace(nameIDFormat) == "" {
-		nameIDFormat = defaultSAMLNameIDFormat
-	}
-	sp := saml.ServiceProvider{
-		EntityID:          metadataURL.String(),
-		MetadataURL:       *metadataURL,
-		AcsURL:            *acsURL,
-		IDPMetadata:       descriptor,
-		AuthnNameIDFormat: saml.NameIDFormat(nameIDFormat),
 	}
 	payload, err := xml.MarshalIndent(sp.Metadata(), "", "  ")
 	if err != nil {

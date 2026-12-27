@@ -8517,7 +8517,7 @@ paths:
             additionalProperties:
               type: string
             type: object
-      summary: Start organisation OIDC login
+      summary: Start organisation SSO login
       tags:
       - SSO
   /auth/sso/{app_id}/providers:
@@ -8601,6 +8601,30 @@ paths:
               type: string
             type: object
       summary: Organisation OIDC callback
+      tags:
+      - SSO
+  /auth/sso/saml/{provider_id}/acs:
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      parameters:
+      - description: SAML provider ID
+        in: path
+        name: provider_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "302":
+          description: Redirect to the frontend with sso_code
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Organisation SAML ACS
       tags:
       - SSO
   /auth/sso/saml/metadata/{provider_id}:

@@ -9106,6 +9106,43 @@ const docTemplate = `{
                 }
             }
         },
+        "/auth/sso/saml/{provider_id}/acs": {
+            "post": {
+                "consumes": [
+                    "application/x-www-form-urlencoded"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "SSO"
+                ],
+                "summary": "Organisation SAML ACS",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "SAML provider ID",
+                        "name": "provider_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redirect to the frontend with sso_code"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/auth/sso/{app_id}/providers": {
             "get": {
                 "produces": [
@@ -9152,7 +9189,7 @@ const docTemplate = `{
                 "tags": [
                     "SSO"
                 ],
-                "summary": "Start organisation OIDC login",
+                "summary": "Start organisation SSO login",
                 "parameters": [
                     {
                         "type": "string",

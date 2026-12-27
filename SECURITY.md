@@ -80,6 +80,28 @@ Recent advisories are listed on the repository's
 - **Input Validation** — All request DTOs validated with struct tags; password fields capped at 128 characters to prevent bcrypt DoS
 - **Error Sanitization** — Internal error details never exposed to API clients
 
+### Enterprise federation (OIDC/SAML/SCIM)
+
+- **Verified-domain trust gate** — OIDC/SAML identities must assert a verified email on a
+  DNS TXT-verified organisation domain (and the provider's allowed domains). OIDC verifies
+  the ID token against the IdP JWKS (signature, issuer, audience, expiry, nonce, `azp`) and
+  accepts standard `email_verified` or Entra's `verified_primary_email`; SAML uses a vetted
+  XML-signature/response validator with InResponseTo, destination, conditions, clock and
+  assertion-replay checks. State/RelayState transactions are single-use, browser-bound and
+  stored in Redis; one-time exchange codes (60 s) keep raw tokens out of callback URLs.
+- **Secrets** — OIDC client secrets are write-only and AES-256-GCM encrypted with the
+  versioned webhook keyring; provider responses expose only a stored/not-stored flag.
+  SCIM tokens are SHA-256 hashed. Admin membership/provider/policy mutations are
+  CSRF-protected (GUI) and `ADMIN_ACTION` audited; no request bodies or secrets are logged.
+- **SSO policy and break-glass** — `required` blocks local app password login only for
+  verified-domain identities where an enabled provider accepts the domain. The admin GUI
+  local password+2FA login is a separate path and remains available for break-glass; owners
+  can set the policy back to `optional`/delete it.
+- **Tests and runbook** — the [Federation Security Matrix](docs/features/FEDERATION_SECURITY_MATRIX.md)
+  maps the offline OIDC/SAML/SCIM tests to each control; the
+  [Federation Operations Runbook](docs/user/deploy/32-federation-operations-runbook.md) covers
+  IdP/certificate/key rotation, domain transfer, outage, incident response and rollback.
+
 ### HTTP Security Headers
 
 All responses include the following security headers:

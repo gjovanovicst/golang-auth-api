@@ -1,6 +1,6 @@
 # Auth API Makefile
 
-.PHONY: build run dev test check check-full e2e sdk-check ts-check reencrypt-webhooks coverage coverage-check fmt fmt-check vet clean air setup-admin docs-site site-serve
+.PHONY: build run dev test check check-full e2e sdk-check ts-check reencrypt-webhooks reencrypt-sso coverage coverage-check fmt fmt-check vet clean air setup-admin docs-site site-serve
 
 # Python interpreter used to build the documentation site.
 # Windows: `make docs-site PYTHON=python`
@@ -71,6 +71,10 @@ sdk-check:
 # Re-encrypt webhook secrets after a key rotation (see docs/user/deploy/26-runbook.md)
 reencrypt-webhooks:
 	$(GO) run ./cmd/reencrypt-webhooks
+
+# Re-encrypt OIDC provider client secrets after a keyring rotation
+reencrypt-sso:
+	$(GO) run ./cmd/reencrypt-sso
 
 # Typecheck, build and test the TypeScript SDK (install once: cd sdk/ts && npm ci)
 ts-check:

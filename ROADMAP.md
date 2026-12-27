@@ -162,8 +162,10 @@ issue decides whether a `/v2` API surface is needed for the tenancy change.
 
 ## v2.1 — Enterprise Federation
 
-**Planned** — milestone [`v2.1.0 — Enterprise Federation`](https://github.com/gjovanovicst/golang-auth-api/milestone/6),
+**Implementation complete — release pending.** Milestone
+[`v2.1.0 — Enterprise Federation`](https://github.com/gjovanovicst/golang-auth-api/milestone/6),
 target 2027-03-31. Design record: [docs/design/v2.1-federation.md](docs/design/v2.1-federation.md).
+Release notes: [docs/releases/v2.1.0.md](docs/releases/v2.1.0.md).
 This is an additive release: no breaking token, schema or endpoint changes.
 
 v2.0 made organisations the identity boundary and added SCIM inbound provisioning. v2.1
@@ -174,25 +176,25 @@ gaps.
 
 ### Enterprise federation
 
-- 📋 **OIDC upstream federation per organisation** — configure an external OIDC IdP,
+- ✅ **OIDC upstream federation per organisation** — configure an external OIDC IdP,
   state/nonce/PKCE login, discovery/JWKS validation, JIT/linking and provider tests
   ([#133](https://github.com/gjovanovicst/golang-auth-api/issues/133)).
-- 📋 **SAML 2.0 service-provider federation per organisation** — metadata import/export,
+- ✅ **SAML 2.0 service-provider federation per organisation** — metadata import/export,
   signed-assertion validation, replay/clock-skew protection, key rollover and JIT
   ([#134](https://github.com/gjovanovicst/golang-auth-api/issues/134)).
-- 📋 **Organisation SSO policy, domain verification and break-glass** — DNS-verified
+- ✅ **Organisation SSO policy, domain verification and break-glass** — DNS-verified
   domains, org/app enforcement, owner GUI/admin API and safe recovery
   ([#135](https://github.com/gjovanovicst/golang-auth-api/issues/135)).
 
 ### Enterprise provisioning and administration
 
-- 📋 **SCIM 2.0 completion** — query/search/optimistic-locking subset, clearer role/team
+- ✅ **SCIM 2.0 completion** — query/search/optimistic-locking subset, clearer role/team
   mapping semantics and deprovisioning coverage
   ([#136](https://github.com/gjovanovicst/golang-auth-api/issues/136)).
-- 📋 **Owner-managed admin memberships** — remove the v2.0 admin API super-admin gap while
+- ✅ **Owner-managed admin memberships** — remove the v2.0 admin API super-admin gap while
   retaining last-owner and privilege-escalation guards
   ([#137](https://github.com/gjovanovicst/golang-auth-api/issues/137)).
-- 📋 **Federation security matrix, SDKs and runbook** — cross-cutting E2E/security tests,
+- ✅ **Federation security matrix, SDKs and runbook** — cross-cutting E2E/security tests,
   operator docs and SDK/OpenAPI updates
   ([#138](https://github.com/gjovanovicst/golang-auth-api/issues/138)).
 

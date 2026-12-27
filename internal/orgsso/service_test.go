@@ -154,6 +154,37 @@ func (s *memStore) DeleteProvider(org, id uuid.UUID) error {
 	return nil
 }
 
+func (s *memStore) DistinctProviderSecretKeyVersions() ([]int16, error) {
+	seen := map[int16]bool{}
+	var versions []int16
+	for _, provider := range s.providers {
+		if len(provider.OIDCClientSecretEnc) == 0 || seen[provider.OIDCClientSecretKeyVer] {
+			continue
+		}
+		seen[provider.OIDCClientSecretKeyVer] = true
+		versions = append(versions, provider.OIDCClientSecretKeyVer)
+	}
+	return versions, nil
+}
+
+func (s *memStore) ListProvidersBySecretKeyVersion(version int16) ([]models.OrganizationSSOProvider, error) {
+	var providers []models.OrganizationSSOProvider
+	for _, provider := range s.providers {
+		if len(provider.OIDCClientSecretEnc) > 0 && provider.OIDCClientSecretKeyVer == version {
+			providers = append(providers, *provider)
+		}
+	}
+	return providers, nil
+}
+
+func (s *memStore) UpdateProviderSecretEncryption(providerID uuid.UUID, ciphertext []byte, version int16) error {
+	if provider := s.providers[providerID]; provider != nil {
+		provider.OIDCClientSecretEnc = ciphertext
+		provider.OIDCClientSecretKeyVer = version
+	}
+	return nil
+}
+
 func (s *memStore) OrganizationIDForApp(appID uuid.UUID) (uuid.UUID, error) {
 	org, ok := s.appOrgs[appID]
 	if !ok {

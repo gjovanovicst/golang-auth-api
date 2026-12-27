@@ -27,6 +27,9 @@ type Store interface {
 	CreateProvider(provider *models.OrganizationSSOProvider) error
 	UpdateProvider(provider *models.OrganizationSSOProvider) error
 	DeleteProvider(organizationID, providerID uuid.UUID) error
+	DistinctProviderSecretKeyVersions() ([]int16, error)
+	ListProvidersBySecretKeyVersion(version int16) ([]models.OrganizationSSOProvider, error)
+	UpdateProviderSecretEncryption(providerID uuid.UUID, ciphertext []byte, version int16) error
 	OrganizationIDForApp(appID uuid.UUID) (uuid.UUID, error)
 	AppBelongsToOrganization(organizationID, appID uuid.UUID) (bool, error)
 
@@ -142,6 +145,28 @@ func (s *GormStore) UpdateProvider(provider *models.OrganizationSSOProvider) err
 func (s *GormStore) DeleteProvider(organizationID, providerID uuid.UUID) error {
 	return s.DB.Where("organization_id = ? AND id = ?", organizationID, providerID).
 		Delete(&models.OrganizationSSOProvider{}).Error
+}
+
+func (s *GormStore) DistinctProviderSecretKeyVersions() ([]int16, error) {
+	var versions []int16
+	err := s.DB.Model(&models.OrganizationSSOProvider{}).
+		Where("oidc_client_secret_enc IS NOT NULL AND length(oidc_client_secret_enc) > 0").
+		Distinct("oidc_client_secret_key_version").Pluck("oidc_client_secret_key_version", &versions).Error
+	return versions, err
+}
+
+func (s *GormStore) ListProvidersBySecretKeyVersion(version int16) ([]models.OrganizationSSOProvider, error) {
+	var providers []models.OrganizationSSOProvider
+	err := s.DB.Where("oidc_client_secret_enc IS NOT NULL AND length(oidc_client_secret_enc) > 0 AND oidc_client_secret_key_version = ?", version).
+		Order("created_at asc").Find(&providers).Error
+	return providers, err
+}
+
+func (s *GormStore) UpdateProviderSecretEncryption(providerID uuid.UUID, ciphertext []byte, version int16) error {
+	return s.DB.Model(&models.OrganizationSSOProvider{}).Where("id = ?", providerID).Updates(map[string]interface{}{
+		"oidc_client_secret_enc":         ciphertext,
+		"oidc_client_secret_key_version": version,
+	}).Error
 }
 
 func (s *GormStore) OrganizationIDForApp(appID uuid.UUID) (uuid.UUID, error) {

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Enterprise SSO foundation (v2.1, part 1 of [#133](https://github.com/gjovanovicst/golang-auth-api/issues/133))** — additive migration `20261238` adds globally unique DNS-verified organisation domains, per-organisation OIDC/SAML provider configuration (OIDC client secrets AES-256-GCM-encrypted with the existing versioned keyring), provider-subject external identity links and org/app SSO policy tables. Admin API endpoints let org-scoped keys manage domain TXT challenges/verification and OIDC provider CRUD, with discovery/JWKS Test connection (no token exchange), discovery-issuer consistency, redirect blocking, loopback-only HTTP and verified-domain/default-team validation. Includes unit tests, PostgreSQL migration/rollback test, Swagger and migration-guide updates. OIDC login/callback/JIT, SAML SP, policy enforcement and GUI follow in the remaining v2.1 PRs.
+
 ## [2.0.0] - 2026-12-27
 
 ### Security

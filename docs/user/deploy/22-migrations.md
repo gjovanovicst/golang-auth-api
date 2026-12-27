@@ -164,6 +164,17 @@ allowlisted canonical args + hash, summary/target/app id, 10-minute expiry, stat
 idempotent execution result. It cascades from conversations/admin/organisation and has a
 rollback script; pending/cancelled actions are not audit mutations.
 
+`20261238_add_organization_sso.sql` creates the v2.1 federation foundation:
+`organization_domains` (globally unique DNS-verified email domains and their TXT challenge),
+`organization_sso_providers` (per-organisation OIDC/SAML configuration; OIDC client secrets
+encrypted with the versioned webhook keyring, never returned), `user_external_identities`
+(immutable provider subject → organisation user links) and `organization_sso_policies`
+(org default plus optional per-application `optional`/`required` mode, enforced with partial
+unique indexes). It is additive, changes no existing row or token, and has a rollback that
+drops only these tables. The admin API for domains/providers and the OIDC login/JIT flow are
+delivered incrementally under issue #133; the login flow is not enabled until the provider
+and domain are configured and tested.
+
 ## Checking the schema
 
 ```bash

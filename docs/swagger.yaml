@@ -344,6 +344,43 @@ definitions:
     - name
     - redirect_uris
     type: object
+  dto.CreateOIDCProviderRequest:
+    properties:
+      allowed_email_domains:
+        items:
+          type: string
+        type: array
+      client_id:
+        type: string
+      client_secret:
+        type: string
+      default_team_id:
+        type: string
+      discovery_url:
+        type: string
+      email_claim:
+        type: string
+      enabled:
+        type: boolean
+      groups_claim:
+        type: string
+      issuer:
+        example: https://login.microsoftonline.com/<tenant>/v2.0
+        type: string
+      jit_enabled:
+        type: boolean
+      name:
+        example: Corp Entra ID
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+    required:
+    - client_id
+    - issuer
+    - name
+    type: object
   dto.CreateOrganizationAdminRequest:
     properties:
       admin_id:
@@ -356,6 +393,14 @@ definitions:
         type: string
       username:
         type: string
+    type: object
+  dto.CreateOrganizationDomainRequest:
+    properties:
+      domain:
+        example: example.com
+        type: string
+    required:
+    - domain
     type: object
   dto.CreateOrganizationRequest:
     properties:
@@ -1120,6 +1165,19 @@ definitions:
       token_type:
         type: string
     type: object
+  dto.OIDCProviderTestResponse:
+    properties:
+      authorization_endpoint:
+        type: string
+      issuer:
+        type: string
+      jwks_count:
+        type: integer
+      jwks_uri:
+        type: string
+      token_endpoint:
+        type: string
+    type: object
   dto.OIDCTokenErrorResponse:
     properties:
       error:
@@ -1185,6 +1243,27 @@ definitions:
       username:
         type: string
     type: object
+  dto.OrganizationDomainResponse:
+    properties:
+      created_at:
+        type: string
+      domain:
+        type: string
+      id:
+        type: string
+      organization_id:
+        type: string
+      updated_at:
+        type: string
+      verification_record:
+        type: string
+      verification_value:
+        type: string
+      verified:
+        type: boolean
+      verified_at:
+        type: string
+    type: object
   dto.OrganizationResponse:
     properties:
       created_at:
@@ -1197,6 +1276,47 @@ definitions:
         type: string
       tenant_count:
         type: integer
+      updated_at:
+        type: string
+    type: object
+  dto.OrganizationSSOProviderResponse:
+    properties:
+      allowed_email_domains:
+        items:
+          type: string
+        type: array
+      created_at:
+        type: string
+      default_team_id:
+        type: string
+      enabled:
+        type: boolean
+      id:
+        type: string
+      jit_enabled:
+        type: boolean
+      kind:
+        type: string
+      name:
+        type: string
+      oidc_client_id:
+        type: string
+      oidc_client_secret_stored:
+        type: boolean
+      oidc_discovery_url:
+        type: string
+      oidc_email_claim:
+        type: string
+      oidc_groups_claim:
+        type: string
+      oidc_issuer:
+        type: string
+      oidc_scopes:
+        items:
+          type: string
+        type: array
+      organization_id:
+        type: string
       updated_at:
         type: string
     type: object
@@ -1853,6 +1973,42 @@ definitions:
         type: string
       require_consent:
         type: boolean
+    type: object
+  dto.UpdateOIDCProviderRequest:
+    properties:
+      allowed_email_domains:
+        items:
+          type: string
+        type: array
+      client_id:
+        type: string
+      client_secret:
+        type: string
+      default_team_id:
+        type: string
+      discovery_url:
+        type: string
+      email_claim:
+        type: string
+      enabled:
+        type: boolean
+      groups_claim:
+        type: string
+      issuer:
+        type: string
+      jit_enabled:
+        type: boolean
+      name:
+        example: Corp Entra ID
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+    required:
+    - client_id
+    - issuer
+    - name
     type: object
   dto.UpdateOrganizationAdminRequest:
     properties:
@@ -5389,6 +5545,344 @@ paths:
       security:
       - AdminApiKey: []
       summary: Change an organization admin role
+      tags:
+      - Admin
+  /admin/organizations/{id}/domains:
+    get:
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/dto.OrganizationDomainResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List organisation domains
+      tags:
+      - Admin
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Domain
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateOrganizationDomainRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.OrganizationDomainResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Claim organisation domain
+      tags:
+      - Admin
+  /admin/organizations/{id}/domains/{domain_id}:
+    delete:
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Domain ID
+        in: path
+        name: domain_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Delete organisation domain
+      tags:
+      - Admin
+  /admin/organizations/{id}/domains/{domain_id}/verify:
+    post:
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Domain ID
+        in: path
+        name: domain_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OrganizationDomainResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Verify organisation domain
+      tags:
+      - Admin
+  /admin/organizations/{id}/sso-providers:
+    get:
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/dto.OrganizationSSOProviderResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List organisation SSO providers
+      tags:
+      - Admin
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: OIDC provider configuration
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateOIDCProviderRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.OrganizationSSOProviderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Create organisation OIDC provider
+      tags:
+      - Admin
+  /admin/organizations/{id}/sso-providers/{provider_id}:
+    delete:
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Provider ID
+        in: path
+        name: provider_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Delete organisation SSO provider
+      tags:
+      - Admin
+    get:
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Provider ID
+        in: path
+        name: provider_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OrganizationSSOProviderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Get organisation SSO provider
+      tags:
+      - Admin
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Provider ID
+        in: path
+        name: provider_id
+        required: true
+        type: string
+      - description: OIDC provider configuration
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateOIDCProviderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OrganizationSSOProviderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Update organisation OIDC provider
+      tags:
+      - Admin
+  /admin/organizations/{id}/sso-providers/{provider_id}/test:
+    post:
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Provider ID
+        in: path
+        name: provider_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OIDCProviderTestResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Test organisation OIDC provider
       tags:
       - Admin
   /admin/rbac/permissions:

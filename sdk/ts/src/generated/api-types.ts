@@ -156,12 +156,31 @@ export interface CreateOIDCClientRequest {
 	"require_consent"?: boolean;
 }
 
+export interface CreateOIDCProviderRequest {
+	"allowed_email_domains"?: string[];
+	"client_id": string;
+	"client_secret"?: string;
+	"default_team_id"?: string;
+	"discovery_url"?: string;
+	"email_claim"?: string;
+	"enabled"?: boolean;
+	"groups_claim"?: string;
+	"issuer": string;
+	"jit_enabled"?: boolean;
+	"name": string;
+	"scopes"?: string[];
+}
+
 export interface CreateOrganizationAdminRequest {
 	"admin_id"?: string;
 	"email"?: string;
 	"password"?: string;
 	"role"?: string;
 	"username"?: string;
+}
+
+export interface CreateOrganizationDomainRequest {
+	"domain": string;
 }
 
 export interface CreateOrganizationRequest {
@@ -512,6 +531,14 @@ export interface OIDCIntrospectResponse {
 	"token_type"?: string;
 }
 
+export interface OIDCProviderTestResponse {
+	"authorization_endpoint"?: string;
+	"issuer"?: string;
+	"jwks_count"?: number;
+	"jwks_uri"?: string;
+	"token_endpoint"?: string;
+}
+
 export interface OIDCTokenErrorResponse {
 	"error"?: string;
 	"error_description"?: string;
@@ -547,12 +574,44 @@ export interface OrganizationAdminResponse {
 	"username"?: string;
 }
 
+export interface OrganizationDomainResponse {
+	"created_at"?: string;
+	"domain"?: string;
+	"id"?: string;
+	"organization_id"?: string;
+	"updated_at"?: string;
+	"verification_record"?: string;
+	"verification_value"?: string;
+	"verified"?: boolean;
+	"verified_at"?: string;
+}
+
 export interface OrganizationResponse {
 	"created_at"?: string;
 	"description"?: string;
 	"id"?: string;
 	"name"?: string;
 	"tenant_count"?: number;
+	"updated_at"?: string;
+}
+
+export interface OrganizationSSOProviderResponse {
+	"allowed_email_domains"?: string[];
+	"created_at"?: string;
+	"default_team_id"?: string;
+	"enabled"?: boolean;
+	"id"?: string;
+	"jit_enabled"?: boolean;
+	"kind"?: string;
+	"name"?: string;
+	"oidc_client_id"?: string;
+	"oidc_client_secret_stored"?: boolean;
+	"oidc_discovery_url"?: string;
+	"oidc_email_claim"?: string;
+	"oidc_groups_claim"?: string;
+	"oidc_issuer"?: string;
+	"oidc_scopes"?: string[];
+	"organization_id"?: string;
 	"updated_at"?: string;
 }
 
@@ -900,6 +959,21 @@ export interface UpdateOIDCClientRequest {
 	"pkce_required"?: boolean;
 	"redirect_uris"?: string;
 	"require_consent"?: boolean;
+}
+
+export interface UpdateOIDCProviderRequest {
+	"allowed_email_domains"?: string[];
+	"client_id": string;
+	"client_secret"?: string;
+	"default_team_id"?: string;
+	"discovery_url"?: string;
+	"email_claim"?: string;
+	"enabled"?: boolean;
+	"groups_claim"?: string;
+	"issuer": string;
+	"jit_enabled"?: boolean;
+	"name": string;
+	"scopes"?: string[];
 }
 
 export interface UpdateOrganizationAdminRequest {

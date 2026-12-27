@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -23,11 +24,19 @@ import (
 // a valid trusted-device cookie is present.  Wired from main.go to avoid an import cycle.
 type TrustedDeviceValidateFunc func(plainToken string) (userID uuid.UUID, appID uuid.UUID, ok bool)
 
+// SSOPolicyChecker reports whether an organisation/app policy requires SSO for an email.
+// It is wired from main.go with the orgsso service; the admin GUI login path intentionally
+// does not use it (break-glass local admin access).
+type SSOPolicyChecker interface {
+	SSORequiredForEmail(ctx context.Context, appID uuid.UUID, email string) (bool, error)
+}
+
 type Handler struct {
 	Service               *Service
 	IPRuleEvaluator       *geoip.IPRuleEvaluator    // IP access control evaluator (nil = no IP rules)
 	AnomalyDetector       *log.AnomalyDetector      // Anomaly detector for login monitoring (nil = disabled)
 	BruteForceService     *bruteforce.Service       // Brute-force protection service (lockout, delays, CAPTCHA)
+	SSOPolicy             SSOPolicyChecker          // Enforces organisation/app SSO-required policy
 	ValidateTrustedDevice TrustedDeviceValidateFunc // Optional: skip 2FA when a valid trusted-device cookie is present
 }
 
@@ -258,6 +267,22 @@ func (h *Handler) Login(c *gin.Context) {
 	// Check IP-based access rules before processing login
 	if !h.checkIPAccess(c, appID, ipAddress, userAgent) {
 		return
+	}
+
+	// Organisation/app SSO-required policy blocks local password login for verified
+	// domains when an enabled provider can authenticate that domain. The admin GUI login
+	// remains a local break-glass path.
+	if h.SSOPolicy != nil {
+		required, policyErr := h.SSOPolicy.SSORequiredForEmail(c.Request.Context(), appID, req.Email)
+		if policyErr != nil {
+			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to evaluate SSO policy"})
+			return
+		}
+		if required {
+			health.IncLoginFailure(appID.String(), "sso_required")
+			c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: "SSO is required for this organization. Use single sign-on."})
+			return
+		}
 	}
 
 	// --- Resolve per-app brute-force configuration ---

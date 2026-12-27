@@ -34,6 +34,7 @@ var (
 	ErrDomainNotFound     = errors.New("organization domain not found")
 	ErrDomainTaken        = errors.New("domain is already claimed by an organization")
 	ErrProviderNotFound   = errors.New("organization SSO provider not found")
+	ErrPolicyNotFound     = errors.New("organization SSO policy not found")
 	ErrEncryptionDisabled = errors.New("enterprise SSO secret encryption is not configured: set WEBHOOK_SECRET_ENCRYPTION_KEY")
 	domainLabelPattern    = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 )

@@ -57,7 +57,12 @@ func (h *Handler) Providers(c *gin.Context) {
 			ID: provider.ID.String(), Name: provider.Name, Kind: provider.Kind,
 		})
 	}
-	c.JSON(http.StatusOK, gin.H{"providers": response})
+	ssoRequired, err := h.Login.Config.SSORequiredForApp(appID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "SSO policy is not available"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"providers": response, "sso_required": ssoRequired})
 }
 
 // SAMLMetadata returns the provider-specific SP metadata document for an IdP setup.

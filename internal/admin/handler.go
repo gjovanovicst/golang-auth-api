@@ -319,6 +319,15 @@ func (h *Handler) GetAppLoginConfig(c *gin.Context) {
 		return
 	}
 
+	ssoRequired := false
+	if h.SSOService != nil {
+		ssoRequired, err = h.SSOService.SSORequiredForApp(app.ID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to retrieve SSO policy config"})
+			return
+		}
+	}
+
 	c.JSON(http.StatusOK, dto.AppLoginConfigResponse{
 		AppID:                  appIDStr,
 		EnabledSocialProviders: providers,
@@ -330,6 +339,7 @@ func (h *Handler) GetAppLoginConfig(c *gin.Context) {
 		TwoFARequired:          app.TwoFARequired,
 		SMS2FAEnabled:          app.SMS2FAEnabled,
 		TrustedDeviceEnabled:   app.TrustedDeviceEnabled,
+		SSORequired:            ssoRequired,
 		// Login Page Branding
 		LoginLogoURL:        app.LoginLogoURL,
 		LoginPrimaryColor:   app.LoginPrimaryColor,

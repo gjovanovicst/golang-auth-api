@@ -319,6 +319,7 @@ func main() {
 	orgSSOService := orgsso.NewService(orgsso.NewGormStore(database.DB), webhookCipher)
 	orgSSOService.PublicURL = strings.TrimRight(viper.GetString("PUBLIC_URL"), "/")
 	adminHandler.SSOService = orgSSOService
+	userHandler.SSOPolicy = orgSSOService
 	orgSSOLogin := orgsso.NewLoginService(orgSSOService, database.DB, userRepo, socialService, orgsso.NewRedisStateStore())
 	orgSSOHandler := orgsso.NewHandler(orgSSOLogin)
 
@@ -739,6 +740,9 @@ func main() {
 		adminRoutes.GET("/organizations/:id/sso-providers", adminHandler.ListOrganizationSSOProviders)
 		adminRoutes.POST("/organizations/:id/sso-providers", adminHandler.CreateOrganizationSSOProvider)
 		adminRoutes.POST("/organizations/:id/sso-providers/saml", adminHandler.CreateOrganizationSAMLProvider)
+		adminRoutes.GET("/organizations/:id/sso-policies", adminHandler.ListOrganizationSSOPolicies)
+		adminRoutes.PUT("/organizations/:id/sso-policies", adminHandler.SetOrganizationSSOPolicy)
+		adminRoutes.DELETE("/organizations/:id/sso-policies/:policy_id", adminHandler.DeleteOrganizationSSOPolicy)
 		adminRoutes.GET("/organizations/:id/sso-providers/:provider_id", adminHandler.GetOrganizationSSOProvider)
 		adminRoutes.PUT("/organizations/:id/sso-providers/:provider_id", adminHandler.UpdateOrganizationSSOProvider)
 		adminRoutes.PUT("/organizations/:id/sso-providers/:provider_id/saml", adminHandler.UpdateOrganizationSAMLProvider)

@@ -67,6 +67,7 @@ export interface AppLoginConfigResponse {
 	"pw_require_symbol"?: boolean;
 	"pw_require_upper"?: boolean;
 	"sms_2fa_enabled"?: boolean;
+	"sso_required"?: boolean;
 	"trusted_device_enabled"?: boolean;
 	"two_fa_enabled"?: boolean;
 	"two_fa_required"?: boolean;
@@ -605,6 +606,15 @@ export interface OrganizationResponse {
 	"updated_at"?: string;
 }
 
+export interface OrganizationSSOPolicyResponse {
+	"app_id"?: string;
+	"created_at"?: string;
+	"id"?: string;
+	"mode"?: string;
+	"organization_id"?: string;
+	"updated_at"?: string;
+}
+
 export interface OrganizationSSOProviderResponse {
 	"allowed_email_domains"?: string[];
 	"created_at"?: string;
@@ -838,6 +848,11 @@ export interface SessionResponse {
 	"is_current"?: boolean;
 	"last_active"?: string;
 	"user_agent"?: string;
+}
+
+export interface SetOrganizationSSOPolicyRequest {
+	"app_id"?: string;
+	"mode": string;
 }
 
 export interface SetPasswordRequest {

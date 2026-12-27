@@ -27,6 +27,12 @@ type Store interface {
 	CreateProvider(provider *models.OrganizationSSOProvider) error
 	UpdateProvider(provider *models.OrganizationSSOProvider) error
 	DeleteProvider(organizationID, providerID uuid.UUID) error
+	OrganizationIDForApp(appID uuid.UUID) (uuid.UUID, error)
+	AppBelongsToOrganization(organizationID, appID uuid.UUID) (bool, error)
+
+	ListPolicies(organizationID uuid.UUID) ([]models.OrganizationSSOPolicy, error)
+	UpsertPolicy(policy *models.OrganizationSSOPolicy) error
+	DeletePolicy(organizationID, policyID uuid.UUID) error
 
 	TeamBelongsToOrganization(organizationID, teamID uuid.UUID) (bool, error)
 }
@@ -136,6 +142,71 @@ func (s *GormStore) UpdateProvider(provider *models.OrganizationSSOProvider) err
 func (s *GormStore) DeleteProvider(organizationID, providerID uuid.UUID) error {
 	return s.DB.Where("organization_id = ? AND id = ?", organizationID, providerID).
 		Delete(&models.OrganizationSSOProvider{}).Error
+}
+
+func (s *GormStore) OrganizationIDForApp(appID uuid.UUID) (uuid.UUID, error) {
+	var organizationIDStr string
+	if err := s.DB.Raw(`SELECT t.organization_id
+		FROM applications a JOIN tenants t ON t.id = a.tenant_id
+		WHERE a.id = ?`, appID).Scan(&organizationIDStr).Error; err != nil {
+		return uuid.Nil, err
+	}
+	if organizationIDStr == "" {
+		return uuid.Nil, gorm.ErrRecordNotFound
+	}
+	return uuid.Parse(organizationIDStr)
+}
+
+func (s *GormStore) AppBelongsToOrganization(organizationID, appID uuid.UUID) (bool, error) {
+	var count int64
+	err := s.DB.Model(&models.Application{}).
+		Joins("JOIN tenants ON tenants.id = applications.tenant_id").
+		Where("applications.id = ? AND tenants.organization_id = ?", appID, organizationID).
+		Count(&count).Error
+	return count > 0, err
+}
+
+func (s *GormStore) ListPolicies(organizationID uuid.UUID) ([]models.OrganizationSSOPolicy, error) {
+	var policies []models.OrganizationSSOPolicy
+	err := s.DB.Where("organization_id = ?", organizationID).Order("app_id NULLS FIRST").Find(&policies).Error
+	return policies, err
+}
+
+func (s *GormStore) UpsertPolicy(policy *models.OrganizationSSOPolicy) error {
+	var existing models.OrganizationSSOPolicy
+	query := s.DB.Where("organization_id = ?", policy.OrganizationID)
+	if policy.AppID == nil {
+		query = query.Where("app_id IS NULL")
+	} else {
+		query = query.Where("app_id = ?", *policy.AppID)
+	}
+	err := query.First(&existing).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return s.DB.Create(policy).Error
+	}
+	if err != nil {
+		return err
+	}
+	existing.Mode = policy.Mode
+	if err := s.DB.Save(&existing).Error; err != nil {
+		return err
+	}
+	policy.ID = existing.ID
+	policy.CreatedAt = existing.CreatedAt
+	policy.UpdatedAt = existing.UpdatedAt
+	return nil
+}
+
+func (s *GormStore) DeletePolicy(organizationID, policyID uuid.UUID) error {
+	result := s.DB.Where("organization_id = ? AND id = ?", organizationID, policyID).
+		Delete(&models.OrganizationSSOPolicy{})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrPolicyNotFound
+	}
+	return nil
 }
 
 func (s *GormStore) TeamBelongsToOrganization(organizationID, teamID uuid.UUID) (bool, error) {

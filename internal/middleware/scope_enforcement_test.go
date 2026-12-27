@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/web"
+	"github.com/google/uuid"
 )
 
 func TestScopeRouteResource(t *testing.T) {
@@ -71,6 +72,7 @@ func scopeRequest(t *testing.T, router *gin.Engine, method, path string) int {
 }
 
 func TestAdminScopeMiddleware(t *testing.T) {
+	orgID := uuid.New().String()
 	cases := []struct {
 		name      string
 		scopes    []string
@@ -88,6 +90,8 @@ func TestAdminScopeMiddleware(t *testing.T) {
 		{"resource read wildcard allowed", []string{"users:*"}, true, http.MethodGet, "/admin/users/export", "/admin/users/export", http.StatusOK},
 		{"broad admin read allowed for read", []string{"admin:read"}, true, http.MethodGet, "/admin/users/export", "/admin/users/export", http.StatusOK},
 		{"broad admin read denied for write", []string{"admin:read"}, true, http.MethodPost, "/admin/tenants", "/admin/tenants", http.StatusForbidden},
+		{"organizations read cannot add admin", []string{"organizations:read"}, true, http.MethodPost, "/admin/organizations/:id/admins", "/admin/organizations/" + orgID + "/admins", http.StatusForbidden},
+		{"organizations write can add admin", []string{"organizations:write"}, true, http.MethodPost, "/admin/organizations/:id/admins", "/admin/organizations/" + orgID + "/admins", http.StatusOK},
 		{"global wildcard allowed", []string{"*"}, true, http.MethodPost, "/admin/unknown", "/admin/unknown", http.StatusOK},
 	}
 	for _, tc := range cases {

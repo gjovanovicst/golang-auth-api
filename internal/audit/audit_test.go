@@ -113,6 +113,7 @@ func TestAdminActionIncludesActiveOrganization(t *testing.T) {
 func TestAdminMutationMiddlewareAuditsEachArea(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	appID := uuid.New()
+	orgID := uuid.NewString()
 
 	cases := []struct {
 		name      string
@@ -139,6 +140,8 @@ func TestAdminMutationMiddlewareAuditsEachArea(t *testing.T) {
 		{"admin api ip rule", http.MethodPost, "/admin/apps/" + appID.String() + "/ip-rules", "/admin/apps/:id/ip-rules", true, appID.String(), "admin-api", "api", 200},
 		{"admin api oidc import", http.MethodPost, "/admin/oidc/apps/" + appID.String() + "/clients/import", "/admin/oidc/apps/:id/clients/import", true, appID.String(), "admin-api", "api", 200},
 		{"admin api email suppression", http.MethodPost, "/admin/email-suppressions", "/admin/email-suppressions", true, DefaultAppID, "admin-api", "api", 200},
+		{"admin api org admin add", http.MethodPost, "/admin/organizations/" + orgID + "/admins", "/admin/organizations/:id/admins", true, DefaultAppID, "admin-api", "api", 200},
+		{"admin api org admin role", http.MethodPut, "/admin/organizations/" + orgID + "/admins/a-1", "/admin/organizations/:id/admins/:admin_id", true, DefaultAppID, "admin-api", "api", 200},
 		{"read is ignored", http.MethodGet, "/gui/applications/" + appID.String(), "/gui/applications/:id", false, "", "", "", 200},
 		{"failed mutation is ignored", http.MethodPut, "/gui/applications/" + appID.String(), "/gui/applications/:id", false, "", "", "", 400},
 		{"template preview skipped", http.MethodPost, "/gui/email-templates/preview", "/gui/email-templates/preview", false, "", "", "", 200},

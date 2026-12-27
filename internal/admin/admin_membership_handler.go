@@ -27,16 +27,28 @@ func validOrgAdminRole(role string) bool {
 	return role == orgRoleAdmin || role == orgRoleOwner
 }
 
-// organizationForMembershipAPI resolves the :id organization, checks the super-admin
-// guard, rejects a conflicting active organization context and stores the organization as
-// the audit context.
+// organizationForMembershipAPI resolves the :id organization and allows either a
+// super-admin key or an organisation-bound admin key targeting its own organisation.
+// Org-bound keys get 404 for another organisation; a conflicting active/super-admin scope
+// is rejected before any membership change.
 func (h *Handler) organizationForMembershipAPI(c *gin.Context) (*models.Organization, bool) {
-	if !h.requireSuperAdmin(c) {
+	var keyOrganizationID uuid.UUID
+	if raw, ok := c.Get(web.ApiKeyOrganizationIDKey); ok {
+		keyOrganizationID, _ = raw.(uuid.UUID)
+	}
+	if !h.isSuperAdminAPI(c) && keyOrganizationID == uuid.Nil {
+		c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: "This operation requires a super-admin API key or an organization-bound admin key"})
 		return nil, false
 	}
 	orgID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid organization ID"})
+		return nil, false
+	}
+	// Do not distinguish a non-existent organization from one another organization's
+	// key is not allowed to touch.
+	if keyOrganizationID != uuid.Nil && keyOrganizationID != orgID {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Organization not found"})
 		return nil, false
 	}
 	organization, err := h.Repo.GetOrganizationByID(orgID.String())
@@ -45,7 +57,11 @@ func (h *Handler) organizationForMembershipAPI(c *gin.Context) (*models.Organiza
 		return nil, false
 	}
 	if active := activeOrganizationID(c); active != uuid.Nil && active != organization.ID {
-		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "organization does not match the active organization"})
+		status := http.StatusBadRequest
+		if keyOrganizationID != uuid.Nil {
+			status = http.StatusNotFound
+		}
+		c.JSON(status, dto.ErrorResponse{Error: "organization does not match the active organization"})
 		return nil, false
 	}
 	c.Set(web.ActiveOrganizationIDKey, organization.ID)
@@ -66,7 +82,7 @@ func toOrganizationAdminResponse(item OrganizationAdminItem) dto.OrganizationAdm
 
 // ListOrganizationAdmins lists the admin memberships of an organization.
 // @Summary List organization admins
-// @Description Lists the admin memberships (owner/admin) of one organization. Super-admin API key required.
+// @Description Lists the admin memberships (owner/admin) of one organization. Requires a super-admin key or an organization-bound admin key for this organization (scope organizations:read).
 // @Tags Admin
 // @Produce json
 // @Param id path string true "Organization ID"
@@ -100,7 +116,7 @@ func (h *Handler) ListOrganizationAdmins(c *gin.Context) {
 // CreateOrganizationAdmin adds an existing admin account to an organization, or creates
 // a new non-super admin account and adds it.
 // @Summary Add an organization admin
-// @Description Add an existing admin (admin_id) or create a new org admin (username/email/password) and add it to the organization. Super-admin API key required.
+// @Description Add an existing admin (admin_id) or create a new org admin (username/email/password) and add it to the organization. Requires a super-admin key or an organization-bound admin key for this organization (scope organizations:write). Adding an existing member with the same role is idempotent.
 // @Tags Admin
 // @Accept json
 // @Produce json
@@ -147,7 +163,18 @@ func (h *Handler) CreateOrganizationAdmin(c *gin.Context) {
 			return
 		}
 		if existing, _ := h.Repo.GetAdminOrgMembership(adminID, organization.ID); existing != nil {
-			c.JSON(http.StatusConflict, dto.ErrorResponse{Error: "Admin is already a member of this organization"})
+			if existing.Role == role {
+				c.JSON(http.StatusOK, dto.OrganizationAdminResponse{
+					AdminID:      account.ID.String(),
+					Username:     account.Username,
+					Email:        account.Email,
+					Role:         existing.Role,
+					IsSuperAdmin: account.IsSuperAdmin,
+					CreatedAt:    account.CreatedAt,
+				})
+				return
+			}
+			c.JSON(http.StatusConflict, dto.ErrorResponse{Error: "Admin is already a member of this organization with a different role"})
 			return
 		}
 		if err := h.Repo.AddOrganizationAdmin(adminID, organization.ID, role); err != nil {
@@ -215,7 +242,7 @@ func (h *Handler) CreateOrganizationAdmin(c *gin.Context) {
 
 // UpdateOrganizationAdmin changes an admin membership role.
 // @Summary Change an organization admin role
-// @Description Change an admin membership between owner and admin. The last owner cannot be demoted. Super-admin API key required.
+// @Description Change an admin membership between owner and admin. The last owner cannot be demoted. Requires a super-admin key or an organization-bound admin key for this organization (scope organizations:write).
 // @Tags Admin
 // @Accept json
 // @Produce json
@@ -279,7 +306,7 @@ func (h *Handler) UpdateOrganizationAdmin(c *gin.Context) {
 
 // DeleteOrganizationAdmin removes an admin from an organization.
 // @Summary Remove an organization admin
-// @Description Remove an admin membership. The last owner cannot be removed. Super-admin API key required.
+// @Description Remove an admin membership. The last owner cannot be removed. Removing an already-absent membership is idempotent (204). Requires a super-admin key or an organization-bound admin key for this organization (scope organizations:write).
 // @Tags Admin
 // @Produce json
 // @Param id path string true "Organization ID"
@@ -308,7 +335,8 @@ func (h *Handler) DeleteOrganizationAdmin(c *gin.Context) {
 		return
 	}
 	if membership == nil {
-		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "Organization admin not found"})
+		// Idempotent removal: removing an already-absent membership succeeds.
+		c.Status(http.StatusNoContent)
 		return
 	}
 	if membership.Role == orgRoleOwner {

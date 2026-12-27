@@ -4282,7 +4282,7 @@ const docTemplate = `{
                         "AdminApiKey": []
                     }
                 ],
-                "description": "Lists the admin memberships (owner/admin) of one organization. Super-admin API key required.",
+                "description": "Lists the admin memberships (owner/admin) of one organization. Requires a super-admin key or an organization-bound admin key for this organization (scope organizations:read).",
                 "produces": [
                     "application/json"
                 ],
@@ -4338,7 +4338,7 @@ const docTemplate = `{
                         "AdminApiKey": []
                     }
                 ],
-                "description": "Add an existing admin (admin_id) or create a new org admin (username/email/password) and add it to the organization. Super-admin API key required.",
+                "description": "Add an existing admin (admin_id) or create a new org admin (username/email/password) and add it to the organization. Requires a super-admin key or an organization-bound admin key for this organization (scope organizations:write). Adding an existing member with the same role is idempotent.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4414,7 +4414,7 @@ const docTemplate = `{
                         "AdminApiKey": []
                     }
                 ],
-                "description": "Change an admin membership between owner and admin. The last owner cannot be demoted. Super-admin API key required.",
+                "description": "Change an admin membership between owner and admin. The last owner cannot be demoted. Requires a super-admin key or an organization-bound admin key for this organization (scope organizations:write).",
                 "consumes": [
                     "application/json"
                 ],
@@ -4498,7 +4498,7 @@ const docTemplate = `{
                         "AdminApiKey": []
                     }
                 ],
-                "description": "Remove an admin membership. The last owner cannot be removed. Super-admin API key required.",
+                "description": "Remove an admin membership. The last owner cannot be removed. Removing an already-absent membership is idempotent (204). Requires a super-admin key or an organization-bound admin key for this organization (scope organizations:write).",
                 "produces": [
                     "application/json"
                 ],

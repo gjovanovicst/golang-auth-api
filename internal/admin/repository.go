@@ -1424,6 +1424,7 @@ func (r *Repository) CreateOrgAdminAccount(username, email, passwordHash string,
 	var account models.AdminAccount
 	err := r.DB.Transaction(func(tx *gorm.DB) error {
 		account = models.AdminAccount{
+			ID:           uuid.New(),
 			Username:     username,
 			Email:        email,
 			PasswordHash: passwordHash,

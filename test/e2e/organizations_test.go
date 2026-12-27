@@ -350,11 +350,19 @@ func TestOrganizationsAdminAPI(t *testing.T) {
 		{http.MethodGet, "/admin/organizations", nil},
 		{http.MethodPost, "/admin/rbac/permissions", map[string]any{"resource": "e2e", "action": "read"}},
 		{http.MethodPost, "/admin/email-types", map[string]any{"code": "e2e_type", "name": "E2E Type"}},
-		{http.MethodPost, "/admin/organizations/" + orgID + "/admins", map[string]any{"admin_id": orgAdminID, "role": "admin"}},
 	} {
 		if status, _ := adminCallWithKey(t, testCase.method, testCase.path, testCase.body, orgKey, ""); status != http.StatusForbidden {
 			t.Fatalf("org-bound key %s %s should be 403, got %d", testCase.method, testCase.path, status)
 		}
+	}
+	// Organization-bound keys act as the owner-level credential for their own
+	// organization's admin memberships (idempotent for an existing same-role member).
+	if status, body := adminCallWithKey(t, http.MethodPost, "/admin/organizations/"+orgID+"/admins",
+		map[string]any{"admin_id": orgAdminID, "role": "owner"}, orgKey, ""); status != http.StatusOK {
+		t.Fatalf("org-bound key should manage its own org admins: status %d, body %v", status, body)
+	}
+	if status, _ := adminCallWithKey(t, http.MethodGet, "/admin/organizations/"+orgID+"/admins", nil, orgKey, ""); status != http.StatusOK {
+		t.Fatalf("org-bound key should list its own org admins, got %d", status)
 	}
 	if status, _ := adminCallWithKey(t, http.MethodGet, "/admin/rbac/permissions", nil, orgKey, ""); status != http.StatusOK {
 		t.Fatalf("org-bound key should read the permissions registry, got %d", status)

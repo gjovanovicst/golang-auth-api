@@ -129,19 +129,26 @@ lint:
 
 # Install security scanning tools
 install-security-tools:
-	go install github.com/securego/gosec/v2/cmd/gosec@latest
-	go install github.com/sonatype-nexus-community/nancy@latest
+	@go install github.com/securego/gosec/v2/cmd/gosec@latest
+	@go install github.com/sonatype-nexus-community/nancy@latest
+	@go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
 # Run security scan with gosec
 security-scan:
-	gosec -conf .gosec.json ./...
+	@gosec -conf .gosec.json ./...
 
 # Run vulnerability scan with nancy
 vulnerability-scan:
-	go list -json -deps ./... | nancy sleuth
+	@go list -json -deps ./... | nancy sleuth
+
+# Run Go vulnerability scan (source and binary)
+govulncheck:
+	@govulncheck ./...
+	@go build -o bin/api ./cmd/api
+	@govulncheck -mode=binary bin/api
 
 # Run all security checks
-security: security-scan vulnerability-scan
+security: security-scan vulnerability-scan govulncheck
 
 # Build for production
 build-prod:

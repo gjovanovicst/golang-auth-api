@@ -48,7 +48,7 @@ A complete authentication and authorization system with multi-tenancy, social lo
 
 ## Quick Start
 
-**Prerequisites:** Docker & Docker Compose (recommended), or Go 1.26+, PostgreSQL 13+, Redis 6+
+**Prerequisites:** Docker & Docker Compose (recommended), or Go 1.26.12+, PostgreSQL 13+, Redis 6+
 
 ### Run the published image
 
@@ -121,7 +121,7 @@ For early fork users upgrading from before multi-tenancy was added, see the [Pre
 
 | Category | Technology |
 |----------|-----------|
-| Language | Go 1.26+ |
+| Language | Go 1.26.12+ |
 | Web Framework | [Gin](https://github.com/gin-gonic/gin) |
 | Database | PostgreSQL 13+ with [GORM](https://gorm.io/) |
 | Cache/Sessions | Redis 6+ with [go-redis](https://github.com/redis/go-redis) |

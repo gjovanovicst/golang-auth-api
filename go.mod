@@ -1,6 +1,6 @@
 module github.com/gjovanovicst/auth_api
 
-go 1.26.0
+go 1.26.12
 
 require (
 	github.com/emersion/go-imap v1.2.1
@@ -35,7 +35,7 @@ require (
 
 require (
 	cloud.google.com/go/compute/metadata v0.6.0 // indirect
-	filippo.io/edwards25519 v1.1.0 // indirect
+	filippo.io/edwards25519 v1.1.1 // indirect
 	github.com/KyleBanks/depth v1.2.1 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/boombuler/barcode v1.0.1-0.20190219062509-6c824513bacc // indirect

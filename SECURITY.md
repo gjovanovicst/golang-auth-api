@@ -147,10 +147,16 @@ All responses include the following security headers:
 Run the following before each release:
 
 ```bash
-make security          # gosec static analysis + nancy dependency audit
+make security          # gosec static analysis + nancy dependency audit + govulncheck
 make lint              # golangci-lint
 go test -race ./...    # Race condition detection
+govulncheck ./...      # Go vulnerability DB (source)
+govulncheck -mode=binary bin/api   # Go vulnerability DB (release binary)
 ```
+
+The module and CI require **Go 1.26.12+**; release binaries and Docker builder images
+must use that patch level or newer. CI's security job runs `gosec` and `govulncheck`;
+Nancy is retained as an optional OSS Index check because it needs `NANCY_TOKEN`.
 
 `go test ./...` also includes security regression tests for authorization invariants:
 OIDC consent user/app binding, API-key scope enforcement (including a route-inventory test

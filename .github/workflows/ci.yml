@@ -42,7 +42,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: "1.26"
+          go-version: "1.26.12"
 
       - name: Cache Go modules
         uses: actions/cache@v3
@@ -95,7 +95,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: "1.26"
+          go-version: "1.26.12"
 
       - name: Build application
         run: go build -v ./cmd/api
@@ -125,12 +125,17 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: "1.26"
+          go-version: "1.26.12"
 
       - name: Run Gosec Security Scanner
         run: |
           go install github.com/securego/gosec/v2/cmd/gosec@latest
           gosec ./...
+
+      - name: Run Govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck ./...
 
       - name: Run Nancy vulnerability scanner
         if: ${{ !env.ACT }}
@@ -150,7 +155,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: "1.26"
+          go-version: "1.26.12"
 
       - name: Regenerate the spec from handler annotations
         run: make swag-init
@@ -215,7 +220,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: "1.26"
+          go-version: "1.26.12"
 
       - name: Build the API
         run: go build -o /tmp/auth-api ./cmd/api
@@ -258,7 +263,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: "1.26"
+          go-version: "1.26.12"
 
       - name: Vet, test and build the SDK
         working-directory: sdk/go
@@ -287,6 +292,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
 
       - name: Check generated schema types
         run: npm run types:check

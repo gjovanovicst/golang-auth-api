@@ -72,7 +72,7 @@ func ssoDomainResponse(domain models.OrganizationDomain) dto.OrganizationDomainR
 	}
 }
 
-func ssoProviderResponse(provider models.OrganizationSSOProvider) dto.OrganizationSSOProviderResponse {
+func ssoProviderResponse(provider models.OrganizationSSOProvider, redirectURI string) dto.OrganizationSSOProviderResponse {
 	defaultTeamID := ""
 	if provider.DefaultTeamID != nil {
 		defaultTeamID = provider.DefaultTeamID.String()
@@ -90,6 +90,7 @@ func ssoProviderResponse(provider models.OrganizationSSOProvider) dto.Organizati
 		OIDCDiscoveryURL:       provider.OIDCDiscoveryURL,
 		OIDCClientID:           provider.OIDCClientID,
 		OIDCClientSecretStored: len(provider.OIDCClientSecretEnc) > 0,
+		OIDCRedirectURI:        redirectURI,
 		OIDCScopes:             orgsso.ProviderScopes(&provider),
 		OIDCEmailClaim:         provider.OIDCEmailClaim,
 		OIDCGroupsClaim:        provider.OIDCGroupsClaim,
@@ -284,7 +285,7 @@ func (h *Handler) ListOrganizationSSOProviders(c *gin.Context) {
 	}
 	response := make([]dto.OrganizationSSOProviderResponse, 0, len(providers))
 	for _, provider := range providers {
-		response = append(response, ssoProviderResponse(provider))
+		response = append(response, ssoProviderResponse(provider, h.SSOService.OIDCRedirectURI()))
 	}
 	c.JSON(http.StatusOK, response)
 }
@@ -321,7 +322,7 @@ func (h *Handler) CreateOrganizationSSOProvider(c *gin.Context) {
 		writeSSOError(c, err, "Failed to create SSO provider")
 		return
 	}
-	c.JSON(http.StatusCreated, ssoProviderResponse(*provider))
+	c.JSON(http.StatusCreated, ssoProviderResponse(*provider, h.SSOService.OIDCRedirectURI()))
 }
 
 // GetOrganizationSSOProvider returns one provider without secret material.
@@ -354,7 +355,7 @@ func (h *Handler) GetOrganizationSSOProvider(c *gin.Context) {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "SSO provider not found"})
 		return
 	}
-	c.JSON(http.StatusOK, ssoProviderResponse(*provider))
+	c.JSON(http.StatusOK, ssoProviderResponse(*provider, h.SSOService.OIDCRedirectURI()))
 }
 
 // UpdateOrganizationSSOProvider updates an OIDC provider; an empty client_secret keeps the
@@ -396,7 +397,7 @@ func (h *Handler) UpdateOrganizationSSOProvider(c *gin.Context) {
 		writeSSOError(c, err, "Failed to update SSO provider")
 		return
 	}
-	c.JSON(http.StatusOK, ssoProviderResponse(*provider))
+	c.JSON(http.StatusOK, ssoProviderResponse(*provider, h.SSOService.OIDCRedirectURI()))
 }
 
 // DeleteOrganizationSSOProvider removes an upstream provider. Existing identities stay but

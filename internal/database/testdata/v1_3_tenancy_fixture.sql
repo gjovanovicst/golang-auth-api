@@ -37,6 +37,17 @@ CREATE TABLE users (
     two_fa_method TEXT NOT NULL DEFAULT '',
     two_fa_secret TEXT NOT NULL DEFAULT '',
     two_fa_recovery_codes JSONB,
+    -- Columns present in the real v1.3 schema but not touched by the tenancy migrations are
+    -- included so v2.1 JIT tests can insert the current User model without a wider fixture.
+    scim_external_id TEXT NOT NULL DEFAULT '',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    two_fa_previous_method TEXT NOT NULL DEFAULT '',
+    two_fa_previous_secret TEXT NOT NULL DEFAULT '',
+    locked_at TIMESTAMPTZ,
+    lock_reason TEXT NOT NULL DEFAULT '',
+    lock_expires_at TIMESTAMPTZ,
+    password_history JSONB DEFAULT '[]'::jsonb,
+    password_changed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

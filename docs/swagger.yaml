@@ -1311,6 +1311,8 @@ definitions:
         type: string
       oidc_issuer:
         type: string
+      oidc_redirect_uri:
+        type: string
       oidc_scopes:
         items:
           type: string
@@ -8349,6 +8351,120 @@ paths:
       summary: Confirm account merge
       tags:
       - social
+  /auth/sso/{app_id}/{provider_id}/start:
+    get:
+      parameters:
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      - description: SSO provider ID
+        in: path
+        name: provider_id
+        required: true
+        type: string
+      - description: Allow-listed frontend callback URL
+        in: query
+        name: redirect_uri
+        type: string
+      produces:
+      - application/json
+      responses:
+        "302":
+          description: Redirect to the upstream identity provider
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Start organisation OIDC login
+      tags:
+      - SSO
+  /auth/sso/{app_id}/providers:
+    get:
+      parameters:
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List enabled SSO providers for an application
+      tags:
+      - SSO
+  /auth/sso/exchange:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: One-time sso_code
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties:
+            type: string
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Exchange SSO code for tokens
+      tags:
+      - SSO
+  /auth/sso/oidc/callback:
+    get:
+      parameters:
+      - description: Signed state
+        in: query
+        name: state
+        required: true
+        type: string
+      - description: Authorization code
+        in: query
+        name: code
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "302":
+          description: Redirect to the frontend with sso_code
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Organisation OIDC callback
+      tags:
+      - SSO
   /auth/validate:
     get:
       description: Validates a JWT token and returns basic user info for external

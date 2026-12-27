@@ -57,6 +57,9 @@ type Service struct {
 	HTTPClient *http.Client
 	LookupTXT  func(ctx context.Context, name string) ([]string, error)
 	Now        func() time.Time
+	// PublicURL is the externally reachable API base used for the OIDC redirect URI and
+	// SP metadata. It is configured from PUBLIC_URL.
+	PublicURL string
 }
 
 // NewService constructs the configuration service.
@@ -110,6 +113,25 @@ func (s *Service) httpClient() *http.Client {
 		return s.HTTPClient
 	}
 	return &http.Client{Timeout: 10 * time.Second}
+}
+
+func (s *Service) outboundHTTPClient() *http.Client {
+	base := s.httpClient()
+	client := *base
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		return errors.New("redirects are not allowed for OIDC requests")
+	}
+	return &client
+}
+
+// OIDCRedirectURI is the callback URL registered with every upstream OIDC provider. It
+// is derived from PUBLIC_URL and must be stable across instances.
+func (s *Service) OIDCRedirectURI() string {
+	base := strings.TrimRight(strings.TrimSpace(s.PublicURL), "/")
+	if base == "" {
+		base = "http://localhost:8080"
+	}
+	return base + "/auth/sso/oidc/callback"
 }
 
 // NormalizeDomain validates and normalises an email domain. Wildcards, URLs, ports, IPs and
@@ -514,6 +536,31 @@ type oidcDiscoveryDocument struct {
 }
 
 func (s *Service) testOIDC(ctx context.Context, provider *models.OrganizationSSOProvider) (*OIDCTestResult, error) {
+	document, err := s.fetchDiscovery(ctx, provider)
+	if err != nil {
+		return nil, err
+	}
+	var jwks struct {
+		Keys []json.RawMessage `json:"keys"`
+	}
+	if err := s.getJSON(ctx, document.JWKSURI, maxOIDCJWKSBytes, &jwks); err != nil {
+		return nil, invalidf("OIDC JWKS fetch failed")
+	}
+	if len(jwks.Keys) == 0 {
+		return nil, invalidf("OIDC JWKS contains no keys")
+	}
+	return &OIDCTestResult{
+		Issuer:                document.Issuer,
+		AuthorizationEndpoint: document.AuthorizationEndpoint,
+		TokenEndpoint:         document.TokenEndpoint,
+		JWKSURI:               document.JWKSURI,
+		JWKSCount:             len(jwks.Keys),
+	}, nil
+}
+
+// fetchDiscovery resolves and validates the provider discovery document. It is shared by
+// the Test connection endpoint and the OIDC login/callback flow.
+func (s *Service) fetchDiscovery(ctx context.Context, provider *models.OrganizationSSOProvider) (*oidcDiscoveryDocument, error) {
 	discoveryURL := strings.TrimSpace(provider.OIDCDiscoveryURL)
 	if discoveryURL == "" {
 		discoveryURL = strings.TrimRight(provider.OIDCIssuer, "/") + "/.well-known/openid-configuration"
@@ -538,22 +585,8 @@ func (s *Service) testOIDC(ctx context.Context, provider *models.OrganizationSSO
 	if err := validateOutboundURL(document.JWKSURI); err != nil {
 		return nil, invalidf("OIDC discovery returned an invalid jwks_uri")
 	}
-	var jwks struct {
-		Keys []json.RawMessage `json:"keys"`
-	}
-	if err := s.getJSON(ctx, document.JWKSURI, maxOIDCJWKSBytes, &jwks); err != nil {
-		return nil, invalidf("OIDC JWKS fetch failed")
-	}
-	if len(jwks.Keys) == 0 {
-		return nil, invalidf("OIDC JWKS contains no keys")
-	}
-	return &OIDCTestResult{
-		Issuer:                expectedIssuer,
-		AuthorizationEndpoint: document.AuthorizationEndpoint,
-		TokenEndpoint:         document.TokenEndpoint,
-		JWKSURI:               document.JWKSURI,
-		JWKSCount:             len(jwks.Keys),
-	}, nil
+	document.Issuer = expectedIssuer
+	return &document, nil
 }
 
 func (s *Service) getJSON(ctx context.Context, target string, limit int64, targetValue interface{}) error {
@@ -562,12 +595,7 @@ func (s *Service) getJSON(ctx context.Context, target string, limit int64, targe
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
-	client := s.httpClient()
-	clientCopy := *client
-	clientCopy.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		return errors.New("redirects are not allowed for OIDC discovery/JWKS")
-	}
-	resp, err := clientCopy.Do(req)
+	resp, err := s.outboundHTTPClient().Do(req)
 	if err != nil {
 		return err
 	}

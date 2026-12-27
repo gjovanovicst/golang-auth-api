@@ -1,6 +1,7 @@
 package orgsso
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -57,6 +58,36 @@ func (h *Handler) Providers(c *gin.Context) {
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"providers": response})
+}
+
+// SAMLMetadata returns the provider-specific SP metadata document for an IdP setup.
+// @Summary SAML SP metadata
+// @Tags SSO
+// @Produce application/samlmetadata+xml
+// @Param provider_id path string true "SAML provider ID"
+// @Success 200 {string} string "SAML SP metadata XML"
+// @Failure 404 {object} map[string]string
+// @Router /auth/sso/saml/metadata/{provider_id} [get]
+func (h *Handler) SAMLMetadata(c *gin.Context) {
+	providerID, err := uuid.Parse(c.Param("provider_id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid SAML provider ID"})
+		return
+	}
+	if h.Login == nil || h.Login.Config == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "SAML is not configured"})
+		return
+	}
+	metadata, err := h.Login.Config.ProviderMetadataXML(providerID)
+	if err != nil {
+		if errors.Is(err, ErrProviderNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "SAML provider not found"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"error": "SAML metadata is not available"})
+		return
+	}
+	c.Data(http.StatusOK, "application/samlmetadata+xml; charset=utf-8", []byte(metadata))
 }
 
 // Start begins an OIDC SP login and redirects the browser to the upstream IdP.

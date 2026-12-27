@@ -1,9 +1,10 @@
 # Enterprise SSO (OIDC)
 
 **Status:** v2.1 federation work. Upstream **OIDC** login/callback/JIT and admin API
-configuration are implemented; SAML 2.0, the admin GUI, policy enforcement and SCIM
-completion are delivered by the remaining v2.1 issues. The section below describes the
-available OIDC API flow.
+configuration are implemented. The first SAML slice adds IdP metadata validation and the
+per-provider SP metadata endpoint; SAML start/ACS login, the admin GUI, policy enforcement
+and SCIM completion are delivered by the remaining v2.1 issues. The section below describes
+the available OIDC API flow and the SAML metadata endpoint.
 
 ## How it works
 

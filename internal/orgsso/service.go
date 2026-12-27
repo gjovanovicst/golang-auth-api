@@ -215,6 +215,14 @@ func ProviderScopes(provider *models.OrganizationSSOProvider) []string {
 	return decodeStrings(provider.OIDCScopes)
 }
 
+// ProviderSAMLCertificateCount returns the number of parsed IdP signing certificates.
+func ProviderSAMLCertificateCount(provider *models.OrganizationSSOProvider) int {
+	if provider == nil {
+		return 0
+	}
+	return len(decodeStrings(provider.SAMLSigningCerts))
+}
+
 // ListDomains returns an organisation's domains.
 func (s *Service) ListDomains(organizationID uuid.UUID) ([]models.OrganizationDomain, error) {
 	return s.Store.ListDomains(organizationID)
@@ -493,7 +501,19 @@ func (s *Service) validateProviderSecret(provider *models.OrganizationSSOProvide
 	return nil
 }
 
-// DeleteOIDCProvider removes an upstream provider. The caller must not rely on this for
+// DeleteProvider removes any upstream provider in the organisation.
+func (s *Service) DeleteProvider(organizationID, providerID uuid.UUID) error {
+	existing, err := s.Store.GetProvider(organizationID, providerID)
+	if err != nil {
+		return err
+	}
+	if existing == nil {
+		return ErrProviderNotFound
+	}
+	return s.Store.DeleteProvider(organizationID, providerID)
+}
+
+// DeleteOIDCProvider removes an upstream OIDC provider. The caller must not rely on this for
 // audit/identity cleanup; external-identity rows are removed by the database cascade.
 func (s *Service) DeleteOIDCProvider(organizationID, providerID uuid.UUID) error {
 	existing, err := s.Store.GetProvider(organizationID, providerID)

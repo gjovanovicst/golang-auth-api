@@ -269,8 +269,9 @@ func TestEnterpriseSSORoutesRegister(t *testing.T) {
 	group.GET("/:app_id/providers", handler.Providers)
 	group.GET("/:app_id/:provider_id/start", handler.Start)
 	group.GET("/oidc/callback", handler.OIDCCallback)
+	group.GET("/saml/metadata/:provider_id", handler.SAMLMetadata)
 	group.POST("/exchange", handler.Exchange)
-	if len(router.Routes()) != 4 {
-		t.Fatalf("routes=%d, want 4", len(router.Routes()))
+	if len(router.Routes()) != 5 {
+		t.Fatalf("routes=%d, want 5", len(router.Routes()))
 	}
 }

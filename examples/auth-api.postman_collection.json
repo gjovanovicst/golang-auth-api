@@ -3336,6 +3336,44 @@
           }
         },
         {
+          "name": "Create organisation SAML provider",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}/sso-providers/saml",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}",
+                "sso-providers",
+                "saml"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idp_metadata_xml\": \"\",\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "Get organisation SSO provider",
           "request": {
             "method": "GET",
@@ -3420,6 +3458,45 @@
                 "sso-providers",
                 "{{provider_id}}"
               ]
+            }
+          }
+        },
+        {
+          "name": "Update organisation SAML provider",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}/sso-providers/{{provider_id}}/saml",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}",
+                "sso-providers",
+                "{{provider_id}}",
+                "saml"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
@@ -6426,6 +6503,31 @@
                 "sso",
                 "oidc",
                 "callback"
+              ]
+            }
+          }
+        },
+        {
+          "name": "SAML SP metadata",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/sso/saml/metadata/{{provider_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "sso",
+                "saml",
+                "metadata",
+                "{{provider_id}}"
               ]
             }
           }

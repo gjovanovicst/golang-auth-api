@@ -23,6 +23,7 @@ type Store interface {
 
 	ListProviders(organizationID uuid.UUID) ([]models.OrganizationSSOProvider, error)
 	GetProvider(organizationID, providerID uuid.UUID) (*models.OrganizationSSOProvider, error)
+	GetProviderByID(providerID uuid.UUID) (*models.OrganizationSSOProvider, error)
 	CreateProvider(provider *models.OrganizationSSOProvider) error
 	UpdateProvider(provider *models.OrganizationSSOProvider) error
 	DeleteProvider(organizationID, providerID uuid.UUID) error
@@ -114,6 +115,18 @@ func (s *GormStore) GetProvider(organizationID, providerID uuid.UUID) (*models.O
 
 func (s *GormStore) CreateProvider(provider *models.OrganizationSSOProvider) error {
 	return s.DB.Create(provider).Error
+}
+
+func (s *GormStore) GetProviderByID(providerID uuid.UUID) (*models.OrganizationSSOProvider, error) {
+	var provider models.OrganizationSSOProvider
+	err := s.DB.Where("id = ?", providerID).First(&provider).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &provider, nil
 }
 
 func (s *GormStore) UpdateProvider(provider *models.OrganizationSSOProvider) error {

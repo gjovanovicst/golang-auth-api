@@ -200,6 +200,16 @@ export interface CreateRoleRequest {
 	"name": string;
 }
 
+export interface CreateSAMLProviderRequest {
+	"allowed_email_domains"?: string[];
+	"default_team_id"?: string;
+	"enabled"?: boolean;
+	"idp_metadata_xml": string;
+	"jit_enabled"?: boolean;
+	"name": string;
+	"name_id_format"?: string;
+}
+
 export interface CreateSCIMTokenRequest {
 	"label": string;
 }
@@ -613,6 +623,14 @@ export interface OrganizationSSOProviderResponse {
 	"oidc_redirect_uri"?: string;
 	"oidc_scopes"?: string[];
 	"organization_id"?: string;
+	"saml_acs_url"?: string;
+	"saml_idp_entity_id"?: string;
+	"saml_metadata_stored"?: boolean;
+	"saml_metadata_url"?: string;
+	"saml_name_id_format"?: string;
+	"saml_signing_certificates"?: number;
+	"saml_slo_url"?: string;
+	"saml_sso_url"?: string;
 	"updated_at"?: string;
 }
 
@@ -1002,6 +1020,16 @@ export interface UpdateProfileRequest {
 export interface UpdateRoleRequest {
 	"description"?: string;
 	"name": string;
+}
+
+export interface UpdateSAMLProviderRequest {
+	"allowed_email_domains"?: string[];
+	"default_team_id"?: string;
+	"enabled"?: boolean;
+	"idp_metadata_xml"?: string;
+	"jit_enabled"?: boolean;
+	"name": string;
+	"name_id_format"?: string;
 }
 
 export interface UpdateTeamRequest {

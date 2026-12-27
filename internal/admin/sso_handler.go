@@ -72,12 +72,12 @@ func ssoDomainResponse(domain models.OrganizationDomain) dto.OrganizationDomainR
 	}
 }
 
-func ssoProviderResponse(provider models.OrganizationSSOProvider, redirectURI string) dto.OrganizationSSOProviderResponse {
+func ssoProviderResponse(provider models.OrganizationSSOProvider, service *orgsso.Service) dto.OrganizationSSOProviderResponse {
 	defaultTeamID := ""
 	if provider.DefaultTeamID != nil {
 		defaultTeamID = provider.DefaultTeamID.String()
 	}
-	return dto.OrganizationSSOProviderResponse{
+	response := dto.OrganizationSSOProviderResponse{
 		ID:                     provider.ID.String(),
 		OrganizationID:         provider.OrganizationID.String(),
 		Kind:                   provider.Kind,
@@ -90,13 +90,22 @@ func ssoProviderResponse(provider models.OrganizationSSOProvider, redirectURI st
 		OIDCDiscoveryURL:       provider.OIDCDiscoveryURL,
 		OIDCClientID:           provider.OIDCClientID,
 		OIDCClientSecretStored: len(provider.OIDCClientSecretEnc) > 0,
-		OIDCRedirectURI:        redirectURI,
+		OIDCRedirectURI:        service.OIDCRedirectURI(),
 		OIDCScopes:             orgsso.ProviderScopes(&provider),
 		OIDCEmailClaim:         provider.OIDCEmailClaim,
 		OIDCGroupsClaim:        provider.OIDCGroupsClaim,
+		SAMLIdPEntityID:        provider.SAMLIdPEntityID,
+		SAMLSsoURL:             provider.SAMLSsoURL,
+		SAMLSloURL:             provider.SAMLSloURL,
+		SAMLNameIDFormat:       provider.SAMLNameIDFormat,
+		SAMLCertificateCount:   orgsso.ProviderSAMLCertificateCount(&provider),
+		SAMLMetadataStored:     provider.SAMLMetadataXML != "",
+		SAMLMetadataURL:        service.SAMLMetadataURL(provider.ID),
+		SAMLACSURL:             service.SAMLACSURL(provider.ID),
 		CreatedAt:              provider.CreatedAt,
 		UpdatedAt:              provider.UpdatedAt,
 	}
+	return response
 }
 
 func oidcInputFromRequest(req dto.CreateOIDCProviderRequest) (orgsso.OIDCProviderInput, error) {
@@ -146,6 +155,38 @@ func oidcInputFromUpdateRequest(req dto.UpdateOIDCProviderRequest) (orgsso.OIDCP
 		Scopes:              req.Scopes,
 		EmailClaim:          req.EmailClaim,
 		GroupsClaim:         req.GroupsClaim,
+	}, nil
+}
+
+func samlInputFromRequest(req dto.CreateSAMLProviderRequest) (orgsso.SAMLProviderInput, error) {
+	var defaultTeam *uuid.UUID
+	if value := strings.TrimSpace(req.DefaultTeamID); value != "" {
+		parsed, err := uuid.Parse(value)
+		if err != nil {
+			return orgsso.SAMLProviderInput{}, errors.New("Invalid default_team_id")
+		}
+		defaultTeam = &parsed
+	}
+	return orgsso.SAMLProviderInput{
+		Name: req.Name, Enabled: req.Enabled, JITEnabled: req.JITEnabled,
+		DefaultTeamID: defaultTeam, AllowedEmailDomains: req.AllowedEmailDomains,
+		MetadataXML: req.MetadataXML, NameIDFormat: req.NameIDFormat,
+	}, nil
+}
+
+func samlInputFromUpdateRequest(req dto.UpdateSAMLProviderRequest) (orgsso.SAMLProviderInput, error) {
+	var defaultTeam *uuid.UUID
+	if value := strings.TrimSpace(req.DefaultTeamID); value != "" {
+		parsed, err := uuid.Parse(value)
+		if err != nil {
+			return orgsso.SAMLProviderInput{}, errors.New("Invalid default_team_id")
+		}
+		defaultTeam = &parsed
+	}
+	return orgsso.SAMLProviderInput{
+		Name: req.Name, Enabled: req.Enabled, JITEnabled: req.JITEnabled,
+		DefaultTeamID: defaultTeam, AllowedEmailDomains: req.AllowedEmailDomains,
+		MetadataXML: req.MetadataXML, NameIDFormat: req.NameIDFormat,
 	}, nil
 }
 
@@ -285,7 +326,7 @@ func (h *Handler) ListOrganizationSSOProviders(c *gin.Context) {
 	}
 	response := make([]dto.OrganizationSSOProviderResponse, 0, len(providers))
 	for _, provider := range providers {
-		response = append(response, ssoProviderResponse(provider, h.SSOService.OIDCRedirectURI()))
+		response = append(response, ssoProviderResponse(provider, h.SSOService))
 	}
 	c.JSON(http.StatusOK, response)
 }
@@ -322,7 +363,84 @@ func (h *Handler) CreateOrganizationSSOProvider(c *gin.Context) {
 		writeSSOError(c, err, "Failed to create SSO provider")
 		return
 	}
-	c.JSON(http.StatusCreated, ssoProviderResponse(*provider, h.SSOService.OIDCRedirectURI()))
+	c.JSON(http.StatusCreated, ssoProviderResponse(*provider, h.SSOService))
+}
+
+// CreateOrganizationSAMLProvider creates a SAML 2.0 SP provider from IdP metadata.
+// @Summary Create organisation SAML provider
+// @Tags Admin
+// @Accept json
+// @Produce json
+// @Param id path string true "Organization ID"
+// @Param request body dto.CreateSAMLProviderRequest true "SAML provider configuration"
+// @Success 201 {object} dto.OrganizationSSOProviderResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 409 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/organizations/{id}/sso-providers/saml [post]
+func (h *Handler) CreateOrganizationSAMLProvider(c *gin.Context) {
+	organization, ok := h.ssoOrganization(c)
+	if !ok {
+		return
+	}
+	var req dto.CreateSAMLProviderRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid request body"})
+		return
+	}
+	input, err := samlInputFromRequest(req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})
+		return
+	}
+	provider, err := h.SSOService.CreateSAMLProvider(organization.ID, input)
+	if err != nil {
+		writeSSOError(c, err, "Failed to create SAML provider")
+		return
+	}
+	c.JSON(http.StatusCreated, ssoProviderResponse(*provider, h.SSOService))
+}
+
+// UpdateOrganizationSAMLProvider updates a SAML provider; empty idp_metadata_xml keeps the
+// stored metadata.
+// @Summary Update organisation SAML provider
+// @Tags Admin
+// @Accept json
+// @Produce json
+// @Param id path string true "Organization ID"
+// @Param provider_id path string true "Provider ID"
+// @Param request body dto.UpdateSAMLProviderRequest true "SAML provider configuration"
+// @Success 200 {object} dto.OrganizationSSOProviderResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/organizations/{id}/sso-providers/{provider_id}/saml [put]
+func (h *Handler) UpdateOrganizationSAMLProvider(c *gin.Context) {
+	organization, ok := h.ssoOrganization(c)
+	if !ok {
+		return
+	}
+	providerID, err := uuid.Parse(c.Param("provider_id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid provider ID"})
+		return
+	}
+	var req dto.UpdateSAMLProviderRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid request body"})
+		return
+	}
+	input, err := samlInputFromUpdateRequest(req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})
+		return
+	}
+	provider, err := h.SSOService.UpdateSAMLProvider(organization.ID, providerID, input)
+	if err != nil {
+		writeSSOError(c, err, "Failed to update SAML provider")
+		return
+	}
+	c.JSON(http.StatusOK, ssoProviderResponse(*provider, h.SSOService))
 }
 
 // GetOrganizationSSOProvider returns one provider without secret material.
@@ -355,7 +473,7 @@ func (h *Handler) GetOrganizationSSOProvider(c *gin.Context) {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "SSO provider not found"})
 		return
 	}
-	c.JSON(http.StatusOK, ssoProviderResponse(*provider, h.SSOService.OIDCRedirectURI()))
+	c.JSON(http.StatusOK, ssoProviderResponse(*provider, h.SSOService))
 }
 
 // UpdateOrganizationSSOProvider updates an OIDC provider; an empty client_secret keeps the
@@ -397,7 +515,7 @@ func (h *Handler) UpdateOrganizationSSOProvider(c *gin.Context) {
 		writeSSOError(c, err, "Failed to update SSO provider")
 		return
 	}
-	c.JSON(http.StatusOK, ssoProviderResponse(*provider, h.SSOService.OIDCRedirectURI()))
+	c.JSON(http.StatusOK, ssoProviderResponse(*provider, h.SSOService))
 }
 
 // DeleteOrganizationSSOProvider removes an upstream provider. Existing identities stay but
@@ -422,7 +540,7 @@ func (h *Handler) DeleteOrganizationSSOProvider(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid provider ID"})
 		return
 	}
-	if err := h.SSOService.DeleteOIDCProvider(organization.ID, providerID); err != nil {
+	if err := h.SSOService.DeleteProvider(organization.ID, providerID); err != nil {
 		writeSSOError(c, err, "Failed to delete SSO provider")
 		return
 	}
@@ -449,6 +567,27 @@ func (h *Handler) TestOrganizationSSOProvider(c *gin.Context) {
 	providerID, err := uuid.Parse(c.Param("provider_id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid provider ID"})
+		return
+	}
+	provider, err := h.SSOService.GetProvider(organization.ID, providerID)
+	if err != nil {
+		writeSSOError(c, err, "Failed to load SSO provider")
+		return
+	}
+	if provider == nil {
+		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "SSO provider not found"})
+		return
+	}
+	if provider.Kind == orgsso.KindSAML {
+		result, err := h.SSOService.TestSAMLProvider(organization.ID, providerID)
+		if err != nil {
+			writeSSOError(c, err, "SAML provider metadata test failed")
+			return
+		}
+		c.JSON(http.StatusOK, dto.SAMLProviderTestResponse{
+			EntityID: result.EntityID, SingleSignOnURL: result.SingleSignOnURL,
+			SingleLogoutURL: result.SingleLogoutURL, SigningCertificates: result.SigningCertificates,
+		})
 		return
 	}
 	result, err := h.SSOService.TestOIDCProvider(c.Request.Context(), organization.ID, providerID)

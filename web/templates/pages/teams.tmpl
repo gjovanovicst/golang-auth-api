@@ -26,12 +26,7 @@
     </div>
 </div>
 
-<!-- Active organization selector (sets gui_active_org) -->
-<div id="org-switcher"
-     hx-get="/gui/org-switcher"
-     hx-trigger="load"
-     hx-target="this"
-     hx-swap="innerHTML"></div>
+
 
 <p class="text-muted small mb-3">
     Teams are groups of end users inside <strong>{{.Data.ActiveOrgName}}</strong>. Grant an

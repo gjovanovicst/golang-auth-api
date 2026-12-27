@@ -48,11 +48,14 @@ On first installation the default tenant, application and organisation are creat
   organisation; callers never choose the organisation directly.
 - **Admin API requests** use `X-Admin-API-Key`. A global (static or DB) key is a
   super-admin; an admin key with `api_keys.organization_id` is bound to that organisation.
-  Super-admins may send `X-Organization-ID` (or use the GUI organisation switcher) to scope
-  an operation; a conflicting organisation returns 400, and cross-organisation resources
-  return 404. Organisation-bound keys are implicit and cannot act outside their org.
+  Super-admins may send `X-Organization-ID` (or use the sidebar organisation switcher) to
+  scope an operation; a conflicting organisation returns 400, and cross-organisation
+  resources return 404. Organisation-bound keys are implicit and cannot act outside their
+  org.
 - **Admin GUI** uses the active organisation in the admin session (`gui_active_org`);
-  super-admins can switch, org admins only see organisations they belong to.
+  super-admins can switch, org admins only see organisations they belong to. The switcher
+  is in the sidebar on every authenticated page; its role badge is informational and the
+  Manage link opens the Organizations page for super-admins.
 - **End-user tokens** carry `org_id` as well as `app_id` (and session/user/role claims).
   Tokens without `org_id` are rejected after the v2 switch. Refresh re-checks the user's
   active state, organisation/app agreement and current access.

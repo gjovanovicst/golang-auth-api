@@ -20,6 +20,23 @@ type OrganizationDomainResponse struct {
 	UpdatedAt          time.Time  `json:"updated_at"`
 }
 
+// SetOrganizationSSOPolicyRequest upserts the org default (empty app_id) or an
+// application-specific policy override.
+type SetOrganizationSSOPolicyRequest struct {
+	AppID string `json:"app_id,omitempty"`
+	Mode  string `json:"mode" binding:"required" example:"required"`
+}
+
+// OrganizationSSOPolicyResponse is the safe representation of an SSO enforcement policy.
+type OrganizationSSOPolicyResponse struct {
+	ID             string    `json:"id"`
+	OrganizationID string    `json:"organization_id"`
+	AppID          string    `json:"app_id,omitempty"`
+	Mode           string    `json:"mode"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
 // CreateOIDCProviderRequest configures an upstream OIDC identity provider. The client
 // secret is write-only and is never returned by the API.
 type CreateOIDCProviderRequest struct {

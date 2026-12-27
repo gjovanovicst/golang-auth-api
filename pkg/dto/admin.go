@@ -106,6 +106,7 @@ type AppLoginConfigResponse struct {
 	TwoFARequired          bool     `json:"two_fa_required"`        // whether every user must set up 2FA before accessing the app
 	SMS2FAEnabled          bool     `json:"sms_2fa_enabled"`        // whether SMS is available as a 2FA method
 	TrustedDeviceEnabled   bool     `json:"trusted_device_enabled"` // whether "remember this device" is available
+	SSORequired            bool     `json:"sso_required"`           // whether organisation policy requires SSO for this app
 	// Login Page Branding
 	LoginLogoURL        string `json:"login_logo_url,omitempty"`        // URL to the app logo shown on login pages
 	LoginPrimaryColor   string `json:"login_primary_color,omitempty"`   // Primary brand color (e.g. "#4f46e5")

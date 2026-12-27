@@ -42,7 +42,7 @@ func writeSSOError(c *gin.Context, err error, fallback string) {
 		c.JSON(http.StatusConflict, dto.ErrorResponse{Error: err.Error()})
 		return
 	}
-	if errors.Is(err, orgsso.ErrDomainNotFound) || errors.Is(err, orgsso.ErrProviderNotFound) {
+	if errors.Is(err, orgsso.ErrDomainNotFound) || errors.Is(err, orgsso.ErrProviderNotFound) || errors.Is(err, orgsso.ErrPolicyNotFound) {
 		c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: err.Error()})
 		return
 	}
@@ -188,6 +188,109 @@ func samlInputFromUpdateRequest(req dto.UpdateSAMLProviderRequest) (orgsso.SAMLP
 		DefaultTeamID: defaultTeam, AllowedEmailDomains: req.AllowedEmailDomains,
 		MetadataXML: req.MetadataXML, NameIDFormat: req.NameIDFormat,
 	}, nil
+}
+
+func ssoPolicyResponse(policy models.OrganizationSSOPolicy) dto.OrganizationSSOPolicyResponse {
+	appID := ""
+	if policy.AppID != nil {
+		appID = policy.AppID.String()
+	}
+	return dto.OrganizationSSOPolicyResponse{
+		ID: policy.ID.String(), OrganizationID: policy.OrganizationID.String(),
+		AppID: appID, Mode: policy.Mode, CreatedAt: policy.CreatedAt, UpdatedAt: policy.UpdatedAt,
+	}
+}
+
+// ListOrganizationSSOPolicies lists the organisation default and app-specific SSO policy.
+// @Summary List organisation SSO policies
+// @Tags Admin
+// @Produce json
+// @Param id path string true "Organization ID"
+// @Success 200 {array} dto.OrganizationSSOPolicyResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/organizations/{id}/sso-policies [get]
+func (h *Handler) ListOrganizationSSOPolicies(c *gin.Context) {
+	organization, ok := h.ssoOrganization(c)
+	if !ok {
+		return
+	}
+	policies, err := h.SSOService.ListPolicies(organization.ID)
+	if err != nil {
+		writeSSOError(c, err, "Failed to list SSO policies")
+		return
+	}
+	response := make([]dto.OrganizationSSOPolicyResponse, 0, len(policies))
+	for _, policy := range policies {
+		response = append(response, ssoPolicyResponse(policy))
+	}
+	c.JSON(http.StatusOK, response)
+}
+
+// SetOrganizationSSOPolicy upserts the organisation default or an app-specific policy.
+// @Summary Set organisation SSO policy
+// @Tags Admin
+// @Accept json
+// @Produce json
+// @Param id path string true "Organization ID"
+// @Param request body dto.SetOrganizationSSOPolicyRequest true "Policy mode"
+// @Success 200 {object} dto.OrganizationSSOPolicyResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/organizations/{id}/sso-policies [put]
+func (h *Handler) SetOrganizationSSOPolicy(c *gin.Context) {
+	organization, ok := h.ssoOrganization(c)
+	if !ok {
+		return
+	}
+	var req dto.SetOrganizationSSOPolicyRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid request body"})
+		return
+	}
+	var appID *uuid.UUID
+	if strings.TrimSpace(req.AppID) != "" {
+		parsed, err := uuid.Parse(req.AppID)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid app_id"})
+			return
+		}
+		appID = &parsed
+	}
+	policy, err := h.SSOService.SetPolicy(organization.ID, appID, req.Mode)
+	if err != nil {
+		writeSSOError(c, err, "Failed to set SSO policy")
+		return
+	}
+	c.JSON(http.StatusOK, ssoPolicyResponse(*policy))
+}
+
+// DeleteOrganizationSSOPolicy removes an org/app policy override.
+// @Summary Delete organisation SSO policy
+// @Tags Admin
+// @Produce json
+// @Param id path string true "Organization ID"
+// @Param policy_id path string true "Policy ID"
+// @Success 200 {object} map[string]string
+// @Failure 404 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/organizations/{id}/sso-policies/{policy_id} [delete]
+func (h *Handler) DeleteOrganizationSSOPolicy(c *gin.Context) {
+	organization, ok := h.ssoOrganization(c)
+	if !ok {
+		return
+	}
+	policyID, err := uuid.Parse(c.Param("policy_id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid policy ID"})
+		return
+	}
+	if err := h.SSOService.DeletePolicy(organization.ID, policyID); err != nil {
+		writeSSOError(c, err, "Failed to delete SSO policy")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "SSO policy deleted"})
 }
 
 // ListOrganizationDomains lists the DNS verification challenges/domains of an organisation.

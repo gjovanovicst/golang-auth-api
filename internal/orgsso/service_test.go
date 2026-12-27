@@ -14,11 +14,14 @@ import (
 	"github.com/gjovanovicst/auth_api/internal/webhook"
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 type memStore struct {
 	domains   map[uuid.UUID]*models.OrganizationDomain
 	providers map[uuid.UUID]*models.OrganizationSSOProvider
+	policies  map[uuid.UUID]*models.OrganizationSSOPolicy
+	appOrgs   map[uuid.UUID]uuid.UUID
 	teamOrgs  map[uuid.UUID]uuid.UUID
 }
 
@@ -26,6 +29,8 @@ func newMemStore() *memStore {
 	return &memStore{
 		domains:   map[uuid.UUID]*models.OrganizationDomain{},
 		providers: map[uuid.UUID]*models.OrganizationSSOProvider{},
+		policies:  map[uuid.UUID]*models.OrganizationSSOPolicy{},
+		appOrgs:   map[uuid.UUID]uuid.UUID{},
 		teamOrgs:  map[uuid.UUID]uuid.UUID{},
 	}
 }
@@ -147,6 +152,60 @@ func (s *memStore) DeleteProvider(org, id uuid.UUID) error {
 		delete(s.providers, id)
 	}
 	return nil
+}
+
+func (s *memStore) OrganizationIDForApp(appID uuid.UUID) (uuid.UUID, error) {
+	org, ok := s.appOrgs[appID]
+	if !ok {
+		return uuid.Nil, gorm.ErrRecordNotFound
+	}
+	return org, nil
+}
+
+func (s *memStore) AppBelongsToOrganization(org, appID uuid.UUID) (bool, error) {
+	return s.appOrgs[appID] == org, nil
+}
+
+func (s *memStore) ListPolicies(org uuid.UUID) ([]models.OrganizationSSOPolicy, error) {
+	var out []models.OrganizationSSOPolicy
+	for _, policy := range s.policies {
+		if policy.OrganizationID == org {
+			out = append(out, *policy)
+		}
+	}
+	return out, nil
+}
+
+func (s *memStore) UpsertPolicy(policy *models.OrganizationSSOPolicy) error {
+	for _, existing := range s.policies {
+		sameApp := existing.AppID == nil && policy.AppID == nil
+		if existing.AppID != nil && policy.AppID != nil {
+			sameApp = *existing.AppID == *policy.AppID
+		}
+		if existing.OrganizationID == policy.OrganizationID && sameApp {
+			existing.Mode = policy.Mode
+			policy.ID = existing.ID
+			policy.CreatedAt = existing.CreatedAt
+			policy.UpdatedAt = existing.UpdatedAt
+			return nil
+		}
+	}
+	if policy.ID == uuid.Nil {
+		policy.ID = uuid.New()
+	}
+	copy := *policy
+	s.policies[copy.ID] = &copy
+	policy.CreatedAt = time.Now().UTC()
+	policy.UpdatedAt = policy.CreatedAt
+	return nil
+}
+
+func (s *memStore) DeletePolicy(org, id uuid.UUID) error {
+	if policy := s.policies[id]; policy != nil && policy.OrganizationID == org {
+		delete(s.policies, id)
+		return nil
+	}
+	return ErrPolicyNotFound
 }
 
 func (s *memStore) TeamBelongsToOrganization(org, team uuid.UUID) (bool, error) {

@@ -195,41 +195,41 @@ func MigrateDatabase() {
 		&models.UserAlias{},         // Merged user-id aliases (v2.0)
 		&models.SocialAccount{},
 		&models.ActivityLog{},
-		&models.SchemaMigration{},       // Migration tracking table
-		&models.AdminAccount{},          // Admin GUI accounts
-		&models.AdminOrgMembership{},    // Org-scoped admin memberships (v2.0)
-		&models.Team{},                  // Org-level teams (v2.0)
-		&models.TeamMember{},            // Team memberships (v2.0)
-		&models.TeamRole{},              // Team application role grants (v2.0)
-		&models.SCIMToken{},             // Organisation-scoped SCIM bearer tokens (v2.0)
-		&models.AISettings{},            // Deployment-wide AI provider settings (v2.0)
-		&models.AssistantConversation{}, // Admin AI chat conversations (v2.0)
-		&models.AssistantMessage{},      // Admin AI chat messages (v2.0)
-		&models.AssistantAction{},       // Admin AI confirmed actions (v2.0)
-		&models.OrganizationDomain{},    // DNS-verified organisation domains (v2.1)
+		&models.SchemaMigration{},         // Migration tracking table
+		&models.AdminAccount{},            // Admin GUI accounts
+		&models.AdminOrgMembership{},      // Org-scoped admin memberships (v2.0)
+		&models.Team{},                    // Org-level teams (v2.0)
+		&models.TeamMember{},              // Team memberships (v2.0)
+		&models.TeamRole{},                // Team application role grants (v2.0)
+		&models.SCIMToken{},               // Organisation-scoped SCIM bearer tokens (v2.0)
+		&models.AISettings{},              // Deployment-wide AI provider settings (v2.0)
+		&models.AssistantConversation{},   // Admin AI chat conversations (v2.0)
+		&models.AssistantMessage{},        // Admin AI chat messages (v2.0)
+		&models.AssistantAction{},         // Admin AI confirmed actions (v2.0)
+		&models.OrganizationDomain{},      // DNS-verified organisation domains (v2.1)
 		&models.OrganizationSSOProvider{}, // Organisation OIDC/SAML upstream providers (v2.1)
-		&models.UserExternalIdentity{},  // External IdP subject → organisation user (v2.1)
-		&models.OrganizationSSOPolicy{}, // Organisation/app SSO enforcement policy (v2.1)
-		&models.ApiKey{},                // API keys (admin + per-app)
-		&models.SystemSetting{},         // System settings (DB-backed config)
-		&models.EmailServerConfig{},     // Per-app SMTP configuration
-		&models.EmailType{},             // Email type registry
-		&models.EmailTemplate{},         // Email templates (per-app and global)
-		&models.EmailSuppression{},      // Per-app suppression list for bounced/complaining addresses
-		&models.EmailBounceEvent{},      // Ingested provider/DSN bounce, complaint and drop reports
-		&models.Role{},                  // RBAC roles (per-app)
-		&models.Permission{},            // RBAC permissions (global)
-		&models.UserRole{},              // RBAC user-role assignments
-		&models.WebAuthnCredential{},    // WebAuthn/Passkey credentials
-		&models.IPRule{},                // IP-based access rules (per-app)
-		&models.ApiKeyUsage{},           // API key daily usage analytics
-		&models.WebhookEndpoint{},       // Webhook endpoint registrations
-		&models.WebhookDelivery{},       // Webhook delivery history and retry tracking
-		&models.OIDCClient{},            // OIDC relying-party clients (per-app)
-		&models.OIDCAuthCode{},          // OIDC single-use authorization codes
-		&models.TrustedDevice{},         // Trusted device tokens for 2FA bypass
-		&models.SessionGroup{},          // SSO session groups (cross-app shared auth)
-		&models.SessionGroupApp{},       // Join table: app membership in a session group
+		&models.UserExternalIdentity{},    // External IdP subject → organisation user (v2.1)
+		&models.OrganizationSSOPolicy{},   // Organisation/app SSO enforcement policy (v2.1)
+		&models.ApiKey{},                  // API keys (admin + per-app)
+		&models.SystemSetting{},           // System settings (DB-backed config)
+		&models.EmailServerConfig{},       // Per-app SMTP configuration
+		&models.EmailType{},               // Email type registry
+		&models.EmailTemplate{},           // Email templates (per-app and global)
+		&models.EmailSuppression{},        // Per-app suppression list for bounced/complaining addresses
+		&models.EmailBounceEvent{},        // Ingested provider/DSN bounce, complaint and drop reports
+		&models.Role{},                    // RBAC roles (per-app)
+		&models.Permission{},              // RBAC permissions (global)
+		&models.UserRole{},                // RBAC user-role assignments
+		&models.WebAuthnCredential{},      // WebAuthn/Passkey credentials
+		&models.IPRule{},                  // IP-based access rules (per-app)
+		&models.ApiKeyUsage{},             // API key daily usage analytics
+		&models.WebhookEndpoint{},         // Webhook endpoint registrations
+		&models.WebhookDelivery{},         // Webhook delivery history and retry tracking
+		&models.OIDCClient{},              // OIDC relying-party clients (per-app)
+		&models.OIDCAuthCode{},            // OIDC single-use authorization codes
+		&models.TrustedDevice{},           // Trusted device tokens for 2FA bypass
+		&models.SessionGroup{},            // SSO session groups (cross-app shared auth)
+		&models.SessionGroupApp{},         // Join table: app membership in a session group
 	)
 
 	if err != nil {

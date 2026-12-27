@@ -6533,6 +6533,31 @@
           }
         },
         {
+          "name": "Organisation SAML ACS",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/sso/saml/{{provider_id}}/acs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "sso",
+                "saml",
+                "{{provider_id}}",
+                "acs"
+              ]
+            }
+          }
+        },
+        {
           "name": "List enabled SSO providers for an application",
           "request": {
             "method": "GET",
@@ -6557,7 +6582,7 @@
           }
         },
         {
-          "name": "Start organisation OIDC login",
+          "name": "Start organisation SSO login",
           "request": {
             "method": "GET",
             "header": [

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	oidclib "github.com/coreos/go-oidc/v3/oidc"
+	"github.com/crewjam/saml"
 	authlog "github.com/gjovanovicst/auth_api/internal/log"
 	"github.com/gjovanovicst/auth_api/internal/social"
 	"github.com/gjovanovicst/auth_api/pkg/models"
@@ -79,6 +80,9 @@ type LoginService struct {
 	Users  UserDirectory
 	Social *social.Service
 	State  StateStore
+	// ReplayCache records SAML assertion IDs. Production uses Redis; tests may use a
+	// memory cache.
+	ReplayCache saml.AssertionReplayCache
 	// ResolveIdentity is an optional test seam; production uses the DB-backed
 	// resolveIdentity method below.
 	ResolveIdentity func(provider *models.OrganizationSSOProvider, appID uuid.UUID, email, subject string, claims map[string]interface{}) (uuid.UUID, error)
@@ -88,11 +92,12 @@ type LoginService struct {
 // NewLoginService constructs the OIDC SP login/callback/exchange service.
 func NewLoginService(config *Service, db *gorm.DB, users UserDirectory, socialService *social.Service, state StateStore) *LoginService {
 	return &LoginService{
-		Config: config,
-		DB:     db,
-		Users:  users,
-		Social: socialService,
-		State:  state,
+		Config:      config,
+		DB:          db,
+		Users:       users,
+		Social:      socialService,
+		State:       state,
+		ReplayCache: NewRedisSAMLReplayCache(),
 	}
 }
 
@@ -111,8 +116,8 @@ func randomToken(bytes int) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(buf), nil
 }
 
-// Providers returns the enabled OIDC providers for an application's organisation. The
-// public login page receives only id/name/kind, never issuer/client/secret/domain config.
+// Providers returns the enabled OIDC and SAML providers for an application's organisation.
+// The public login page receives only id/name/kind, never issuer/client/secret/domain config.
 func (s *LoginService) Providers(appID uuid.UUID) ([]models.OrganizationSSOProvider, error) {
 	if s.Users == nil {
 		return nil, errors.New("user repository is not configured")
@@ -127,7 +132,7 @@ func (s *LoginService) Providers(appID uuid.UUID) ([]models.OrganizationSSOProvi
 	}
 	enabled := make([]models.OrganizationSSOProvider, 0, len(providers))
 	for _, provider := range providers {
-		if provider.Enabled && provider.Kind == KindOIDC {
+		if provider.Enabled && (provider.Kind == KindOIDC || provider.Kind == KindSAML) {
 			enabled = append(enabled, provider)
 		}
 	}
@@ -148,7 +153,7 @@ func (s *LoginService) Start(ctx context.Context, appID, providerID uuid.UUID, r
 	if err != nil {
 		return nil, err
 	}
-	if provider == nil || !provider.Enabled || provider.Kind != KindOIDC {
+	if provider == nil || !provider.Enabled || (provider.Kind != KindOIDC && provider.Kind != KindSAML) {
 		return nil, invalidf("SSO provider is not available")
 	}
 	redirectURI = strings.TrimSpace(redirectURI)
@@ -157,6 +162,9 @@ func (s *LoginService) Start(ctx context.Context, appID, providerID uuid.UUID, r
 	}
 	if !social.IsAllowedRedirectURI(redirectURI) {
 		return nil, invalidf("redirect URI is not allowed")
+	}
+	if provider.Kind == KindSAML {
+		return s.startSAML(provider, appID, redirectURI)
 	}
 	document, err := s.Config.fetchDiscovery(ctx, provider)
 	if err != nil {
@@ -331,6 +339,10 @@ func (s *LoginService) Complete(ctx context.Context, stateToken, code, browserNo
 			return nil, invalidf("user does not have access to this application")
 		}
 	}
+	return s.issueExchange(provider, appID, organizationID, userID, state.RedirectURI, state.Nonce)
+}
+
+func (s *LoginService) issueExchange(provider *models.OrganizationSSOProvider, appID, organizationID, userID uuid.UUID, redirectURI, browserNonce string) (*CallbackResult, error) {
 	exchangeCode, err := randomToken(32)
 	if err != nil {
 		return nil, err
@@ -339,8 +351,8 @@ func (s *LoginService) Complete(ctx context.Context, stateToken, code, browserNo
 		AppID:          appID.String(),
 		UserID:         userID.String(),
 		OrganizationID: organizationID.String(),
-		RedirectURI:    state.RedirectURI,
-		BrowserNonce:   state.Nonce,
+		RedirectURI:    redirectURI,
+		BrowserNonce:   browserNonce,
 		ProviderName:   provider.Name,
 	}
 	encodedExchange, err := json.Marshal(exchange)
@@ -350,7 +362,7 @@ func (s *LoginService) Complete(ctx context.Context, stateToken, code, browserNo
 	if err := s.State.SaveExchange(exchangeCode, string(encodedExchange), ssoExchangeTTL); err != nil {
 		return nil, err
 	}
-	redirectURL, err := urlWithQuery(state.RedirectURI, map[string]string{"sso_code": exchangeCode})
+	redirectURL, err := urlWithQuery(redirectURI, map[string]string{"sso_code": exchangeCode})
 	if err != nil {
 		return nil, err
 	}

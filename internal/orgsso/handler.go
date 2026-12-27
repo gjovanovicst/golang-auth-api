@@ -90,8 +90,44 @@ func (h *Handler) SAMLMetadata(c *gin.Context) {
 	c.Data(http.StatusOK, "application/samlmetadata+xml; charset=utf-8", []byte(metadata))
 }
 
-// Start begins an OIDC SP login and redirects the browser to the upstream IdP.
-// @Summary Start organisation OIDC login
+// SAMLACS handles the IdP's HTTP-POST SAML response.
+// @Summary Organisation SAML ACS
+// @Tags SSO
+// @Accept x-www-form-urlencoded
+// @Produce json
+// @Param provider_id path string true "SAML provider ID"
+// @Success 302 "Redirect to the frontend with sso_code"
+// @Failure 400 {object} map[string]string
+// @Router /auth/sso/saml/{provider_id}/acs [post]
+func (h *Handler) SAMLACS(c *gin.Context) {
+	if h.Login == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "SAML is not configured"})
+		return
+	}
+	providerUUID, parseErr := uuid.Parse(c.Param("provider_id"))
+	if parseErr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid SAML provider ID"})
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
+	if err := c.Request.ParseForm(); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid SAML response"})
+		return
+	}
+	browserNonce, _ := c.Cookie(orgSSOStateCookieName)
+	result, err := h.Login.CompleteSAML(c.Request.Context(), providerUUID,
+		c.PostForm("RelayState"), browserNonce, c.Request)
+	if err != nil {
+		log.Printf("[sso] SAML ACS rejected: %v", err)
+		clearOrgSSOStateCookie(c)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "SAML login was not completed"})
+		return
+	}
+	c.Redirect(http.StatusFound, result.RedirectURL)
+}
+
+// Start begins an OIDC or SAML SP login and redirects the browser to the upstream IdP.
+// @Summary Start organisation SSO login
 // @Tags SSO
 // @Produce json
 // @Param app_id path string true "Application ID"

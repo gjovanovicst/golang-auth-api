@@ -609,6 +609,7 @@ func main() {
 		enterpriseSSO.GET("/:app_id/:provider_id/start", middleware.APILoginRateLimit(), orgSSOHandler.Start)
 		enterpriseSSO.GET("/oidc/callback", orgSSOHandler.OIDCCallback)
 		enterpriseSSO.GET("/saml/metadata/:provider_id", orgSSOHandler.SAMLMetadata)
+		enterpriseSSO.POST("/saml/:provider_id/acs", orgSSOHandler.SAMLACS)
 		enterpriseSSO.POST("/exchange", middleware.APILoginRateLimit(), orgSSOHandler.Exchange)
 	}
 

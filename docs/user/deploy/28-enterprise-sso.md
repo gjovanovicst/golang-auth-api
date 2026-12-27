@@ -1,11 +1,11 @@
 # Enterprise SSO (OIDC)
 
-**Status:** v2.1 federation work. Upstream **OIDC** login/callback/JIT and admin API
-configuration are implemented. SAML IdP metadata/config, per-provider SP metadata and the
-SAML AuthnRequest/ACS login flow are also implemented — see
-[SAML 2.0](29-enterprise-sso-saml.md). The admin GUI, policy enforcement and SCIM
-completion are delivered by the remaining v2.1 issues. The section below describes the
-available OIDC API flow.
+**Status:** v2.1 federation work. Upstream **OIDC** login/callback/JIT, admin API and the
+owner-facing [Enterprise SSO admin GUI](31-enterprise-sso-admin-gui-idp-setup.md) are
+implemented. SAML IdP metadata/config, per-provider SP metadata and the SAML
+AuthnRequest/ACS login flow are also implemented — see
+[SAML 2.0](29-enterprise-sso-saml.md). Policy enforcement is available; SCIM completion
+remains in the v2.1 milestone. The section below describes the available OIDC API flow.
 
 ## How it works
 
@@ -94,8 +94,10 @@ frontends, `lax`/`strict` for same-site deployments).
   nonce; `azp` is checked when present. Discovery/JWKS/token requests use a bounded HTTP
   client that blocks redirects and allows HTTP only for loopback development.
 - The asserted email must be verified and must belong to a DNS-verified organisation domain
-  (and the provider's allowed domain list). Linking is by immutable IdP subject, never by
-  email alone, and never crosses organisations.
+  (and the provider's allowed domain list). Standard OIDC `email_verified=true` and Microsoft
+  Entra's `verified_primary_email` optional ID-token claim are accepted; configure the
+  appropriate claim in the IdP. Linking is by immutable IdP subject, never by email alone,
+  and never crosses organisations.
 - External identities are linked without changing the local password. SSO delegates MFA to
   the IdP; local TOTP/email/SMS 2FA remains for password login. Admin GUI login is not SSO in
   v2.1 and remains the break-glass path.

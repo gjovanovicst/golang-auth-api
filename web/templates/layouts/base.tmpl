@@ -299,6 +299,13 @@
                         <i class="bi bi-person-badge"></i> User Roles
                     </a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link sidebar-link{{if eq .ActivePage "enterprise-sso"}} active{{end}}" href="/gui/enterprise-sso"
+                       data-page="enterprise-sso"
+                       hx-get="/gui/enterprise-sso" hx-target="#page-content" hx-select="#page-content" hx-swap="outerHTML show:no-scroll" hx-push-url="true">
+                        <i class="bi bi-shield-lock"></i> Enterprise SSO
+                    </a>
+                </li>
             </ul>
 
             <div class="sidebar-heading">Email</div>
@@ -493,6 +500,7 @@
                 'api-keys': 'API Keys',
                 'webhooks': 'Webhooks',
                 'session-groups': 'Session Groups',
+                'enterprise-sso': 'Enterprise SSO',
                 'monitoring': 'System Health',
                 'settings': 'Settings',
                 'my-account': 'My Account'

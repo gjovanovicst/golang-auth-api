@@ -26,6 +26,7 @@ import (
 	healthpkg "github.com/gjovanovicst/auth_api/internal/health"
 	logService "github.com/gjovanovicst/auth_api/internal/log"
 	oidcpkg "github.com/gjovanovicst/auth_api/internal/oidc"
+	"github.com/gjovanovicst/auth_api/internal/orgsso"
 	"github.com/gjovanovicst/auth_api/internal/passwordpolicy"
 	"github.com/gjovanovicst/auth_api/internal/ratelimit"
 	"github.com/gjovanovicst/auth_api/internal/rbac"
@@ -74,6 +75,7 @@ type GUIHandler struct {
 	AISettings        *ai.SettingsService // Deployment-wide AI provider settings (super-admin)
 	Assistant         *assistant.Service  // Admin-scoped AI chat service
 	SCIMService       *scim.Service       // Organisation-scoped SCIM token lifecycle
+	SSOService        *orgsso.Service     // Organisation-scoped enterprise SSO configuration
 	PasskeyService    *passkeypkg.Service
 	IPRuleRepo        *geoip.IPRuleRepository        // IP rule repository (nil = IP rules disabled)
 	IPRuleEvaluator   *geoip.IPRuleEvaluator         // IP rule evaluator for cache invalidation (nil = disabled)

@@ -1,8 +1,8 @@
 # Enterprise SSO policy and break-glass
 
 **Status:** v2.1 federation work. Organisation/app SSO policy, local-password enforcement,
-public login-page flags and the org admin API are implemented. The admin GUI and broader
-provider setup guides are delivered in the remaining #135/v2.1 slices.
+public login-page flags, the org admin API and the owner-facing
+[Enterprise SSO admin GUI](31-enterprise-sso-admin-gui-idp-setup.md) are implemented.
 
 ## Policy model
 

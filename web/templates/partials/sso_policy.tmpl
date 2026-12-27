@@ -1,0 +1,77 @@
+{{define "sso_policy"}}
+{{if .Success}}
+<div class="alert alert-success py-2 small mb-3">{{.Success}}</div>
+{{end}}
+{{if .Error}}
+<div class="alert alert-danger py-2 small mb-3">{{.Error}}</div>
+{{end}}
+
+<form hx-put="/gui/sso/policy"
+      hx-target="#sso-policy-panel"
+      hx-swap="innerHTML"
+      class="row g-2 align-items-end mb-3">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <div class="col-12">
+        <label for="ssoPolicyApp" class="form-label small text-muted">Scope</label>
+        <select class="form-select form-select-sm" id="ssoPolicyApp" name="app_id">
+            <option value="">Organization default</option>
+            {{range .Apps}}
+            <option value="{{.ID}}">{{.Name}} ({{.TenantName}})</option>
+            {{end}}
+        </select>
+    </div>
+    <div class="col-8">
+        <label for="ssoPolicyMode" class="form-label small text-muted">Mode</label>
+        <select class="form-select form-select-sm" id="ssoPolicyMode" name="mode" required>
+            <option value="optional">optional — SSO offered, local password allowed</option>
+            <option value="required">required — local password blocked for matching domains</option>
+        </select>
+    </div>
+    <div class="col-4 d-grid">
+        <button type="submit" class="btn btn-primary btn-sm">Save policy</button>
+    </div>
+</form>
+
+{{if .Policies}}
+<div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+        <thead>
+            <tr>
+                <th>Scope</th>
+                <th>Mode</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .Policies}}
+            <tr>
+                <td class="small">
+                    {{.Scope}}
+                    {{if .AppID}}<div class="text-muted font-monospace">{{.AppID}}</div>{{end}}
+                </td>
+                <td>
+                    {{if eq .Mode "required"}}
+                    <span class="badge bg-danger bg-opacity-10 text-danger">required</span>
+                    {{else}}
+                    <span class="badge bg-success bg-opacity-10 text-success">optional</span>
+                    {{end}}
+                </td>
+                <td class="text-end">
+                    <button type="button" class="btn btn-outline-danger btn-sm"
+                            hx-delete="/gui/sso/policy/{{.ID}}"
+                            hx-target="#sso-policy-panel"
+                            hx-swap="innerHTML"
+                            hx-confirm="Delete this SSO policy? The next less-specific policy (or optional default) applies."
+                            title="Delete policy">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{else}}
+<p class="text-muted small mb-0">No SSO policy is configured for this organization. Local password login is allowed.</p>
+{{end}}
+{{end}}

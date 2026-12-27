@@ -1,9 +1,10 @@
 # Enterprise SSO (SAML 2.0)
 
 **Status:** v2.1 federation work. SAML IdP metadata import, per-provider SP metadata,
-AuthnRequest redirect and ACS response validation/JIT are implemented. The admin GUI,
-org/app policy enforcement, SAML single logout and SCIM completion remain in the v2.1
-milestone.
+AuthnRequest redirect and ACS response validation/JIT are implemented. The owner-facing
+[Enterprise SSO admin GUI](31-enterprise-sso-admin-gui-idp-setup.md) and policy enforcement
+are available. SAML single logout, IdP-initiated login and SCIM completion remain in the
+v2.1 milestone.
 
 ## Configure via the admin API
 

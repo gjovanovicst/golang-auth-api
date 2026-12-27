@@ -1,0 +1,83 @@
+{{define "sso_domains"}}
+{{if .Success}}
+<div class="alert alert-success py-2 small mb-3">{{.Success}}</div>
+{{end}}
+{{if .Error}}
+<div class="alert alert-danger py-2 small mb-3">{{.Error}}</div>
+{{end}}
+
+<form hx-post="/gui/sso/domains"
+      hx-target="#sso-domains-panel"
+      hx-swap="innerHTML"
+      class="row g-2 align-items-end mb-3">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <div class="col">
+        <label for="ssoDomainInput" class="form-label small text-muted">Claim an email domain</label>
+        <input type="text" class="form-control form-control-sm" id="ssoDomainInput" name="domain"
+               placeholder="example.com" required autocomplete="off">
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-lg me-1"></i>Claim
+        </button>
+    </div>
+</form>
+
+{{if .Domains}}
+<div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+        <thead>
+            <tr>
+                <th>Domain</th>
+                <th>Status</th>
+                <th>DNS TXT challenge</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .Domains}}
+            <tr>
+                <td class="fw-semibold">{{.Domain}}</td>
+                <td>
+                    {{if .VerifiedAt}}
+                    <span class="badge bg-success bg-opacity-10 text-success">Verified</span>
+                    {{else}}
+                    <span class="badge bg-warning bg-opacity-10 text-warning">Pending</span>
+                    {{end}}
+                </td>
+                <td>
+                    {{if .VerifiedAt}}
+                    <span class="small text-muted">Ownership proven via DNS TXT.</span>
+                    {{else}}
+                    <code class="small d-block">_authapi-verify.{{.Domain}}</code>
+                    <code class="small d-block text-break">authapi-domain-verification={{.VerificationToken}}</code>
+                    {{end}}
+                </td>
+                <td class="text-end text-nowrap">
+                    {{if not .VerifiedAt}}
+                    <button type="button" class="btn btn-outline-success btn-sm me-1"
+                            hx-post="/gui/sso/domains/{{.ID}}/verify"
+                            hx-target="#sso-domains-panel"
+                            hx-swap="innerHTML"
+                            title="Verify DNS TXT record">
+                        <i class="bi bi-check2-circle"></i>
+                    </button>
+                    {{end}}
+                    <button type="button" class="btn btn-outline-danger btn-sm"
+                            hx-delete="/gui/sso/domains/{{.ID}}"
+                            hx-target="#sso-domains-panel"
+                            hx-swap="innerHTML"
+                            hx-confirm="Delete the domain {{.Domain}}? Enabled providers using it must be disabled first."
+                            title="Delete domain">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{else}}
+<p class="text-muted small mb-0">No domains claimed yet. Claim the email domain(s) your organization owns.</p>
+{{end}}
+{{end}}

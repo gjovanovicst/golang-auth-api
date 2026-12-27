@@ -117,7 +117,15 @@ CREATE TABLE admin_accounts (
     email TEXT,
     password_hash TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_login_at TIMESTAMPTZ,
+    two_fa_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    two_fa_method TEXT NOT NULL DEFAULT '',
+    two_fa_secret TEXT NOT NULL DEFAULT '',
+    two_fa_recovery_codes JSONB,
+    magic_link_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    backup_email TEXT NOT NULL DEFAULT '',
+    backup_email_verified BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE api_keys (

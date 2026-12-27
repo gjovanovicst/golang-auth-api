@@ -128,9 +128,12 @@ rows cannot be reconstructed safely. Pre-v2 user tokens are rejected, so users r
 ## Remaining v2 Work
 
 - AI assistant issues (#90–#96).
-- The admin membership API remains super-admin only (org owners manage memberships in the
-  GUI); organisation metadata editing by owners and cross-tenant SSO inside an org are not
-  part of v2.0.
+- The admin membership API accepts super-admin/global keys and organization-bound admin
+  keys acting as the owner-level credential for their own organization; org-bound keys get
+  404 outside their organization, cannot create/add super-admins and retain the last-owner
+  guard. Org owners also manage memberships in the GUI; issue org-bound keys only to trusted
+  owners/automation. Organisation metadata editing by owners and cross-tenant SSO inside an
+  org are not part of v2.0.
 - SCIM supports the documented subset: `.search`, conjunction filters, PATCH and
   `If-Match`/optimistic locking are implemented; bulk, `or` filters, IdP-asserted
   role/entitlement writes and password/2FA provisioning are not supported. See the SCIM

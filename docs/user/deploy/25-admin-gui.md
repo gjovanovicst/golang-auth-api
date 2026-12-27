@@ -178,10 +178,16 @@ is the union of direct and team-derived members. Identity foundations (`users.or
 login/token/access enforcement to the organisation identity. The role grants,
 cache/session invalidation and SCIM-ready team model are in place.
 
-The admin membership API (`/admin/organizations/{id}/admins`) is super-admin only (org
-owners manage memberships in the GUI); the last owner guard applies to both surfaces.
-Deleting an organization removes its admin memberships and org-bound admin keys.
-Organization metadata editing by owners is not enabled yet.
+The admin membership API (`/admin/organizations/{id}/admins`) accepts super-admin/global
+keys and organization-bound admin keys acting as the owner-level credential for their own
+organization. Organization-bound keys cannot target another organization (404), cannot
+create/add super-admins, and remain subject to the last-owner guard; `organizations:read`
+allows listing and `organizations:write` allows membership mutations. Adding an existing
+member with the same role is idempotent (200) and removing an already-absent membership is
+idempotent (204). The same owner-level membership management is available in the GUI, where
+it is limited to organization owners and super-admins; issue organization-bound keys only
+to trusted owners/automation. Deleting an organization removes its admin memberships and
+org-bound admin keys. Organization metadata editing by owners is not enabled yet.
 
 SCIM provisioning is implemented: the **SCIM Provisioning** page (`/gui/scim`, owner and
 super-admin only) creates, rotates and revokes organisation-scoped SCIM bearer tokens. The

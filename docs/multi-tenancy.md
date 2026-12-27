@@ -131,6 +131,7 @@ rows cannot be reconstructed safely. Pre-v2 user tokens are rejected, so users r
 - The admin membership API remains super-admin only (org owners manage memberships in the
   GUI); organisation metadata editing by owners and cross-tenant SSO inside an org are not
   part of v2.0.
-- SCIM supports the documented subset only (no `.search`, bulk, `or` filters, role/entitlement
-  mapping, password/2FA provisioning or `If-Match`); see the SCIM guide for IdP setup and
-  limitations.
+- SCIM supports the documented subset: `.search`, conjunction filters, PATCH and
+  `If-Match`/optimistic locking are implemented; bulk, `or` filters, IdP-asserted
+  role/entitlement writes and password/2FA provisioning are not supported. See the SCIM
+  guide for IdP setup and limitations.

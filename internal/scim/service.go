@@ -161,6 +161,7 @@ func (s *Service) CreateUser(organizationID string, in UserInput, actor string) 
 		return nil, statusError(500, "", "Failed to check existing user")
 	}
 	user := &models.User{
+		ID:             uuid.New(),
 		OrganizationID: orgID,
 		Email:          email,
 		Name:           displayName(in.DisplayName, in.FirstName, in.LastName),
@@ -360,6 +361,7 @@ func (s *Service) UpdateTeam(organizationID, id, name, externalID string, member
 	team.SCIMExternalID = strings.TrimSpace(externalID)
 	s.audit(organizationID, actor, "scim_group_updated", uuid.Nil, map[string]interface{}{
 		"team_id": team.ID.String(), "display_name": team.Name, "member_count": len(members),
+		"member_count_changed": len(members) - len(oldMembers),
 	})
 	return team, nil
 }
@@ -375,10 +377,10 @@ func (s *Service) DeleteTeam(organizationID, id, actor string) error {
 		return statusError(500, "", "Failed to delete group")
 	}
 	for _, member := range members {
-		s.revokeUserForApps(member.String(), appIDs)
+		s.revokeIfNoRemainingAccess(member.String(), appIDs)
 	}
 	s.audit(organizationID, actor, "scim_group_deleted", uuid.Nil, map[string]interface{}{
-		"team_id": team.ID.String(), "display_name": team.Name,
+		"team_id": team.ID.String(), "display_name": team.Name, "member_count": len(members),
 	})
 	return nil
 }
@@ -420,7 +422,26 @@ func (s *Service) revokeRemovedMembers(oldMembers, newMembers []uuid.UUID, appID
 		if stillMember[old] {
 			continue
 		}
-		s.revokeUserForApps(old.String(), appIDs)
+		s.revokeIfNoRemainingAccess(old.String(), appIDs)
+	}
+}
+
+// revokeIfNoRemainingAccess revokes sessions/tokens only for applications where the user
+// no longer has direct or team-granted access after a group membership change.
+func (s *Service) revokeIfNoRemainingAccess(userID string, appIDs []string) {
+	revoked := false
+	for _, appID := range appIDs {
+		stillHasAccess, err := s.Repo.UserHasApplicationAccess(userID, appID)
+		if err != nil || stillHasAccess {
+			continue
+		}
+		s.revokeUserForApps(userID, []string{appID})
+		revoked = true
+	}
+	if revoked {
+		if remaining, err := s.Repo.GetAppIDsForUser(userID); err == nil && len(remaining) == 0 {
+			_ = s.Repo.DeleteTrustedDevices(userID)
+		}
 	}
 }
 

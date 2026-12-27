@@ -26,6 +26,9 @@ func parseUserFilter(raw string) (UserQuery, *APIError) {
 			return q, statusError(400, "invalidFilter", parseErr.Error())
 		}
 		switch strings.ToLower(attr) {
+		case "id":
+			q.ID = value
+			q.IDOp = op
 		case "username", "emails", "emails.value":
 			q.Email = value
 			q.EmailOp = op
@@ -75,6 +78,9 @@ func parseGroupFilter(raw string) (GroupQuery, *APIError) {
 			return q, statusError(400, "invalidFilter", parseErr.Error())
 		}
 		switch strings.ToLower(attr) {
+		case "id":
+			q.ID = value
+			q.IDOp = op
 		case "displayname":
 			q.DisplayName = value
 			q.DisplayNameOp = op

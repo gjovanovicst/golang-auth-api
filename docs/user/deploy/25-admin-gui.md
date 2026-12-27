@@ -190,7 +190,7 @@ page lists labels, prefixes, creators, last-used and revocation times. SCIM User
 organisation identities (no app membership is invented); SCIM Groups map to teams, and
 application access still comes from team role grants/direct memberships. See the
 [SCIM guide](26-scim.md) for IdP setup (Okta, Entra ID, Keycloak), supported attributes,
-filters, PATCH and limitations. Organisation metadata remains super-admin managed. The full
+filters, `.search`/`If-Match`, PATCH and limitations. Organisation metadata remains super-admin managed. The full
 design is in the
 [v2.0 tenancy design](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/design/v2-tenancy.md).
 

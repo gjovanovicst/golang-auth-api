@@ -118,7 +118,8 @@ table was added to the startup AutoMigrate list.
 
 ## v2.0 — Platform and intelligence
 
-**Planned** — milestone [`v2.0.0 — Platform and intelligence`](https://github.com/gjovanovicst/golang-auth-api/milestone/5), target 2027-12-31. Design record: [docs/design/v2-tenancy.md](docs/design/v2-tenancy.md).
+**Shipped in v2.0.0 (2026-12-27)** — [release notes](https://github.com/gjovanovicst/golang-auth-api/releases/tag/v2.0.0).
+Design record: [docs/design/v2-tenancy.md](docs/design/v2-tenancy.md).
 
 v2.0 is allowed to break: the tenancy schema changes and the meaning of `app_id` with it.
 Alongside that, the admin GUI gets an optional AI assistant that answers questions about
@@ -159,6 +160,45 @@ The AI assistant is additive and could ship in a minor release; it is grouped in
 with the breaking tenancy work rather than opened as a separate milestone. The design
 issue decides whether a `/v2` API surface is needed for the tenancy change.
 
+## v2.1 — Enterprise Federation
+
+**Planned** — milestone [`v2.1.0 — Enterprise Federation`](https://github.com/gjovanovicst/golang-auth-api/milestone/6),
+target 2027-03-31. Design record: [docs/design/v2.1-federation.md](docs/design/v2.1-federation.md).
+This is an additive release: no breaking token, schema or endpoint changes.
+
+v2.0 made organisations the identity boundary and added SCIM inbound provisioning. v2.1
+adds the enterprise identity layer that customers expect on top of it: upstream OIDC and
+SAML 2.0 SSO per organisation, domain verification and JIT provisioning, an organisation
+SSO policy with a break-glass admin path, and completion of the documented SCIM/admin API
+gaps.
+
+### Enterprise federation
+
+- 📋 **OIDC upstream federation per organisation** — configure an external OIDC IdP,
+  state/nonce/PKCE login, discovery/JWKS validation, JIT/linking and provider tests
+  ([#133](https://github.com/gjovanovicst/golang-auth-api/issues/133)).
+- 📋 **SAML 2.0 service-provider federation per organisation** — metadata import/export,
+  signed-assertion validation, replay/clock-skew protection, key rollover and JIT
+  ([#134](https://github.com/gjovanovicst/golang-auth-api/issues/134)).
+- 📋 **Organisation SSO policy, domain verification and break-glass** — DNS-verified
+  domains, org/app enforcement, owner GUI/admin API and safe recovery
+  ([#135](https://github.com/gjovanovicst/golang-auth-api/issues/135)).
+
+### Enterprise provisioning and administration
+
+- 📋 **SCIM 2.0 completion** — query/search/optimistic-locking subset, clearer role/team
+  mapping semantics and deprovisioning coverage
+  ([#136](https://github.com/gjovanovicst/golang-auth-api/issues/136)).
+- 📋 **Owner-managed admin memberships** — remove the v2.0 admin API super-admin gap while
+  retaining last-owner and privilege-escalation guards
+  ([#137](https://github.com/gjovanovicst/golang-auth-api/issues/137)).
+- 📋 **Federation security matrix, SDKs and runbook** — cross-cutting E2E/security tests,
+  operator docs and SDK/OpenAPI updates
+  ([#138](https://github.com/gjovanovicst/golang-auth-api/issues/138)).
+
+Design begins with [#132](https://github.com/gjovanovicst/golang-auth-api/issues/132);
+SAML IdP-for-apps and admin GUI SSO are explicitly out of scope for v2.1.
+
 ## Patch releases
 
 Security and correctness fixes ship as patch releases from `release/x.y` branches
@@ -172,9 +212,9 @@ features and are always documented in `CHANGELOG.md`.
   `breaking`, `backport/x.y`, `skip-changelog`.
 - **Milestones are releases.** One milestone per version, named `vX.Y.Z — Theme`, with
   `due_on` set to the planned tag date. The open one is
-  [`v2.0.0 — Platform and intelligence`](https://github.com/gjovanovicst/golang-auth-api/milestone/5)
-  (design-first for the breaking tenancy model; SCIM blocked on it); later candidates stay
-  in the backlog until they are groomed into their own milestone.
+  [`v2.1.0 — Enterprise Federation`](https://github.com/gjovanovicst/golang-auth-api/milestone/6)
+  (design-first for upstream OIDC/SAML SP, org SSO policy and SCIM/admin API completion);
+  later candidates stay in the backlog until they are groomed into their own milestone.
 - Every PR closes its issue (`Closes #N`), so the milestone burn-down is the release
   status. A milestone closes only at 100% and after `docs/releases/vX.Y.Z.md` exists.
 - `CHANGELOG.md` entries cite the issue they close. The section is drafted from the

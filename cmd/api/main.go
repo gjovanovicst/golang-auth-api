@@ -374,6 +374,7 @@ func main() {
 	// Wire WebhookService into admin GUI handler
 	guiHandler.WebhookService = webhookService
 	guiHandler.SCIMService = scimService
+	guiHandler.SSOService = orgSSOService
 	guiHandler.AISettings = aiSettingsService
 	guiHandler.Assistant = assistantService
 	webauthnHandler.WebhookService = webhookService
@@ -963,6 +964,26 @@ func main() {
 			guiAuth.POST("/scim/tokens", guiHandler.SCIMTokenCreate)
 			guiAuth.POST("/scim/tokens/:id/rotate", guiHandler.SCIMTokenRotate)
 			guiAuth.DELETE("/scim/tokens/:id", guiHandler.SCIMTokenRevoke)
+
+			// Enterprise SSO (owner/super-admin, organisation-scoped)
+			guiAuth.GET("/enterprise-sso", guiHandler.EnterpriseSSOPage)
+			guiAuth.GET("/sso/domains", guiHandler.SSODomainsPanel)
+			guiAuth.POST("/sso/domains", guiHandler.SSODomainCreate)
+			guiAuth.POST("/sso/domains/:domain_id/verify", guiHandler.SSODomainVerify)
+			guiAuth.DELETE("/sso/domains/:domain_id", guiHandler.SSODomainDelete)
+			guiAuth.GET("/sso/providers", guiHandler.SSOProvidersPanel)
+			guiAuth.GET("/sso/providers/new/oidc", guiHandler.SSOOIDCProviderForm)
+			guiAuth.GET("/sso/providers/new/saml", guiHandler.SSOSAMLProviderForm)
+			guiAuth.GET("/sso/providers/:provider_id/edit", guiHandler.SSOProviderEditForm)
+			guiAuth.POST("/sso/providers", guiHandler.SSOProviderCreateOIDC)
+			guiAuth.POST("/sso/providers/saml", guiHandler.SSOProviderCreateSAML)
+			guiAuth.PUT("/sso/providers/:provider_id", guiHandler.SSOProviderUpdateOIDC)
+			guiAuth.PUT("/sso/providers/:provider_id/saml", guiHandler.SSOProviderUpdateSAML)
+			guiAuth.POST("/sso/providers/:provider_id/test", guiHandler.SSOProviderTest)
+			guiAuth.DELETE("/sso/providers/:provider_id", guiHandler.SSOProviderDelete)
+			guiAuth.GET("/sso/policy", guiHandler.SSOPolicyPanel)
+			guiAuth.PUT("/sso/policy", guiHandler.SSOPolicySet)
+			guiAuth.DELETE("/sso/policy/:policy_id", guiHandler.SSOPolicyDelete)
 
 			// AI provider settings (super-admin)
 			guiAuth.GET("/ai", guiHandler.AIPage)

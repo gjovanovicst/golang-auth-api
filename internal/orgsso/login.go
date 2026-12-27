@@ -307,7 +307,7 @@ func (s *LoginService) Complete(ctx context.Context, stateToken, code, browserNo
 	if err != nil {
 		return nil, invalidf("OIDC email claim is missing or invalid")
 	}
-	if !claimTrue(claims["email_verified"]) {
+	if !emailVerifiedClaim(claims, email) {
 		return nil, invalidf("OIDC email is not verified")
 	}
 	allowed, err := s.domainAllowed(organizationID, provider, domain)
@@ -476,6 +476,24 @@ func claimTrue(value interface{}) bool {
 		return typed
 	case string:
 		return strings.EqualFold(strings.TrimSpace(typed), "true")
+	default:
+		return false
+	}
+}
+
+// emailVerifiedClaim accepts the standard email_verified claim and Microsoft Entra ID's
+// verified_primary_email optional claim. If Entra returns the verified address as a string,
+// it must match the selected email claim.
+func emailVerifiedClaim(claims map[string]interface{}, email string) bool {
+	if claimTrue(claims["email_verified"]) {
+		return true
+	}
+	switch value := claims["verified_primary_email"].(type) {
+	case bool:
+		return value
+	case string:
+		verified, _, err := normalizeEmail(value)
+		return err == nil && verified == email
 	default:
 		return false
 	}

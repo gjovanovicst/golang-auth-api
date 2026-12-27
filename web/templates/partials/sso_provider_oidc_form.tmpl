@@ -1,0 +1,79 @@
+{{define "sso_provider_oidc_form"}}
+<div class="card border-0 shadow-sm border-start border-primary border-3">
+    <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h6 class="fw-bold mb-0">
+                <i class="bi bi-person-badge me-2"></i>{{if .IsEdit}}Edit OIDC provider{{else}}Add OIDC provider{{end}}
+            </h6>
+            <button type="button" class="btn btn-sm btn-outline-secondary"
+                    onclick="document.getElementById('sso-provider-form-container').innerHTML=''">
+                Cancel
+            </button>
+        </div>
+        <form {{if .IsEdit}}hx-put="/gui/sso/providers/{{.Provider.ID}}"{{else}}hx-post="/gui/sso/providers"{{end}}
+              hx-target="#sso-providers-panel"
+              hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small text-muted">Name</label>
+                    <input type="text" class="form-control form-control-sm" name="name" value="{{.Provider.Name}}" required autocomplete="off">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small text-muted">Allowed email domains (comma-separated)</label>
+                    <input type="text" class="form-control form-control-sm" name="allowed_email_domains" value="{{.AllowedDomains}}" placeholder="example.com">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small text-muted">Default team ID (optional)</label>
+                    <input type="text" class="form-control form-control-sm" name="default_team_id" value="{{.Provider.DefaultTeamID}}" placeholder="UUID">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small text-muted">Issuer</label>
+                    <input type="url" class="form-control form-control-sm" name="issuer" value="{{.Provider.OIDCIssuer}}" required placeholder="https://idp.example.com">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small text-muted">Discovery URL (optional; defaults to issuer/.well-known/openid-configuration)</label>
+                    <input type="url" class="form-control form-control-sm" name="discovery_url" value="{{.Provider.OIDCDiscoveryURL}}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small text-muted">Client ID</label>
+                    <input type="text" class="form-control form-control-sm" name="client_id" value="{{.Provider.OIDCClientID}}" required autocomplete="off">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small text-muted">Client secret</label>
+                    <input type="password" class="form-control form-control-sm" name="client_secret" {{if not .IsEdit}}required{{end}} autocomplete="new-password"
+                           placeholder="{{if .Provider.OIDCClientSecretStored}}Stored; leave empty to keep{{else}}Client secret{{end}}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small text-muted">Scopes (comma-separated)</label>
+                    <input type="text" class="form-control form-control-sm" name="scopes" value="{{.Scopes}}" placeholder="openid, profile, email">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small text-muted">Email claim</label>
+                    <input type="text" class="form-control form-control-sm" name="email_claim" value="{{.Provider.OIDCEmailClaim}}" placeholder="email">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small text-muted">Groups claim</label>
+                    <input type="text" class="form-control form-control-sm" name="groups_claim" value="{{.Provider.OIDCGroupsClaim}}" placeholder="groups">
+                </div>
+                <div class="col-md-6 d-flex align-items-end gap-4">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="ssoOIDCEnabled" name="enabled" {{if .Provider.Enabled}}checked{{end}}>
+                        <label class="form-check-label small" for="ssoOIDCEnabled">Enabled</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="ssoOIDCJIT" name="jit_enabled" {{if .Provider.JITEnabled}}checked{{end}}>
+                        <label class="form-check-label small" for="ssoOIDCJIT">JIT provisioning</label>
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-between mt-3">
+                <small class="text-muted">Secret is write-only. Redirect URI: <code>{{.Provider.OIDCRedirectURI}}</code></small>
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="bi bi-check-lg me-1"></i>{{if .IsEdit}}Save{{else}}Create{{end}}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}

@@ -261,6 +261,29 @@ func TestNormalizeEmail(t *testing.T) {
 	}
 }
 
+func TestEmailVerifiedClaim(t *testing.T) {
+	cases := []struct {
+		name   string
+		claims map[string]interface{}
+		want   bool
+	}{
+		{"standard true", map[string]interface{}{"email_verified": true}, true},
+		{"standard string", map[string]interface{}{"email_verified": "true"}, true},
+		{"standard false", map[string]interface{}{"email_verified": false}, false},
+		{"missing", map[string]interface{}{}, false},
+		{"entra email claim", map[string]interface{}{"verified_primary_email": "alice@example.com"}, true},
+		{"entra mismatched claim", map[string]interface{}{"verified_primary_email": "other@example.com"}, false},
+		{"entra boolean", map[string]interface{}{"verified_primary_email": true}, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := emailVerifiedClaim(tc.claims, "alice@example.com"); got != tc.want {
+				t.Fatalf("emailVerifiedClaim=%v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestEnterpriseSSORoutesRegister(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()

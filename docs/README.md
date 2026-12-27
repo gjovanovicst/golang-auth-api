@@ -25,6 +25,7 @@ Complete documentation for the Authentication API.
 | [Enterprise SSO (OIDC)](user/deploy/28-enterprise-sso.md) | Organisation OIDC federation, JIT, security and admin API |
 | [Enterprise SSO (SAML)](user/deploy/29-enterprise-sso-saml.md) | SAML IdP metadata, SP endpoints, AuthnRequest/ACS login and JIT |
 | [Enterprise SSO policy](user/deploy/30-enterprise-sso-policy.md) | Org/app `required` policy, password enforcement, break-glass |
+| [SSO admin GUI and IdP setup](user/deploy/31-enterprise-sso-admin-gui-idp-setup.md) | Enterprise SSO GUI, Entra/Okta/Keycloak, support runbook |
 | [Activity Logging](activity-logging.md) | Smart logging, anomaly detection, retention policies |
 | [Swagger UI](http://localhost:8080/swagger/index.html) | Interactive API docs (when running) |
 

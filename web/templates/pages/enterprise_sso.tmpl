@@ -1,0 +1,95 @@
+{{define "enterprise_sso"}}
+{{template "base" .}}
+{{end}}
+
+{{define "title"}}Enterprise SSO{{end}}
+
+{{define "content"}}
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h4 class="mb-0 fw-bold">
+        <i class="bi bi-shield-lock me-2"></i>Enterprise SSO
+    </h4>
+    <span class="badge bg-info bg-opacity-10 text-info">
+        <i class="bi bi-building me-1"></i>{{.Data.ActiveOrgName}}
+    </span>
+</div>
+
+<div class="alert alert-info border-0 small" role="alert">
+    <i class="bi bi-info-circle me-1"></i>
+    Configure DNS-verified email domains, OIDC/SAML providers and the local-password SSO policy for the
+    active organization. Only organization owners and super-admins can change these settings; changes are
+    audited. Client secrets and SAML metadata are write-only and never shown after saving. The admin GUI
+    login (password + 2FA) remains a local break-glass path if the IdP or SSO policy locks users out.
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-body-tertiary">
+                <i class="bi bi-globe2 me-2"></i>Verified email domains
+            </div>
+            <div class="card-body">
+                <div id="sso-domains-panel"
+                     hx-get="/gui/sso/domains"
+                     hx-trigger="load"
+                     hx-swap="innerHTML">
+                    <div class="text-center py-4 text-muted small">Loading domains...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-body-tertiary">
+                <i class="bi bi-shield-check me-2"></i>SSO policy
+            </div>
+            <div class="card-body">
+                <div id="sso-policy-panel"
+                     hx-get="/gui/sso/policy"
+                     hx-trigger="load"
+                     hx-swap="innerHTML">
+                    <div class="text-center py-4 text-muted small">Loading policy...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mt-3">
+    <div class="card-header bg-body-tertiary d-flex align-items-center justify-content-between">
+        <span><i class="bi bi-person-badge me-2"></i>Identity providers</span>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm"
+                    hx-get="/gui/sso/providers/new/oidc"
+                    hx-target="#sso-provider-form-container"
+                    hx-swap="innerHTML">
+                <i class="bi bi-plus-lg me-1"></i>Add OIDC
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-sm"
+                    hx-get="/gui/sso/providers/new/saml"
+                    hx-target="#sso-provider-form-container"
+                    hx-swap="innerHTML">
+                <i class="bi bi-plus-lg me-1"></i>Add SAML
+            </button>
+        </div>
+    </div>
+    <div class="card-body">
+        <div id="sso-provider-form-container" class="mb-3"></div>
+        <div id="sso-providers-panel"
+             hx-get="/gui/sso/providers"
+             hx-trigger="load"
+             hx-swap="innerHTML">
+            <div class="text-center py-4 text-muted small">Loading providers...</div>
+        </div>
+    </div>
+</div>
+{{end}}
+
+{{define "scripts"}}
+<script>
+    document.body.addEventListener('ssoProviderSaved', function() {
+        var container = document.getElementById('sso-provider-form-container');
+        if (container) container.innerHTML = '';
+    });
+</script>
+{{end}}

@@ -1,0 +1,98 @@
+{{define "sso_providers"}}
+{{if .Success}}
+<div class="alert alert-success py-2 small mb-3">{{.Success}}</div>
+{{end}}
+{{if .Error}}
+<div class="alert alert-danger py-2 small mb-3">{{.Error}}</div>
+{{end}}
+
+{{if .Providers}}
+<div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+        <thead>
+            <tr>
+                <th>Provider</th>
+                <th>State</th>
+                <th>Domains</th>
+                <th>Endpoints / IdP</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .Providers}}
+            <tr>
+                <td>
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary text-uppercase">{{.Kind}}</span>
+                    <div class="fw-semibold mt-1">{{.Name}}</div>
+                    <small class="text-muted font-monospace">{{.ID}}</small>
+                </td>
+                <td>
+                    {{if .Enabled}}
+                    <span class="badge bg-success bg-opacity-10 text-success">Enabled</span>
+                    {{else}}
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary">Disabled</span>
+                    {{end}}
+                    {{if .JITEnabled}}
+                    <span class="badge bg-info bg-opacity-10 text-info">JIT</span>
+                    {{end}}
+                    {{if .OIDCClientSecretStored}}
+                    <span class="badge bg-light text-dark">secret stored</span>
+                    {{end}}
+                    {{if .SAMLMetadataStored}}
+                    <span class="badge bg-light text-dark">metadata stored</span>
+                    {{end}}
+                </td>
+                <td>
+                    {{if .AllowedEmailDomains}}
+                    {{range .AllowedEmailDomains}}
+                    <span class="badge bg-light text-dark me-1 mb-1">{{.}}</span>
+                    {{end}}
+                    {{else}}
+                    <span class="text-muted small">any verified org domain</span>
+                    {{end}}
+                </td>
+                <td class="small">
+                    {{if eq .Kind "oidc"}}
+                    <div><span class="text-muted">Issuer:</span> <span class="text-break">{{.OIDCIssuer}}</span></div>
+                    <div><span class="text-muted">Redirect URI:</span> <code class="text-break">{{.OIDCRedirectURI}}</code></div>
+                    <div class="text-muted">Scopes: {{range $i, $s := .OIDCScopes}}{{if $i}}, {{end}}{{$s}}{{end}}</div>
+                    {{else}}
+                    <div><span class="text-muted">IdP entity:</span> <span class="text-break">{{.SAMLIdPEntityID}}</span></div>
+                    <div><span class="text-muted">SP metadata:</span> <code class="text-break">{{.SAMLMetadataURL}}</code></div>
+                    <div><span class="text-muted">ACS:</span> <code class="text-break">{{.SAMLACSURL}}</code></div>
+                    <div class="text-muted">Signing certs: {{.SAMLCertificateCount}}</div>
+                    {{end}}
+                </td>
+                <td class="text-end text-nowrap">
+                    <button type="button" class="btn btn-outline-primary btn-sm me-1"
+                            hx-get="/gui/sso/providers/{{.ID}}/edit"
+                            hx-target="#sso-provider-form-container"
+                            hx-swap="innerHTML"
+                            title="Edit provider">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm me-1"
+                            hx-post="/gui/sso/providers/{{.ID}}/test"
+                            hx-target="#sso-providers-panel"
+                            hx-swap="innerHTML"
+                            title="Test provider">
+                        <i class="bi bi-plug"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-sm"
+                            hx-delete="/gui/sso/providers/{{.ID}}"
+                            hx-target="#sso-providers-panel"
+                            hx-swap="innerHTML"
+                            hx-confirm="Delete SSO provider {{.Name}}? Existing external identity links stay but can no longer sign in through it."
+                            title="Delete provider">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{else}}
+<p class="text-muted small mb-0">No SSO providers configured. Add an OIDC or SAML provider after verifying at least one domain.</p>
+{{end}}
+{{end}}

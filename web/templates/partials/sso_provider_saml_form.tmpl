@@ -1,0 +1,71 @@
+{{define "sso_provider_saml_form"}}
+<div class="card border-0 shadow-sm border-start border-primary border-3">
+    <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h6 class="fw-bold mb-0">
+                <i class="bi bi-file-earmark-text me-2"></i>{{if .IsEdit}}Edit SAML provider{{else}}Add SAML provider{{end}}
+            </h6>
+            <button type="button" class="btn btn-sm btn-outline-secondary"
+                    onclick="document.getElementById('sso-provider-form-container').innerHTML=''">
+                Cancel
+            </button>
+        </div>
+        <form {{if .IsEdit}}hx-put="/gui/sso/providers/{{.Provider.ID}}/saml"{{else}}hx-post="/gui/sso/providers/saml"{{end}}
+              hx-target="#sso-providers-panel"
+              hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small text-muted">Name</label>
+                    <input type="text" class="form-control form-control-sm" name="name" value="{{.Provider.Name}}" required autocomplete="off">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small text-muted">Allowed email domains (comma-separated)</label>
+                    <input type="text" class="form-control form-control-sm" name="allowed_email_domains" value="{{.AllowedDomains}}" placeholder="example.com">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small text-muted">Default team ID (optional)</label>
+                    <input type="text" class="form-control form-control-sm" name="default_team_id" value="{{.Provider.DefaultTeamID}}" placeholder="UUID">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small text-muted">NameID format</label>
+                    <input type="text" class="form-control form-control-sm" name="name_id_format" value="{{.NameIDFormat}}">
+                </div>
+                <div class="col-md-6 d-flex align-items-end gap-4">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="ssoSAMLEnabled" name="enabled" {{if .Provider.Enabled}}checked{{end}}>
+                        <label class="form-check-label small" for="ssoSAMLEnabled">Enabled</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="ssoSAMLJIT" name="jit_enabled" {{if .Provider.JITEnabled}}checked{{end}}>
+                        <label class="form-check-label small" for="ssoSAMLJIT">JIT provisioning</label>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label small text-muted">
+                        IdP metadata XML
+                        {{if .IsEdit}}<span class="text-muted">({{if .Provider.SAMLMetadataStored}}stored; leave empty to keep existing{{else}}required{{end}})</span>{{end}}
+                    </label>
+                    <textarea class="form-control form-control-sm font-monospace" name="idp_metadata_xml" rows="7"
+                              {{if and (not .IsEdit) (not .Provider.SAMLMetadataStored)}}required{{end}}
+                              placeholder="<EntityDescriptor entityID=...>...</EntityDescriptor>"></textarea>
+                    {{if .IsEdit}}
+                    <div class="form-text">
+                        IdP entity: <code>{{.Provider.SAMLIdPEntityID}}</code> ·
+                        SP metadata: <code>{{.Provider.SAMLMetadataURL}}</code> ·
+                        ACS: <code>{{.Provider.SAMLACSURL}}</code>
+                    </div>
+                    {{else}}
+                    <div class="form-text">Paste the IdP's metadata document; entityID, SSO endpoint and signing certificates are validated.</div>
+                    {{end}}
+                </div>
+            </div>
+            <div class="d-flex justify-content-end mt-3">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="bi bi-check-lg me-1"></i>{{if .IsEdit}}Save{{else}}Create{{end}}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}

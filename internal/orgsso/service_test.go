@@ -118,6 +118,15 @@ func (s *memStore) GetProvider(org, id uuid.UUID) (*models.OrganizationSSOProvid
 	return &copy, nil
 }
 
+func (s *memStore) GetProviderByID(id uuid.UUID) (*models.OrganizationSSOProvider, error) {
+	p := s.providers[id]
+	if p == nil {
+		return nil, nil
+	}
+	copy := *p
+	return &copy, nil
+}
+
 func (s *memStore) CreateProvider(p *models.OrganizationSSOProvider) error {
 	if p.ID == uuid.Nil {
 		p.ID = uuid.New()

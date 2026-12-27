@@ -437,6 +437,30 @@ definitions:
     - app_id
     - name
     type: object
+  dto.CreateSAMLProviderRequest:
+    properties:
+      allowed_email_domains:
+        items:
+          type: string
+        type: array
+      default_team_id:
+        type: string
+      enabled:
+        type: boolean
+      idp_metadata_xml:
+        type: string
+      jit_enabled:
+        type: boolean
+      name:
+        example: Corp SAML IdP
+        type: string
+      name_id_format:
+        example: urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress
+        type: string
+    required:
+    - idp_metadata_xml
+    - name
+    type: object
   dto.CreateSCIMTokenRequest:
     properties:
       label:
@@ -1319,6 +1343,22 @@ definitions:
         type: array
       organization_id:
         type: string
+      saml_acs_url:
+        type: string
+      saml_idp_entity_id:
+        type: string
+      saml_metadata_stored:
+        type: boolean
+      saml_metadata_url:
+        type: string
+      saml_name_id_format:
+        type: string
+      saml_signing_certificates:
+        type: integer
+      saml_slo_url:
+        type: string
+      saml_sso_url:
+        type: string
       updated_at:
         type: string
     type: object
@@ -2073,6 +2113,27 @@ definitions:
       description:
         type: string
       name:
+        type: string
+    required:
+    - name
+    type: object
+  dto.UpdateSAMLProviderRequest:
+    properties:
+      allowed_email_domains:
+        items:
+          type: string
+        type: array
+      default_team_id:
+        type: string
+      enabled:
+        type: boolean
+      idp_metadata_xml:
+        type: string
+      jit_enabled:
+        type: boolean
+      name:
+        type: string
+      name_id_format:
         type: string
     required:
     - name
@@ -5854,6 +5915,47 @@ paths:
       summary: Update organisation OIDC provider
       tags:
       - Admin
+  /admin/organizations/{id}/sso-providers/{provider_id}/saml:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Provider ID
+        in: path
+        name: provider_id
+        required: true
+        type: string
+      - description: SAML provider configuration
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateSAMLProviderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OrganizationSSOProviderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Update organisation SAML provider
+      tags:
+      - Admin
   /admin/organizations/{id}/sso-providers/{provider_id}/test:
     post:
       parameters:
@@ -5885,6 +5987,42 @@ paths:
       security:
       - AdminApiKey: []
       summary: Test organisation OIDC provider
+      tags:
+      - Admin
+  /admin/organizations/{id}/sso-providers/saml:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: SAML provider configuration
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateSAMLProviderRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.OrganizationSSOProviderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Create organisation SAML provider
       tags:
       - Admin
   /admin/rbac/permissions:
@@ -8463,6 +8601,30 @@ paths:
               type: string
             type: object
       summary: Organisation OIDC callback
+      tags:
+      - SSO
+  /auth/sso/saml/metadata/{provider_id}:
+    get:
+      parameters:
+      - description: SAML provider ID
+        in: path
+        name: provider_id
+        required: true
+        type: string
+      produces:
+      - application/samlmetadata+xml
+      responses:
+        "200":
+          description: SAML SP metadata XML
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: SAML SP metadata
       tags:
       - SSO
   /auth/validate:

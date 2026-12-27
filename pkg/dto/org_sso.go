@@ -54,6 +54,30 @@ type UpdateOIDCProviderRequest struct {
 	GroupsClaim         string   `json:"groups_claim,omitempty"`
 }
 
+// CreateSAMLProviderRequest configures a SAML 2.0 IdP using its metadata document. IdP
+// entity id, SSO/SLO endpoints and signing certificates are derived from the metadata.
+type CreateSAMLProviderRequest struct {
+	Name                string   `json:"name" binding:"required" example:"Corp SAML IdP"`
+	Enabled             bool     `json:"enabled"`
+	JITEnabled          bool     `json:"jit_enabled"`
+	DefaultTeamID       string   `json:"default_team_id,omitempty"`
+	AllowedEmailDomains []string `json:"allowed_email_domains,omitempty"`
+	MetadataXML         string   `json:"idp_metadata_xml" binding:"required"`
+	NameIDFormat        string   `json:"name_id_format,omitempty" example:"urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"`
+}
+
+// UpdateSAMLProviderRequest replaces a SAML provider's configuration. If idp_metadata_xml
+// is empty, the stored metadata is retained.
+type UpdateSAMLProviderRequest struct {
+	Name                string   `json:"name" binding:"required"`
+	Enabled             bool     `json:"enabled"`
+	JITEnabled          bool     `json:"jit_enabled"`
+	DefaultTeamID       string   `json:"default_team_id,omitempty"`
+	AllowedEmailDomains []string `json:"allowed_email_domains,omitempty"`
+	MetadataXML         string   `json:"idp_metadata_xml,omitempty"`
+	NameIDFormat        string   `json:"name_id_format,omitempty"`
+}
+
 // OrganizationSSOProviderResponse is the safe admin representation of a provider. Secret
 // material, certificates and raw metadata are intentionally omitted.
 type OrganizationSSOProviderResponse struct {
@@ -73,6 +97,14 @@ type OrganizationSSOProviderResponse struct {
 	OIDCScopes             []string  `json:"oidc_scopes,omitempty"`
 	OIDCEmailClaim         string    `json:"oidc_email_claim,omitempty"`
 	OIDCGroupsClaim        string    `json:"oidc_groups_claim,omitempty"`
+	SAMLIdPEntityID        string    `json:"saml_idp_entity_id,omitempty"`
+	SAMLSsoURL             string    `json:"saml_sso_url,omitempty"`
+	SAMLSloURL             string    `json:"saml_slo_url,omitempty"`
+	SAMLNameIDFormat       string    `json:"saml_name_id_format,omitempty"`
+	SAMLCertificateCount   int       `json:"saml_signing_certificates,omitempty"`
+	SAMLMetadataStored     bool      `json:"saml_metadata_stored"`
+	SAMLMetadataURL        string    `json:"saml_metadata_url,omitempty"`
+	SAMLACSURL             string    `json:"saml_acs_url,omitempty"`
 	CreatedAt              time.Time `json:"created_at"`
 	UpdatedAt              time.Time `json:"updated_at"`
 }
@@ -92,4 +124,12 @@ type OIDCProviderTestResponse struct {
 	TokenEndpoint         string `json:"token_endpoint"`
 	JWKSURI               string `json:"jwks_uri"`
 	JWKSCount             int    `json:"jwks_count"`
+}
+
+// SAMLProviderTestResponse is returned by the SAML metadata/certificate test.
+type SAMLProviderTestResponse struct {
+	EntityID            string `json:"entity_id"`
+	SingleSignOnURL     string `json:"sso_url"`
+	SingleLogoutURL     string `json:"slo_url,omitempty"`
+	SigningCertificates int    `json:"signing_certificates"`
 }

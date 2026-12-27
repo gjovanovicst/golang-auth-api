@@ -4866,6 +4866,63 @@
                 }
             }
         },
+        "/admin/organizations/{id}/sso-providers/saml": {
+            "post": {
+                "security": [
+                    {
+                        "AdminApiKey": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Create organisation SAML provider",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Organization ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "SAML provider configuration",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CreateSAMLProviderRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/dto.OrganizationSSOProviderResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/admin/organizations/{id}/sso-providers/{provider_id}": {
             "get": {
                 "security": [
@@ -5016,6 +5073,70 @@
                             "additionalProperties": {
                                 "type": "string"
                             }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/organizations/{id}/sso-providers/{provider_id}/saml": {
+            "put": {
+                "security": [
+                    {
+                        "AdminApiKey": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Update organisation SAML provider",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Organization ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Provider ID",
+                        "name": "provider_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "SAML provider configuration",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateSAMLProviderRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.OrganizationSSOProviderResponse"
                         }
                     },
                     "400": {
@@ -8942,6 +9063,43 @@
                 }
             }
         },
+        "/auth/sso/saml/metadata/{provider_id}": {
+            "get": {
+                "produces": [
+                    "application/samlmetadata+xml"
+                ],
+                "tags": [
+                    "SSO"
+                ],
+                "summary": "SAML SP metadata",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "SAML provider ID",
+                        "name": "provider_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "SAML SP metadata XML",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/auth/sso/{app_id}/providers": {
             "get": {
                 "produces": [
@@ -12010,6 +12168,41 @@
                 }
             }
         },
+        "dto.CreateSAMLProviderRequest": {
+            "type": "object",
+            "required": [
+                "idp_metadata_xml",
+                "name"
+            ],
+            "properties": {
+                "allowed_email_domains": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "default_team_id": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "idp_metadata_xml": {
+                    "type": "string"
+                },
+                "jit_enabled": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Corp SAML IdP"
+                },
+                "name_id_format": {
+                    "type": "string",
+                    "example": "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
+                }
+            }
+        },
         "dto.CreateSCIMTokenRequest": {
             "type": "object",
             "required": [
@@ -13295,6 +13488,30 @@
                 "organization_id": {
                     "type": "string"
                 },
+                "saml_acs_url": {
+                    "type": "string"
+                },
+                "saml_idp_entity_id": {
+                    "type": "string"
+                },
+                "saml_metadata_stored": {
+                    "type": "boolean"
+                },
+                "saml_metadata_url": {
+                    "type": "string"
+                },
+                "saml_name_id_format": {
+                    "type": "string"
+                },
+                "saml_signing_certificates": {
+                    "type": "integer"
+                },
+                "saml_slo_url": {
+                    "type": "string"
+                },
+                "saml_sso_url": {
+                    "type": "string"
+                },
                 "updated_at": {
                     "type": "string"
                 }
@@ -14412,6 +14629,38 @@
                     "type": "string"
                 },
                 "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.UpdateSAMLProviderRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "allowed_email_domains": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "default_team_id": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "idp_metadata_xml": {
+                    "type": "string"
+                },
+                "jit_enabled": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "name_id_format": {
                     "type": "string"
                 }
             }

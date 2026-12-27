@@ -608,6 +608,7 @@ func main() {
 		enterpriseSSO.GET("/:app_id/providers", orgSSOHandler.Providers)
 		enterpriseSSO.GET("/:app_id/:provider_id/start", middleware.APILoginRateLimit(), orgSSOHandler.Start)
 		enterpriseSSO.GET("/oidc/callback", orgSSOHandler.OIDCCallback)
+		enterpriseSSO.GET("/saml/metadata/:provider_id", orgSSOHandler.SAMLMetadata)
 		enterpriseSSO.POST("/exchange", middleware.APILoginRateLimit(), orgSSOHandler.Exchange)
 	}
 
@@ -736,8 +737,10 @@ func main() {
 		adminRoutes.DELETE("/organizations/:id/domains/:domain_id", adminHandler.DeleteOrganizationDomain)
 		adminRoutes.GET("/organizations/:id/sso-providers", adminHandler.ListOrganizationSSOProviders)
 		adminRoutes.POST("/organizations/:id/sso-providers", adminHandler.CreateOrganizationSSOProvider)
+		adminRoutes.POST("/organizations/:id/sso-providers/saml", adminHandler.CreateOrganizationSAMLProvider)
 		adminRoutes.GET("/organizations/:id/sso-providers/:provider_id", adminHandler.GetOrganizationSSOProvider)
 		adminRoutes.PUT("/organizations/:id/sso-providers/:provider_id", adminHandler.UpdateOrganizationSSOProvider)
+		adminRoutes.PUT("/organizations/:id/sso-providers/:provider_id/saml", adminHandler.UpdateOrganizationSAMLProvider)
 		adminRoutes.DELETE("/organizations/:id/sso-providers/:provider_id", adminHandler.DeleteOrganizationSSOProvider)
 		adminRoutes.POST("/organizations/:id/sso-providers/:provider_id/test", adminHandler.TestOrganizationSSOProvider)
 

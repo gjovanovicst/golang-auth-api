@@ -106,6 +106,9 @@ func (r *Repository) ListUsers(organizationID string, q UserQuery, startIndex, c
 }
 
 func applyUserQuery(q *gorm.DB, f UserQuery) *gorm.DB {
+	if f.ID != "" {
+		q = applyStringCondition(q, "users.id::text", f.IDOp, f.ID)
+	}
 	if f.Email != "" {
 		q = applyStringCondition(q, "lower(users.email)", f.EmailOp, strings.ToLower(f.Email))
 	}
@@ -225,6 +228,24 @@ func (r *Repository) GetAppIDsForUser(userID string) ([]string, error) {
 	return result, nil
 }
 
+// UserHasApplicationAccess reports whether the user still has direct access or access
+// through another team role grant for the application. It is used after SCIM group member
+// removals so tokens/sessions are revoked only when no access path remains.
+func (r *Repository) UserHasApplicationAccess(userID, appID string) (bool, error) {
+	var count int64
+	err := r.DB.Raw(`SELECT COUNT(*) FROM (
+		SELECT 1 FROM user_app_memberships WHERE user_id = ? AND app_id = ?
+		UNION ALL
+		SELECT 1 FROM team_members tm
+		JOIN team_roles tr ON tr.team_id = tm.team_id
+		WHERE tm.user_id = ? AND tr.app_id = ?
+	) access`, userID, appID, userID, appID).Scan(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
 func (r *Repository) GetFirstAppIDForOrganization(organizationID string) (string, error) {
 	var appID string
 	err := r.DB.Raw(`SELECT applications.id::text
@@ -244,6 +265,9 @@ func (r *Repository) GetFirstAppIDForOrganization(organizationID string) (string
 
 func (r *Repository) ListTeams(organizationID string, q GroupQuery, startIndex, count int, sortBy, sortOrder string) ([]models.Team, int, error) {
 	query := r.DB.Model(&models.Team{}).Where("organization_id = ?", organizationID)
+	if q.ID != "" {
+		query = applyStringCondition(query, "teams.id::text", q.IDOp, q.ID)
+	}
 	if q.DisplayName != "" {
 		query = applyStringCondition(query, "lower(teams.name)", q.DisplayNameOp, strings.ToLower(q.DisplayName))
 	}

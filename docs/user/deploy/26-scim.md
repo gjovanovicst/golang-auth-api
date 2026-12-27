@@ -50,9 +50,12 @@ old one when zero-downtime rotation is required.
 | GET | `/scim/v2/ResourceTypes` | User and Group resource types |
 | GET | `/scim/v2/Schemas` | Supported core User/Group schema subset |
 | GET/POST | `/scim/v2/Users` | List/filter (GET) or create a user |
+| POST | `/scim/v2/Users/.search` | SCIM `.search` request for users |
 | GET/PUT/PATCH/DELETE | `/scim/v2/Users/{id}` | Read, replace, patch or soft-deprovision |
 | GET/POST | `/scim/v2/Groups` | List/filter (GET) or create a team-backed group |
+| POST | `/scim/v2/Groups/.search` | SCIM `.search` request for groups |
 | GET/PUT/PATCH/DELETE | `/scim/v2/Groups/{id}` | Read, replace, patch or delete a group |
+| POST | `/scim/v2/Bulk` | Explicitly unsupported (`501`, RFC error envelope) |
 
 All endpoints require a valid SCIM bearer token. Missing/invalid tokens return `401` with a
 RFC 7644 error envelope. Resource ids from another organisation return `404`. Errors use
@@ -95,15 +98,19 @@ RFC 7644 error envelope. Resource ids from another organisation return `404`. Er
 | `id` | stable team UUID |
 
 - SCIM Groups map to organisation teams. `create`/`add`/`remove`/`delete` operations update
-  `team_members`; removing a member removes inherited access and revokes/loses that
-  member's access tokens for applications where the team has role grants (RBAC cache is
-  invalidated). Adding a member does not create direct memberships.
-- **Role grants are admin-managed.** Assign application roles to the team in
-  **Admin GUI → Teams → role grants** (or the `/admin/teams/{id}/roles` API). SCIM itself
-  does not invent role mappings; a group without role grants does not grant application
-  access even though its users can be members of the team.
+  `team_members`; removing a member revokes/loses that member's access tokens/sessions only
+  for applications where the member has **no remaining direct membership or other team role
+  grant**. Trusted devices are cleared only when no application access remains. Adding a
+  member does not create direct memberships.
+- **Role/entitlement mapping is admin-owned.** `team_roles` is the role/entitlement mapping:
+  every team member inherits its role grants through RBAC. SCIM groups do not carry writable
+  role/entitlement attributes; the IdP cannot assert roles or grant a role outside the
+  organisation's applications. Assign grants in **Admin GUI → Teams → role grants** (or
+  `/admin/teams/{id}/roles`); those admin mutations are audited.
 - Deleting a SCIM Group deletes the team, its memberships and its application role grants.
-  All affected users' RBAC caches/sessions for those applications are invalidated.
+  Members keep access only through a remaining direct membership or another team grant; the
+  same per-application session/token revocation rule applies. Audit entries record the team,
+  member count and change.
 - Group `displayName` collisions return `409 uniqueness`.
 
 ## Filters, pagination, sorting
@@ -111,20 +118,43 @@ RFC 7644 error envelope. Resource ids from another organisation return `404`. Er
 Supported filters are conjunction (`and`) chains of equality/comparison expressions; `or`
 is rejected with `400 invalidFilter`.
 
-- **Users:** `userName`, `emails`, `emails.value` (`eq`, `ne`, `co`, `sw`);
-  `active` (`eq`, `ne`, case-insensitive true/false); `externalId` (`eq`, `ne`, `co`,
-  `sw`); `displayName` / `name.formatted` (`eq`, `ne`, `co`, `sw`); `name.givenName` /
-  `name.familyName` (`eq`, `ne`, `co`, `sw`).
-- **Groups:** `displayName` and `externalId` (`eq`, `ne`, `co`, `sw`).
+- **Users:** `id` (`eq`, `ne`, `co`, `sw`); `userName`, `emails`, `emails.value`
+  (`eq`, `ne`, `co`, `sw`); `active` (`eq`, `ne`, case-insensitive true/false); `externalId`
+  (`eq`, `ne`, `co`, `sw`); `displayName` / `name.formatted` (`eq`, `ne`, `co`, `sw`);
+  `name.givenName` / `name.familyName` (`eq`, `ne`, `co`, `sw`).
+- **Groups:** `id` (`eq`, `ne`, `co`, `sw`); `displayName` and `externalId`
+  (`eq`, `ne`, `co`, `sw`).
 - String comparisons on `userName`/group `displayName` are case-insensitive; `co` is a
   substring match and `sw` a prefix match.
 - `startIndex` is 1-based (default 1); `count` defaults to 100, max 200 (0 returns only
   `totalResults`). Responses use the RFC ListResponse envelope with `totalResults`,
   `startIndex`, `itemsPerPage`, `Resources`.
-- `sortBy` supports `userName`/`emails.value`, `displayName`/`name.formatted`,
-  `name.givenName`, `name.familyName`, `active`, `externalId`, `id` for Users, and
-  `displayName`, `externalId`, `id` for Groups; `sortOrder` is `ascending` (default) or
+- `sortBy` supports `id`, `userName`/`emails.value`, `displayName`/`name.formatted`,
+  `name.givenName`, `name.familyName`, `active`, `externalId` for Users, and `id`,
+  `displayName`, `externalId` for Groups; `sortOrder` is `ascending` (default) or
   `descending`.
+
+### `.search`
+
+`POST /scim/v2/Users/.search` and `POST /scim/v2/Groups/.search` accept the RFC 7644
+`SearchRequest` body with `filter`, `sortBy`, `sortOrder`, `startIndex` and `count`:
+
+```json
+{
+  "schemas": ["urn:ietf:params:scim:api:messages:2.0:SearchRequest"],
+  "filter": "displayName co \"Engineering\"",
+  "sortBy": "displayName",
+  "sortOrder": "ascending",
+  "startIndex": 1,
+  "count": 50
+}
+```
+
+Omitted `startIndex`/`count` default to 1/100; `count=0` returns the total only and the
+maximum is 200. `attributes` and `excludedAttributes` selection is not implemented and returns
+`501` rather than being silently ignored. No bulk endpoint is supported; `POST /scim/v2/Bulk`
+returns `501` with the SCIM error envelope, and `ServiceProviderConfig` advertises
+`bulk.supported=false`.
 
 ## PATCH support
 
@@ -141,8 +171,10 @@ is rejected with `400 invalidFilter`.
   value is supported.
 - Unknown paths return `400 invalidPath`; malformed values return `400 invalidValue`;
   unsupported operations return `400 invalidSyntax`.
-- `meta.version` and `ETag` are emitted for resources, but `If-Match` preconditions are not
-  enforced (last-write-wins). This is listed as a limitation below.
+- `meta.version` and the `ETag` response header are emitted for users/groups. `PUT`, `PATCH`
+  and `DELETE` honour `If-Match`: a missing header keeps last-write-wins behavior; a matching
+  weak/strong ETag or `*` succeeds; a stale version returns `412` with `scimType=invalidVers`.
+  Resource responses also carry the current ETag after a successful update.
 
 ## IdP setup
 
@@ -188,9 +220,11 @@ If your extension only supports a subset of filters, use `userName eq "..."` and
 - Provisioning writes `ADMIN_ACTION` activity entries with details `source=scim`, the token
   label as actor, the action and the target ids. Org-scoped log queries see them through
   `activity_logs.organization_id`.
-- Supported subset only: no `/Users/.search` or `/Groups/.search`, no bulk endpoint, no
-  `or` filters, no SCIM role/entitlement mapping, no password or 2FA provisioning, and no
-  enterprise-user extension. `If-Match`/optimistic locking is not enforced.
+- Supported subset: conjunction (`and`) filters only; `or` returns `400 invalidFilter`.
+  `.search` and `If-Match`/optimistic locking are implemented. SCIM bulk, attribute selection
+  and IdP-asserted role/entitlement writes are unsupported and return explicit errors (or
+  `501` for bulk/attribute selection). No password, 2FA or enterprise-user extension
+  provisioning is accepted; secrets and admin credentials are never returned.
 - SCIM token management is owner/super-admin in the GUI and super-admin in the admin API;
   an org-bound admin key cannot manage SCIM tokens.
 - A soft-deleted user keeps their `userName`; creating the same email again returns `409`.

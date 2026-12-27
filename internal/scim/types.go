@@ -140,6 +140,8 @@ type UserUpdate struct {
 
 // UserQuery is the supported user filter parsed from ?filter=.
 type UserQuery struct {
+	ID           string
+	IDOp         string
 	Email        string
 	EmailOp      string
 	Active       *bool
@@ -155,10 +157,26 @@ type UserQuery struct {
 
 // GroupQuery is the supported group filter parsed from ?filter=.
 type GroupQuery struct {
+	ID            string
+	IDOp          string
 	DisplayName   string
 	DisplayNameOp string
 	ExternalID    string
 	ExternalIDOp  string
+}
+
+// SearchRequest is the RFC 7644 .search request envelope. StartIndex and Count are
+// pointers so omitted values use the API defaults while an explicit count=0 still returns
+// only totalResults.
+type SearchRequest struct {
+	Schemas            []string `json:"schemas,omitempty"`
+	Filter             string   `json:"filter,omitempty"`
+	SortBy             string   `json:"sortBy,omitempty"`
+	SortOrder          string   `json:"sortOrder,omitempty"`
+	StartIndex         *int     `json:"startIndex,omitempty"`
+	Count              *int     `json:"count,omitempty"`
+	Attributes         []string `json:"attributes,omitempty"`
+	ExcludedAttributes []string `json:"excludedAttributes,omitempty"`
 }
 
 func errorResponse(status int, scimType, detail string) ErrorResponse {

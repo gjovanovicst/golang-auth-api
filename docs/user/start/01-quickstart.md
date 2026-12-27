@@ -4,7 +4,7 @@ This page takes you from an empty directory to a working token in about five min
 
 ## Prerequisites
 
-- Docker and Docker Compose (recommended), **or** Go 1.23+, PostgreSQL 15+ and Redis 7+
+- Docker and Docker Compose (recommended), **or** Go 1.26.12+, PostgreSQL 15+ and Redis 7+
 - `curl` (or any HTTP client)
 
 ## 1. Configure the environment

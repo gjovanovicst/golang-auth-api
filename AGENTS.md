@@ -4,7 +4,7 @@ This guide provides comprehensive instructions for AI coding agents working on t
 
 ## Quick Reference
 
-**Language**: Go 1.23+  
+**Language**: Go 1.26.12+  
 **Framework**: Gin for HTTP handling  
 **Database**: PostgreSQL with GORM  
 **Caching**: Redis  

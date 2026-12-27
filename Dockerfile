@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Build stage
-FROM golang:1.26-alpine AS builder
+FROM golang:1.26.12-alpine AS builder
 
 # Set the current working directory inside the container
 WORKDIR /app

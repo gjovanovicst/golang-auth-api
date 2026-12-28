@@ -232,6 +232,7 @@ func main() {
 	}
 	webhookService := webhook.NewService(webhookRepo, webhookCipher)
 	aiSettingsService := ai.NewSettingsService(&ai.GormSettingsStore{DB: database.DB}, webhookCipher)
+	orgAISettingsService := ai.NewOrganizationSettingsService(&ai.GormOrganizationSettingsStore{DB: database.DB}, webhookCipher, aiSettingsService)
 	assistantService := assistant.NewService(assistant.NewGormStore(database.DB), aiSettingsService, assistant.EmptyTools{})
 	if days := viper.GetInt("AI_CONVERSATION_RETENTION_DAYS"); days > 0 {
 		assistantService.RetentionDays = days
@@ -319,6 +320,7 @@ func main() {
 	orgSSOService := orgsso.NewService(orgsso.NewGormStore(database.DB), webhookCipher)
 	orgSSOService.PublicURL = strings.TrimRight(viper.GetString("PUBLIC_URL"), "/")
 	adminHandler.SSOService = orgSSOService
+	adminHandler.OrgAISettings = orgAISettingsService
 	userHandler.SSOPolicy = orgSSOService
 	orgSSOLogin := orgsso.NewLoginService(orgSSOService, database.DB, userRepo, socialService, orgsso.NewRedisStateStore())
 	orgSSOHandler := orgsso.NewHandler(orgSSOLogin)
@@ -376,6 +378,7 @@ func main() {
 	guiHandler.SCIMService = scimService
 	guiHandler.SSOService = orgSSOService
 	guiHandler.AISettings = aiSettingsService
+	guiHandler.OrgAISettings = orgAISettingsService
 	guiHandler.Assistant = assistantService
 	webauthnHandler.WebhookService = webhookService
 
@@ -752,6 +755,9 @@ func main() {
 		adminRoutes.PUT("/organizations/:id/sso-providers/:provider_id/saml", adminHandler.UpdateOrganizationSAMLProvider)
 		adminRoutes.DELETE("/organizations/:id/sso-providers/:provider_id", adminHandler.DeleteOrganizationSSOProvider)
 		adminRoutes.POST("/organizations/:id/sso-providers/:provider_id/test", adminHandler.TestOrganizationSSOProvider)
+		adminRoutes.GET("/organizations/:id/ai-settings", adminHandler.GetOrganizationAISettings)
+		adminRoutes.PUT("/organizations/:id/ai-settings", adminHandler.SetOrganizationAISettings)
+		adminRoutes.POST("/organizations/:id/ai-settings/test", adminHandler.TestOrganizationAISettings)
 
 		// Organisation teams (v2.0)
 		adminRoutes.GET("/teams", adminHandler.ListTeams)
@@ -992,6 +998,10 @@ func main() {
 			guiAuth.GET("/ai", guiHandler.AIPage)
 			guiAuth.POST("/ai", guiHandler.AISave)
 			guiAuth.POST("/ai/test", guiHandler.AITest)
+			// Organisation AI settings and budgets (owners/super-admin edit; admins read-only)
+			guiAuth.GET("/ai-operations", guiHandler.AIOperationsPage)
+			guiAuth.POST("/ai-operations", guiHandler.AIOperationsSave)
+			guiAuth.POST("/ai-operations/test", guiHandler.AIOperationsTest)
 
 			// Admin AI assistant chat (admin-scoped conversations, org-scoped tools)
 			guiAuth.GET("/assistant/status", guiHandler.AssistantStatus)

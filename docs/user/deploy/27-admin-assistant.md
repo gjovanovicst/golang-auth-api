@@ -95,6 +95,24 @@ badge):
 `AI_API_KEY` is read from the environment only at runtime and is never written to the
 database. If no environment key is set, the encrypted DB key is used.
 
+### Organisation AI settings (v2.2)
+
+Organisations can keep an optional AI settings row independent of the deployment-wide
+configuration. Owners and super-admins edit it at **Security → AI Operations**
+(`/gui/ai-operations`); org admins see the page read-only. The owner-level admin API is
+`GET/PUT /admin/organizations/{id}/ai-settings` and
+`POST /admin/organizations/{id}/ai-settings/test` (organisation-bound admin keys are limited
+to their own organisation). Settings include `enabled`, `mode` (`default` or `byo`), BYO
+provider/model/key, tuning limits, daily/monthly/per-admin token budgets and the warning
+threshold. Without a row the effective mode is deployment default. Provider keys are
+write-only and encrypted with the versioned keyring; API responses only report whether a key
+is stored. The test endpoint tests the BYO provider in BYO mode or the deployment default in
+default mode, without exchanging tokens or returning the key.
+
+Provider resolution for assistant turns and token-budget enforcement are delivered by the
+following v2.2 slices; until those land, the assistant continues to use the deployment
+default and budgets are stored for enforcement.
+
 ### API key storage and rotation
 
 - Stored keys are AES-256-GCM ciphertext encrypted with the existing webhook secret keyring

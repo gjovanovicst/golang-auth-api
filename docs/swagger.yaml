@@ -1,5 +1,16 @@
 basePath: /
 definitions:
+  dto.AIProviderTestResponse:
+    properties:
+      latency_ms:
+        type: integer
+      model:
+        type: string
+      success:
+        type: boolean
+      warning:
+        type: string
+    type: object
   dto.AccountLockedResponse:
     properties:
       error:
@@ -1255,6 +1266,45 @@ definitions:
       sub:
         type: string
     type: object
+  dto.OrganizationAISettingsResponse:
+    properties:
+      api_key_stored:
+        type: boolean
+      api_version:
+        type: string
+      base_url:
+        type: string
+      daily_token_budget:
+        type: integer
+      enabled:
+        type: boolean
+      max_output_tokens:
+        type: integer
+      mode:
+        type: string
+      model:
+        type: string
+      monthly_token_budget:
+        type: integer
+      organization_id:
+        type: string
+      per_admin_daily_token_limit:
+        type: integer
+      provider:
+        type: string
+      stored:
+        type: boolean
+      temperature:
+        type: number
+      timeout_seconds:
+        type: integer
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+      warning_threshold_percent:
+        type: integer
+    type: object
   dto.OrganizationAdminResponse:
     properties:
       admin_id:
@@ -1757,6 +1807,39 @@ definitions:
         type: string
       user_agent:
         type: string
+    type: object
+  dto.SetOrganizationAISettingsRequest:
+    properties:
+      api_key:
+        type: string
+      api_version:
+        type: string
+      base_url:
+        type: string
+      clear_api_key:
+        type: boolean
+      daily_token_budget:
+        type: integer
+      enabled:
+        type: boolean
+      max_output_tokens:
+        type: integer
+      mode:
+        type: string
+      model:
+        type: string
+      monthly_token_budget:
+        type: integer
+      per_admin_daily_token_limit:
+        type: integer
+      provider:
+        type: string
+      temperature:
+        type: number
+      timeout_seconds:
+        type: integer
+      warning_threshold_percent:
+        type: integer
     type: object
   dto.SetOrganizationSSOPolicyRequest:
     properties:
@@ -5641,6 +5724,114 @@ paths:
       security:
       - AdminApiKey: []
       summary: Change an organization admin role
+      tags:
+      - Admin
+  /admin/organizations/{id}/ai-settings:
+    get:
+      description: Returns safe organisation AI settings (never keys) and defaults
+        when no row exists. Requires super-admin/global access or an organisation-bound
+        admin key for this organisation (scope organizations:read).
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OrganizationAISettingsResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Get organisation AI settings
+      tags:
+      - Admin
+    put:
+      consumes:
+      - application/json
+      description: Upsert organisation-scoped AI settings, budgets and BYO provider
+        configuration. API keys are write-only encrypted values and never returned.
+        Requires super-admin/global access or an organisation-bound admin key for
+        this organisation (scope organizations:write).
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Organisation AI settings
+        in: body
+        name: settings
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SetOrganizationAISettingsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OrganizationAISettingsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Set organisation AI settings
+      tags:
+      - Admin
+  /admin/organizations/{id}/ai-settings/test:
+    post:
+      description: Test the organisation's BYO provider when mode=byo, otherwise the
+        deployment default. Never returns provider keys.
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AIProviderTestResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Test organisation AI provider
       tags:
       - Admin
   /admin/organizations/{id}/domains:

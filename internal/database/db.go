@@ -203,6 +203,7 @@ func MigrateDatabase() {
 		&models.TeamRole{},                // Team application role grants (v2.0)
 		&models.SCIMToken{},               // Organisation-scoped SCIM bearer tokens (v2.0)
 		&models.AISettings{},              // Deployment-wide AI provider settings (v2.0)
+		&models.OrganizationAISettings{},  // Per-organisation AI settings and budgets (v2.2)
 		&models.AssistantConversation{},   // Admin AI chat conversations (v2.0)
 		&models.AssistantMessage{},        // Admin AI chat messages (v2.0)
 		&models.AssistantAction{},         // Admin AI confirmed actions (v2.0)

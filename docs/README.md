@@ -26,6 +26,7 @@ Complete documentation for the Authentication API.
 | [Enterprise SSO (SAML)](user/deploy/29-enterprise-sso-saml.md) | SAML IdP metadata, SP endpoints, AuthnRequest/ACS login and JIT |
 | [Enterprise SSO policy](user/deploy/30-enterprise-sso-policy.md) | Org/app `required` policy, password enforcement, break-glass |
 | [SSO admin GUI and IdP setup](user/deploy/31-enterprise-sso-admin-gui-idp-setup.md) | Enterprise SSO GUI, Entra/Okta/Keycloak, support runbook |
+| [Federation operations runbook](user/deploy/32-federation-operations-runbook.md) | IdP/cert/key rotation, outage, break-glass, incident and rollback |
 | [Activity Logging](activity-logging.md) | Smart logging, anomaly detection, retention policies |
 | [Swagger UI](http://localhost:8080/swagger/index.html) | Interactive API docs (when running) |
 
@@ -68,6 +69,7 @@ Complete documentation for the Authentication API.
 - [Profile Sync Reference](features/PROFILE_SYNC_QUICK_REFERENCE.md) - Quick reference
 
 ### Security
+- [Federation Security Matrix](features/FEDERATION_SECURITY_MATRIX.md) - OIDC/SAML/SCIM/security test and control matrix
 - [Token Blacklisting](features/SECURITY_TOKEN_BLACKLISTING.md) - Token blacklisting system
 - [Security Patches](features/SECURITY_PATCH_SUMMARY.md) - Security patches and updates
 
@@ -97,6 +99,7 @@ Complete documentation for the Authentication API.
 
 - [Pre-Release Migration Guide](BREAKING_CHANGES.md) - For early fork users upgrading
 - [Changelog](../CHANGELOG.md) - Version history and release notes
+- [v2.1.0 Release Notes](releases/v2.1.0.md) - Enterprise federation release
 - [Security Policy](../SECURITY.md) - Vulnerability reporting
 
 ---

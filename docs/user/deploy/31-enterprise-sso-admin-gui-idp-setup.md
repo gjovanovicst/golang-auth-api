@@ -2,7 +2,9 @@
 
 This guide covers the owner-facing **Enterprise SSO** page, organisation-scoped DNS domain
 verification, OIDC/SAML provider administration, SSO policy and the IdP-specific setup for
-Microsoft Entra ID, Okta and Keycloak.
+Microsoft Entra ID, Okta and Keycloak. For incident response, certificate/key rotation,
+outage and rollback procedures, see the
+[Federation operations runbook](32-federation-operations-runbook.md).
 
 The GUI is available at **Security → Enterprise SSO** (`/gui/enterprise-sso`). It operates
 on the active organization. Only **organization owners and super-admins** can open or mutate

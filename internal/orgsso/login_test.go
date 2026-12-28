@@ -40,6 +40,7 @@ func (f fakeUserDirectory) CheckUserAppAccess(string, string, string) (bool, err
 type memStateStore struct {
 	login    map[string]string
 	exchange map[string]string
+	expired  bool
 }
 
 func newMemStateStore() *memStateStore {
@@ -51,6 +52,10 @@ func (s *memStateStore) SaveLogin(nonce, payload string, _ time.Duration) error 
 	return nil
 }
 func (s *memStateStore) ConsumeLogin(nonce string) (string, error) {
+	if s.expired {
+		delete(s.login, nonce)
+		return "", nil
+	}
 	value := s.login[nonce]
 	delete(s.login, nonce)
 	return value, nil
@@ -66,11 +71,15 @@ func (s *memStateStore) ConsumeExchange(code string) (string, error) {
 }
 
 type fakeLoginOIDCServer struct {
-	server        *httptest.Server
-	key           *rsa.PrivateKey
-	expectedNonce string
-	lastVerifier  string
-	lastCode      string
+	server         *httptest.Server
+	key            *rsa.PrivateKey
+	expectedNonce  string
+	lastVerifier   string
+	lastCode       string
+	audience       string
+	issuerOverride string
+	nonceOverride  string
+	signKey        *rsa.PrivateKey
 }
 
 func newFakeLoginOIDCServer(t *testing.T) *fakeLoginOIDCServer {
@@ -106,20 +115,36 @@ func newFakeLoginOIDCServer(t *testing.T) *fakeLoginOIDCServer {
 		fake.lastCode = r.Form.Get("code")
 		fake.lastVerifier = r.Form.Get("code_verifier")
 		w.Header().Set("Content-Type", "application/json")
+		issuer := fake.server.URL
+		if fake.issuerOverride != "" {
+			issuer = fake.issuerOverride
+		}
+		audience := "client-1"
+		if fake.audience != "" {
+			audience = fake.audience
+		}
+		nonce := fake.expectedNonce
+		if fake.nonceOverride != "" {
+			nonce = fake.nonceOverride
+		}
 		claims := jwt.MapClaims{
-			"iss":            fake.server.URL,
-			"aud":            "client-1",
+			"iss":            issuer,
+			"aud":            audience,
 			"sub":            "subject-1",
 			"exp":            time.Now().Add(5 * time.Minute).Unix(),
 			"iat":            time.Now().Unix(),
-			"nonce":          fake.expectedNonce,
+			"nonce":          nonce,
 			"email":          "Alice@Example.com",
 			"email_verified": true,
 			"name":           "Alice",
 		}
 		token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
 		token.Header["kid"] = "test-key"
-		signed, err := token.SignedString(fake.key)
+		signer := fake.key
+		if fake.signKey != nil {
+			signer = fake.signKey
+		}
+		signed, err := token.SignedString(signer)
 		if err != nil {
 			http.Error(w, "sign", http.StatusInternalServerError)
 			return

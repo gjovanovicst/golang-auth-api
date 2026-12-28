@@ -5,12 +5,14 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gjovanovicst/auth_api/internal/webhook"
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
+	"github.com/spf13/viper"
 	"gorm.io/gorm"
 )
 
@@ -19,7 +21,21 @@ const (
 	OrganizationAIDefaultTemperature     = 0.2
 	OrganizationAIDefaultTimeoutSeconds  = 60
 	OrganizationAIDefaultWarningPercent  = 80
+
+	OrganizationProviderSourceDeployment   = "deployment"
+	OrganizationProviderSourceOrganisation = "organization"
 )
+
+// OrganizationProviderStatus is the safe effective-provider state for an organisation.
+type OrganizationProviderStatus struct {
+	Enabled  bool
+	Source   string
+	Provider string
+	Model    string
+	Usable   bool
+	Reason   string
+	Warning  string
+}
 
 // OrganizationSettingsStore persists an organisation's optional AI configuration.
 type OrganizationSettingsStore interface {
@@ -102,18 +118,39 @@ func orgSettingsInputError(format string, args ...interface{}) error {
 	return &OrganizationSettingsInputError{Message: fmt.Sprintf(format, args...)}
 }
 
-// OrganizationSettingsService stores and tests organisation-scoped AI settings. Provider
-// resolution for assistant turns and budget enforcement are integrated by the follow-up
-// v2.2 issues; this service provides the safe settings and provider test foundation.
+// OrganizationSettingsService resolves and stores organisation-scoped AI settings. Provider
+// resolution follows the v2.2 design: global deployment switch, org enablement, explicit
+// deployment fallback, and fail-closed BYO. Budget enforcement is delivered by the next
+// v2.2 slice.
 type OrganizationSettingsService struct {
 	Store      OrganizationSettingsStore
 	Cipher     *webhook.Cipher
-	Deployment *SettingsService // deployment default, used by default-mode test
+	Deployment *SettingsService // deployment default and global AI switch
+	Env        func(string) string
 }
 
 // NewOrganizationSettingsService builds an organisation AI settings service.
 func NewOrganizationSettingsService(store OrganizationSettingsStore, cipher *webhook.Cipher, deployment *SettingsService) *OrganizationSettingsService {
 	return &OrganizationSettingsService{Store: store, Cipher: cipher, Deployment: deployment}
+}
+
+func (s *OrganizationSettingsService) env(key string) string {
+	if s.Env != nil {
+		return strings.TrimSpace(s.Env(key))
+	}
+	return strings.TrimSpace(viper.GetString(key))
+}
+
+func (s *OrganizationSettingsService) allowOrgProviderConfig() (bool, error) {
+	raw := s.env("AI_ALLOW_ORG_PROVIDER_CONFIG")
+	if raw == "" {
+		return true, nil
+	}
+	allowed, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, errors.New("AI_ALLOW_ORG_PROVIDER_CONFIG is not a valid boolean")
+	}
+	return allowed, nil
 }
 
 func defaultOrganizationSettingsView(organizationID uuid.UUID) OrganizationSettingsView {
@@ -206,6 +243,15 @@ func (s *OrganizationSettingsService) Save(ctx context.Context, organizationID u
 	if mode != models.OrganizationAIModeDefault && mode != models.OrganizationAIModeBYO {
 		return OrganizationSettingsView{}, orgSettingsInputError("mode must be default or byo")
 	}
+	if mode == models.OrganizationAIModeBYO {
+		allowed, allowErr := s.allowOrgProviderConfig()
+		if allowErr != nil {
+			return OrganizationSettingsView{}, orgSettingsInputError("%s", allowErr.Error())
+		}
+		if !allowed {
+			return OrganizationSettingsView{}, orgSettingsInputError("organisation AI provider configuration is disabled by AI_ALLOW_ORG_PROVIDER_CONFIG")
+		}
+	}
 	provider := strings.ToLower(strings.TrimSpace(input.Provider))
 	if provider != "" && provider != "openai-compatible" && provider != "anthropic" {
 		return OrganizationSettingsView{}, orgSettingsInputError("provider must be openai-compatible or anthropic")
@@ -278,41 +324,175 @@ func (s *OrganizationSettingsService) Save(ctx context.Context, organizationID u
 	return organizationSettingsView(row), nil
 }
 
-// TestConnection probes the organisation's effective provider for this settings slice:
-// an enabled BYO row uses its own provider and never falls back; otherwise the deployment
-// default is tested. Provider keys are decrypted only in memory and never returned.
-func (s *OrganizationSettingsService) TestConnection(ctx context.Context, organizationID uuid.UUID) (TestResult, error) {
+type organizationProviderResolution struct {
+	source       string
+	enabled      bool
+	provider     Provider
+	config       ProviderConfig
+	providerName string
+	model        string
+	warning      string
+	usable       bool
+	reason       string
+}
+
+// resolve applies the v2.2 provider precedence:
+//   - the deployment switch (AI_ENABLED / ai_settings.enabled) is the global kill switch;
+//   - an org row with enabled=false disables AI for that organisation;
+//   - mode=byo uses only the organisation provider and fails closed;
+//   - otherwise the deployment default is used.
+func (s *OrganizationSettingsService) resolve(ctx context.Context, organizationID uuid.UUID) (*organizationProviderResolution, error) {
+	if s.Deployment == nil {
+		return nil, errors.New("AI provider settings are not available")
+	}
+	deploymentView, err := s.Deployment.GetView(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resolution := &organizationProviderResolution{
+		source:       OrganizationProviderSourceDeployment,
+		enabled:      deploymentView.Enabled,
+		providerName: deploymentView.Provider,
+		model:        deploymentView.Model,
+		warning:      deploymentView.Warning,
+	}
+	if !deploymentView.Enabled {
+		resolution.reason = deploymentView.UsableReason
+		if resolution.reason == "" {
+			resolution.reason = "AI assistant is disabled"
+		}
+		return resolution, nil
+	}
 	row, err := s.Store.Load(ctx, organizationID)
+	if err != nil {
+		return nil, err
+	}
+	if row != nil && !row.Enabled {
+		resolution.source = OrganizationProviderSourceOrganisation
+		resolution.enabled = false
+		resolution.providerName = row.Provider
+		resolution.model = row.Model
+		resolution.reason = "AI assistant is disabled for this organization"
+		return resolution, nil
+	}
+	if row != nil && row.Mode != "" && row.Mode != models.OrganizationAIModeDefault {
+		resolution.source = OrganizationProviderSourceOrganisation
+		resolution.providerName = row.Provider
+		resolution.model = row.Model
+		if row.Mode != models.OrganizationAIModeBYO {
+			resolution.reason = "unsupported organisation AI mode"
+			return resolution, nil
+		}
+		allowed, allowErr := s.allowOrgProviderConfig()
+		if allowErr != nil {
+			resolution.reason = allowErr.Error()
+			return resolution, nil
+		}
+		if !allowed {
+			resolution.reason = "organisation AI provider configuration is disabled by AI_ALLOW_ORG_PROVIDER_CONFIG"
+			return resolution, nil
+		}
+		provider, cfg, warning, buildErr := s.buildOrganizationProvider(row)
+		if buildErr != nil {
+			resolution.reason = buildErr.Error()
+			return resolution, nil
+		}
+		resolution.provider = provider
+		resolution.config = cfg
+		resolution.providerName = cfg.Provider
+		resolution.model = cfg.Model
+		resolution.warning = warning
+		resolution.usable = true
+		return resolution, nil
+	}
+	if !deploymentView.Usable {
+		resolution.reason = deploymentView.UsableReason
+		if resolution.reason == "" {
+			resolution.reason = "AI provider is not configured"
+		}
+		return resolution, nil
+	}
+	provider, cfg, warning, providerErr := s.Deployment.EffectiveProvider(ctx)
+	if providerErr != nil {
+		resolution.reason = providerErr.Error()
+		return resolution, nil
+	}
+	resolution.provider = provider
+	resolution.config = cfg
+	resolution.providerName = cfg.Provider
+	resolution.model = cfg.Model
+	resolution.warning = warning
+	resolution.usable = true
+	return resolution, nil
+}
+
+// EffectiveProvider resolves the provider for one organisation, applying BYO/default
+// fallback and the global deployment switch.
+func (s *OrganizationSettingsService) EffectiveProvider(ctx context.Context, organizationID uuid.UUID) (Provider, ProviderConfig, string, error) {
+	resolution, err := s.resolve(ctx, organizationID)
+	if err != nil {
+		return nil, ProviderConfig{}, "", err
+	}
+	if !resolution.usable {
+		reason := resolution.reason
+		if reason == "" {
+			reason = "AI assistant is disabled or not configured"
+		}
+		return nil, resolution.config, resolution.warning, errors.New(reason)
+	}
+	return resolution.provider, resolution.config, resolution.warning, nil
+}
+
+// Status returns the safe effective-provider state for the assistant status endpoint.
+func (s *OrganizationSettingsService) Status(ctx context.Context, organizationID uuid.UUID) OrganizationProviderStatus {
+	resolution, err := s.resolve(ctx, organizationID)
+	if err != nil {
+		return OrganizationProviderStatus{Reason: err.Error()}
+	}
+	return OrganizationProviderStatus{
+		Enabled: resolution.enabled, Source: resolution.source,
+		Provider: resolution.providerName, Model: resolution.model,
+		Usable: resolution.usable, Reason: resolution.reason, Warning: resolution.warning,
+	}
+}
+
+// TestConnection probes the organisation's effective provider. A global kill or disabled
+// organisation makes it unavailable; BYO never falls back. Keys are decrypted only in
+// memory and never returned.
+func (s *OrganizationSettingsService) TestConnection(ctx context.Context, organizationID uuid.UUID) (TestResult, error) {
+	resolution, err := s.resolve(ctx, organizationID)
 	if err != nil {
 		return TestResult{}, err
 	}
-	if row != nil {
-		if !row.Enabled {
-			return TestResult{}, errors.New("AI assistant is disabled for this organization")
+	if !resolution.usable {
+		reason := resolution.reason
+		if reason == "" {
+			reason = "AI assistant is disabled or not configured"
 		}
-		if row.Mode == models.OrganizationAIModeBYO {
-			return s.testOrganizationProvider(ctx, row)
-		}
+		return TestResult{}, errors.New(reason)
 	}
-	if s.Deployment == nil {
-		return TestResult{}, errors.New("AI provider settings are not available")
+	start := time.Now()
+	model, testErr := resolution.provider.TestConnection(ctx)
+	result := TestResult{Model: model, Latency: time.Since(start), Warning: resolution.warning}
+	if testErr != nil {
+		return result, testErr
 	}
-	return s.Deployment.TestConnection(ctx)
+	return result, nil
 }
 
-func (s *OrganizationSettingsService) testOrganizationProvider(ctx context.Context, row *models.OrganizationAISettings) (TestResult, error) {
+func (s *OrganizationSettingsService) buildOrganizationProvider(row *models.OrganizationAISettings) (Provider, ProviderConfig, string, error) {
 	apiKey := ""
 	if row.APIKeyEnc != "" {
 		decoded, decodeErr := base64.StdEncoding.DecodeString(row.APIKeyEnc)
 		if decodeErr != nil {
-			return TestResult{}, errors.New("stored organisation AI API key is corrupt; re-enter it")
+			return nil, ProviderConfig{}, "", errors.New("stored organisation AI API key is corrupt; re-enter it")
 		}
 		if s.Cipher == nil || !s.Cipher.Enabled() {
-			return TestResult{}, errors.New("stored organisation AI API key cannot be decrypted: webhook encryption key is not configured")
+			return nil, ProviderConfig{}, "", errors.New("stored organisation AI API key cannot be decrypted: webhook encryption key is not configured")
 		}
 		plaintext, decryptErr := s.Cipher.Decrypt(decoded, row.APIKeyKeyVersion)
 		if decryptErr != nil {
-			return TestResult{}, errors.New("stored organisation AI API key cannot be decrypted with the configured webhook keyring")
+			return nil, ProviderConfig{}, "", errors.New("stored organisation AI API key cannot be decrypted with the configured webhook keyring")
 		}
 		apiKey = plaintext
 	}
@@ -323,17 +503,11 @@ func (s *OrganizationSettingsService) testOrganizationProvider(ctx context.Conte
 	}
 	normalized, warning, err := NormalizeProviderConfig(cfg)
 	if err != nil {
-		return TestResult{}, err
+		return nil, ProviderConfig{}, "", err
 	}
 	provider, err := NewProvider(normalized)
 	if err != nil {
-		return TestResult{}, err
+		return nil, ProviderConfig{}, "", err
 	}
-	start := time.Now()
-	model, testErr := provider.TestConnection(ctx)
-	result := TestResult{Model: model, Latency: time.Since(start), Warning: warning}
-	if testErr != nil {
-		return result, testErr
-	}
-	return result, nil
+	return provider, normalized, warning, nil
 }

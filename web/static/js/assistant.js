@@ -425,6 +425,9 @@
         var details = 'Assistant: ' + availability;
         if (status.provider) details += '\nProvider: ' + status.provider;
         if (status.model) details += '\nModel: ' + status.model;
+        if (status.provider_source) {
+            details += '\nProvider source: ' + (status.provider_source === 'organization' ? 'organisation BYO' : 'deployment default');
+        }
         if (status.warning) details += '\nWarning: ' + status.warning;
         fetch('/gui/assistant/usage', {
             method: 'GET', credentials: 'same-origin', headers: {'Accept': 'application/json'}

@@ -1,9 +1,10 @@
 # Admin AI Assistant
 
 The admin AI assistant is an admin-only feature in the web GUI. Provider configuration is
-deployment-wide and editable by **super-admins** on **Settings → AI Provider** (`/gui/ai`);
-the chat panel runs in the signed-in admin's active organisation, and read/write tools are
-added in the following sections of this page as they are enabled.
+deployment-wide and editable by **super-admins** on **Settings → AI Provider** (`/gui/ai`)
+unless an organisation uses its own BYO provider on **Security → AI Operations**
+(`/gui/ai-operations`); the chat panel runs in the signed-in admin's active organisation,
+and read/write tools are added in the following sections of this page as they are enabled.
 
 ## Provider configuration (#90)
 
@@ -73,8 +74,9 @@ super-admin.
 
 ### Environment precedence
 
-Environment variables override stored settings (and the AI page shows an “env override”
-badge):
+Environment variables override stored deployment settings (and the AI page shows an “env
+override” badge). Deployment provider/key/model variables do not override organisation BYO
+rows; `AI_ENABLED` remains the global switch:
 
 | Variable | Overrides |
 |---|---|
@@ -90,6 +92,7 @@ badge):
 | `AI_RATE_LIMIT_PER_MINUTE` | Per-admin/per-GUI-session message rate limit |
 | `AI_DAILY_TOKEN_LIMIT` | Per-admin per-organisation daily token cap (empty/0 = unlimited) |
 | `AI_MAX_STEPS` | Maximum provider/tool steps per turn |
+| `AI_ALLOW_ORG_PROVIDER_CONFIG` | Set `false` to lock organisations to the deployment provider (BYO rows fail closed; default `true`) |
 | `AI_CONVERSATION_RETENTION_DAYS` | Conversation retention window |
 
 `AI_API_KEY` is read from the environment only at runtime and is never written to the
@@ -109,9 +112,13 @@ write-only and encrypted with the versioned keyring; API responses only report w
 is stored. The test endpoint tests the BYO provider in BYO mode or the deployment default in
 default mode, without exchanging tokens or returning the key.
 
-Provider resolution for assistant turns and token-budget enforcement are delivered by the
-following v2.2 slices; until those land, the assistant continues to use the deployment
-default and budgets are stored for enforcement.
+Provider resolution for assistant turns now follows the same precedence: the deployment
+`AI_ENABLED`/enabled switch is the global kill switch; an organisation row with `enabled=false`
+disables AI for that organisation; `mode=byo` uses only the organisation provider and fails
+closed (also when `AI_ALLOW_ORG_PROVIDER_CONFIG=false` locks BYO); otherwise the deployment
+default is used. Deployment env provider/key/model overrides apply only to the deployment
+default, not to BYO rows. Token-budget enforcement is delivered by the following v2.2 slice;
+budgets are already stored for it.
 
 ### API key storage and rotation
 

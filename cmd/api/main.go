@@ -233,7 +233,9 @@ func main() {
 	webhookService := webhook.NewService(webhookRepo, webhookCipher)
 	aiSettingsService := ai.NewSettingsService(&ai.GormSettingsStore{DB: database.DB}, webhookCipher)
 	orgAISettingsService := ai.NewOrganizationSettingsService(&ai.GormOrganizationSettingsStore{DB: database.DB}, webhookCipher, aiSettingsService)
+	orgAISettingsService.Env = viper.GetString
 	assistantService := assistant.NewService(assistant.NewGormStore(database.DB), aiSettingsService, assistant.EmptyTools{})
+	assistantService.OrgSettings = orgAISettingsService
 	if days := viper.GetInt("AI_CONVERSATION_RETENTION_DAYS"); days > 0 {
 		assistantService.RetentionDays = days
 	}

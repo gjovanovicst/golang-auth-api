@@ -22,12 +22,13 @@ var (
 
 // Status describes whether the assistant can accept messages.
 type Status struct {
-	Available bool   `json:"available"`
-	Reason    string `json:"reason,omitempty"`
-	Warning   string `json:"warning,omitempty"`
-	Provider  string `json:"provider,omitempty"`
-	Model     string `json:"model,omitempty"`
-	Enabled   bool   `json:"enabled"`
+	Available      bool   `json:"available"`
+	Reason         string `json:"reason,omitempty"`
+	Warning        string `json:"warning,omitempty"`
+	Provider       string `json:"provider,omitempty"`
+	Model          string `json:"model,omitempty"`
+	ProviderSource string `json:"provider_source,omitempty"`
+	Enabled        bool   `json:"enabled"`
 }
 
 // PageContext is the sanitized page context sent by the GUI with a message.
@@ -118,8 +119,10 @@ type ConversationSummary struct {
 type Service struct {
 	Store    Store
 	Settings *ai.SettingsService
-	Tools    ToolRegistry
-	Actions  ActionStore
+	// OrgSettings resolves the per-organisation provider/BYO fallback (v2.2).
+	OrgSettings *ai.OrganizationSettingsService
+	Tools       ToolRegistry
+	Actions     ActionStore
 
 	// ProviderFactory overrides Settings.EffectiveProvider (tests).
 	ProviderFactory func(context.Context) (ai.Provider, ai.ProviderConfig, string, error)
@@ -159,7 +162,19 @@ func (s *Service) now() time.Time {
 }
 
 // Status reports availability without exposing any provider secret.
-func (s *Service) Status(ctx context.Context) Status {
+func (s *Service) Status(ctx context.Context, organizationID uuid.UUID) Status {
+	if s.OrgSettings != nil {
+		effective := s.OrgSettings.Status(ctx, organizationID)
+		status := Status{
+			Available: effective.Usable, Reason: effective.Reason, Warning: effective.Warning,
+			Provider: effective.Provider, Model: effective.Model, Enabled: effective.Enabled,
+			ProviderSource: effective.Source,
+		}
+		if !status.Available && status.Reason == "" {
+			status.Reason = "AI assistant is disabled or not configured"
+		}
+		return status
+	}
 	if s.Settings == nil {
 		return Status{Available: false, Enabled: false, Reason: "AI settings are not available"}
 	}
@@ -170,6 +185,7 @@ func (s *Service) Status(ctx context.Context) Status {
 	status := Status{
 		Available: view.Usable, Reason: view.UsableReason, Warning: view.Warning,
 		Provider: view.Provider, Model: view.Model, Enabled: view.Enabled,
+		ProviderSource: ai.OrganizationProviderSourceDeployment,
 	}
 	if !status.Available && status.Reason == "" {
 		status.Reason = "AI assistant is disabled or not configured"
@@ -177,9 +193,12 @@ func (s *Service) Status(ctx context.Context) Status {
 	return status
 }
 
-func (s *Service) provider(ctx context.Context) (ai.Provider, ai.ProviderConfig, string, error) {
+func (s *Service) provider(ctx context.Context, organizationID uuid.UUID) (ai.Provider, ai.ProviderConfig, string, error) {
 	if s.ProviderFactory != nil {
 		return s.ProviderFactory(ctx)
+	}
+	if s.OrgSettings != nil {
+		return s.OrgSettings.EffectiveProvider(ctx, organizationID)
 	}
 	if s.Settings == nil {
 		return nil, ai.ProviderConfig{}, "", errors.New("AI settings are not available")
@@ -453,7 +472,7 @@ func (s *Service) StreamMessageWithImages(ctx context.Context, adminID, organiza
 		s.emitError(emit, fmt.Sprintf("Assistant daily token limit reached (%d tokens); try again tomorrow", s.DailyTokenLimit))
 		return nil
 	}
-	provider, config, warning, providerErr := s.provider(ctx)
+	provider, config, warning, providerErr := s.provider(ctx, organizationID)
 	if providerErr != nil {
 		s.emitError(emit, providerErr.Error())
 		return nil

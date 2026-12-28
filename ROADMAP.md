@@ -162,10 +162,9 @@ issue decides whether a `/v2` API surface is needed for the tenancy change.
 
 ## v2.1 — Enterprise Federation
 
-**Implementation complete — release pending.** Milestone
-[`v2.1.0 — Enterprise Federation`](https://github.com/gjovanovicst/golang-auth-api/milestone/6),
-target 2027-03-31. Design record: [docs/design/v2.1-federation.md](docs/design/v2.1-federation.md).
-Release notes: [docs/releases/v2.1.0.md](docs/releases/v2.1.0.md).
+**Shipped in v2.1.0 (2026-12-28)** — [release notes](docs/releases/v2.1.0.md).
+Milestone [`v2.1.0 — Enterprise Federation`](https://github.com/gjovanovicst/golang-auth-api/milestone/6).
+Design record: [docs/design/v2.1-federation.md](docs/design/v2.1-federation.md).
 This is an additive release: no breaking token, schema or endpoint changes.
 
 v2.0 made organisations the identity boundary and added SCIM inbound provisioning. v2.1

@@ -200,6 +200,18 @@ gaps.
 Design begins with [#132](https://github.com/gjovanovicst/golang-auth-api/issues/132);
 SAML IdP-for-apps and admin GUI SSO are explicitly out of scope for v2.1.
 
+## v2.2 — AI Operations
+
+**Planned** — milestone
+[`v2.2.0 — AI Operations`](https://github.com/gjovanovicst/golang-auth-api/milestone/7),
+target 2027-06-30. Design: [docs/design/v2.2-ai-operations.md](docs/design/v2.2-ai-operations.md)
+(issue [#150](https://github.com/gjovanovicst/golang-auth-api/issues/150)).
+
+v2.2 keeps the assistant admin-only and adds per-organisation AI provider configuration
+(BYO keys or deployment-default fallback), token budgets and usage reporting, organisation
+roles for AI operations, safer read-only federation/SCIM/AI diagnostics and key rotation.
+Public/end-user chat is explicitly deferred.
+
 ## Patch releases
 
 Security and correctness fixes ship as patch releases from `release/x.y` branches
@@ -213,9 +225,10 @@ features and are always documented in `CHANGELOG.md`.
   `breaking`, `backport/x.y`, `skip-changelog`.
 - **Milestones are releases.** One milestone per version, named `vX.Y.Z — Theme`, with
   `due_on` set to the planned tag date. The open one is
-  [`v2.1.0 — Enterprise Federation`](https://github.com/gjovanovicst/golang-auth-api/milestone/6)
-  (design-first for upstream OIDC/SAML SP, org SSO policy and SCIM/admin API completion);
-  later candidates stay in the backlog until they are groomed into their own milestone.
+  [`v2.2.0 — AI Operations`](https://github.com/gjovanovicst/golang-auth-api/milestone/7)
+  (design-first for per-organisation AI provider configuration, budgets, usage and safe
+  operations); later candidates stay in the backlog until they are groomed into their own
+  milestone.
 - Every PR closes its issue (`Closes #N`), so the milestone burn-down is the release
   status. A milestone closes only at 100% and after `docs/releases/vX.Y.Z.md` exists.
 - `CHANGELOG.md` entries cite the issue they close. The section is drafted from the

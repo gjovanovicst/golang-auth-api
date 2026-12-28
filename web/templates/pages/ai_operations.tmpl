@@ -1,0 +1,189 @@
+{{define "ai_operations"}}
+{{template "base" .}}
+{{end}}
+
+{{define "title"}}AI Operations{{end}}
+
+{{define "content"}}
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h4 class="mb-0 fw-bold">
+        <i class="bi bi-robot me-2"></i>AI Operations
+    </h4>
+    <span class="badge bg-secondary bg-opacity-10 text-secondary">{{.Data.OrganizationName}}</span>
+</div>
+
+{{if .Data.Success}}
+<div class="alert alert-success alert-dismissible fade show" role="alert">{{.Data.Success}}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+{{end}}
+{{if .Data.Error}}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">{{.Data.Error}}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+{{end}}
+
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            {{if .Data.Settings.Enabled}}
+            <span class="badge bg-success bg-opacity-10 text-success">Organisation AI enabled</span>
+            {{else}}
+            <span class="badge bg-secondary bg-opacity-10 text-secondary">Organisation AI disabled</span>
+            {{end}}
+            {{if eq .Data.Settings.Mode "byo"}}
+            <span class="badge bg-primary bg-opacity-10 text-primary">Provider: organisation BYO</span>
+            {{else}}
+            <span class="badge bg-info bg-opacity-10 text-info">Provider: deployment default</span>
+            {{end}}
+            {{if .Data.Settings.HasAPIKey}}
+            <span class="badge bg-info bg-opacity-10 text-info">Encrypted API key stored</span>
+            {{else}}
+            <span class="badge bg-secondary bg-opacity-10 text-secondary">No organisation API key</span>
+            {{end}}
+            {{if .Data.Settings.Stored}}
+            <span class="text-muted small ms-auto">Updated by {{.Data.Settings.UpdatedBy}}</span>
+            {{else}}
+            <span class="text-muted small ms-auto">Using defaults until saved</span>
+            {{end}}
+        </div>
+        <div class="alert alert-secondary py-2 small mt-3 mb-0">
+            <i class="bi bi-info-circle me-1"></i>
+            Organisation settings are optional. Without a row, the assistant uses the deployment default.
+            Choose <strong>organisation BYO</strong> to use this organisation's own provider and key; a selected
+            BYO configuration that is incomplete or invalid does not silently fall back to the deployment provider.
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-warning small">
+    <i class="bi bi-shield-exclamation me-1"></i>
+    <strong>Data egress notice:</strong> prompts, page context, tool results, documentation snippets and attached
+    images are sent to the effective provider. In deployment-default mode that is the deployment provider; in BYO
+    mode it is this organisation's provider. The API key is encrypted at rest, never rendered back and never logged.
+    A save with an empty key keeps the stored key unless the remove checkbox is selected.
+</div>
+
+{{if .Data.CanManage}}
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <h6 class="fw-bold mb-3">Organisation provider and budgets</h6>
+        <form id="aiOperationsForm" method="post" action="/gui/ai-operations">
+            <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="orgAiEnabled" name="enabled" value="1" {{if .Data.Settings.Enabled}}checked{{end}}>
+                <label class="form-check-label" for="orgAiEnabled">Enable AI assistant for this organisation</label>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label for="orgAiMode" class="form-label small text-muted">Provider mode</label>
+                    <select class="form-select" id="orgAiMode" name="mode">
+                        <option value="default" {{if ne .Data.Settings.Mode "byo"}}selected{{end}}>Deployment default</option>
+                        <option value="byo" {{if eq .Data.Settings.Mode "byo"}}selected{{end}}>Organisation BYO</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="orgAiProvider" class="form-label small text-muted">Provider (BYO)</label>
+                    <select class="form-select" id="orgAiProvider" name="provider">
+                        <option value="" {{if eq .Data.Settings.Provider ""}}selected{{end}}>— Select provider —</option>
+                        <option value="openai-compatible" {{if eq .Data.Settings.Provider "openai-compatible"}}selected{{end}}>OpenAI-compatible (OpenAI, Azure OpenAI, OpenRouter, Ollama, LM Studio)</option>
+                        <option value="anthropic" {{if eq .Data.Settings.Provider "anthropic"}}selected{{end}}>Anthropic (Messages API)</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="orgAiModel" class="form-label small text-muted">Model (BYO)</label>
+                    <input type="text" class="form-control" id="orgAiModel" name="model" value="{{.Data.Settings.Model}}"
+                           placeholder="e.g. gpt-4o-mini, claude-3-5-haiku-latest, llama3.1">
+                </div>
+                <div class="col-md-8">
+                    <label for="orgAiBaseURL" class="form-label small text-muted">Base URL (BYO)</label>
+                    <input type="url" class="form-control" id="orgAiBaseURL" name="base_url" value="{{.Data.Settings.BaseURL}}"
+                           placeholder="https://api.openai.com/v1 or http://localhost:11434/v1">
+                    <div class="form-text">https is required for public hosts; plain http is allowed only for loopback/private providers (Ollama/LM Studio). Redirects to another host are refused.</div>
+                </div>
+                <div class="col-md-4">
+                    <label for="orgAiAPIVersion" class="form-label small text-muted">API version <span class="text-muted">(Azure OpenAI / optional)</span></label>
+                    <input type="text" class="form-control" id="orgAiAPIVersion" name="api_version" value="{{.Data.Settings.APIVersion}}"
+                           placeholder="e.g. 2024-10-21">
+                </div>
+                <div class="col-md-6">
+                    <label for="orgAiAPIKey" class="form-label small text-muted">API key (write-only, BYO)</label>
+                    <input type="password" class="form-control" id="orgAiAPIKey" name="api_key" value="" autocomplete="new-password"
+                           placeholder="{{if .Data.Settings.HasAPIKey}}Encrypted key stored; leave empty to keep{{else}}Enter provider API key (not required for a local Ollama/LM Studio endpoint){{end}}">
+                    <div class="form-text">The key is never rendered back. Setting a new value replaces the stored key; an empty value keeps it unless you remove it below.</div>
+                    {{if .Data.Settings.HasAPIKey}}
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" id="orgAiClearKey" name="clear_api_key" value="1">
+                        <label class="form-check-label small text-muted" for="orgAiClearKey">Remove the stored encrypted key</label>
+                    </div>
+                    {{end}}
+                </div>
+                <div class="col-md-2">
+                    <label for="orgAiMaxTokens" class="form-label small text-muted">Max output tokens</label>
+                    <input type="number" class="form-control" id="orgAiMaxTokens" name="max_output_tokens" min="1" max="32768" value="{{.Data.Settings.MaxOutputTokens}}">
+                </div>
+                <div class="col-md-2">
+                    <label for="orgAiTemperature" class="form-label small text-muted">Temperature</label>
+                    <input type="number" step="0.1" class="form-control" id="orgAiTemperature" name="temperature" min="0" max="2" value="{{printf "%.2f" .Data.Settings.Temperature}}">
+                </div>
+                <div class="col-md-2">
+                    <label for="orgAiTimeout" class="form-label small text-muted">Timeout (s)</label>
+                    <input type="number" class="form-control" id="orgAiTimeout" name="timeout_seconds" min="1" max="600" value="{{.Data.Settings.TimeoutSeconds}}">
+                </div>
+            </div>
+            <hr class="my-4">
+            <h6 class="fw-bold mb-1">Token budgets</h6>
+            <p class="text-muted small">Optional guards across admins in this organisation. <code>0</code> means no additional cap. Daily and monthly periods are UTC; the deployment per-admin cap remains a ceiling.</p>
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label for="orgAiDailyBudget" class="form-label small text-muted">Daily token budget</label>
+                    <input type="number" class="form-control" id="orgAiDailyBudget" name="daily_token_budget" min="0" value="{{.Data.Settings.DailyTokenBudget}}">
+                </div>
+                <div class="col-md-3">
+                    <label for="orgAiMonthlyBudget" class="form-label small text-muted">Monthly token budget</label>
+                    <input type="number" class="form-control" id="orgAiMonthlyBudget" name="monthly_token_budget" min="0" value="{{.Data.Settings.MonthlyTokenBudget}}">
+                </div>
+                <div class="col-md-3">
+                    <label for="orgAiPerAdminLimit" class="form-label small text-muted">Per-admin daily limit</label>
+                    <input type="number" class="form-control" id="orgAiPerAdminLimit" name="per_admin_daily_token_limit" min="0" value="{{.Data.Settings.PerAdminDailyTokenLimit}}">
+                </div>
+                <div class="col-md-3">
+                    <label for="orgAiWarning" class="form-label small text-muted">Warning threshold (%)</label>
+                    <input type="number" class="form-control" id="orgAiWarning" name="warning_threshold_percent" min="1" max="100" value="{{.Data.Settings.WarningThresholdPercent}}">
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 mt-4">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg me-1"></i>Save organisation settings
+                </button>
+                <button type="button" class="btn btn-outline-secondary"
+                        hx-post="/gui/ai-operations/test"
+                        hx-target="#ai-operations-test-result"
+                        hx-swap="innerHTML"
+                        hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}'>
+                    <i class="bi bi-plug me-1"></i>Test connection
+                </button>
+            </div>
+        </form>
+        <div id="ai-operations-test-result" class="mt-3"></div>
+        <div class="form-text mt-3">
+            The test button tests this organisation's BYO provider in BYO mode, or the deployment default in
+            default mode. It does not exchange tokens and never returns the key.
+        </div>
+    </div>
+</div>
+{{else}}
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <h6 class="fw-bold mb-3">Organisation provider and budgets</h6>
+        <dl class="row mb-0">
+            <dt class="col-sm-4">Provider mode</dt><dd class="col-sm-8">{{if eq .Data.Settings.Mode "byo"}}Organisation BYO{{else}}Deployment default{{end}}</dd>
+            <dt class="col-sm-4">Provider</dt><dd class="col-sm-8">{{if .Data.Settings.Provider}}{{.Data.Settings.Provider}}{{else}}<span class="text-muted">Not configured</span>{{end}}</dd>
+            <dt class="col-sm-4">Model</dt><dd class="col-sm-8">{{if .Data.Settings.Model}}{{.Data.Settings.Model}}{{else}}<span class="text-muted">Not configured</span>{{end}}</dd>
+            <dt class="col-sm-4">API key</dt><dd class="col-sm-8">{{if .Data.Settings.HasAPIKey}}Stored (encrypted){{else}}Not stored{{end}}</dd>
+            <dt class="col-sm-4">Daily token budget</dt><dd class="col-sm-8">{{.Data.Settings.DailyTokenBudget}}</dd>
+            <dt class="col-sm-4">Monthly token budget</dt><dd class="col-sm-8">{{.Data.Settings.MonthlyTokenBudget}}</dd>
+        </dl>
+        <div class="alert alert-secondary py-2 small mt-3 mb-0">
+            <i class="bi bi-lock me-1"></i>Only organisation owners and super-admins can change provider settings or budgets.
+        </div>
+    </div>
+</div>
+{{end}}
+{{end}}

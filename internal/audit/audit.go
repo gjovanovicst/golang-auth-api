@@ -84,6 +84,8 @@ var skippedMutations = map[string]bool{
 	"POST /gui/ip-rules/check":                       true,
 	"POST /gui/email-servers/:id/test":               true,
 	"POST /gui/ai/test":                              true,
+	"POST /gui/ai-operations/test":                   true,
+	"POST /admin/organizations/:id/ai-settings/test": true,
 	"POST /gui/assistant/conversations":              true,
 	"POST /gui/assistant/conversations/:id/messages": true,
 	"POST /gui/assistant/conversations/:id/cancel":   true,

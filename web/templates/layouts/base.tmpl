@@ -306,6 +306,13 @@
                         <i class="bi bi-shield-lock"></i> Enterprise SSO
                     </a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link sidebar-link{{if eq .ActivePage "ai-operations"}} active{{end}}" href="/gui/ai-operations"
+                       data-page="ai-operations"
+                       hx-get="/gui/ai-operations" hx-target="#page-content" hx-select="#page-content" hx-swap="outerHTML show:no-scroll" hx-push-url="true">
+                        <i class="bi bi-robot"></i> AI Operations
+                    </a>
+                </li>
             </ul>
 
             <div class="sidebar-heading">Email</div>
@@ -501,6 +508,7 @@
                 'webhooks': 'Webhooks',
                 'session-groups': 'Session Groups',
                 'enterprise-sso': 'Enterprise SSO',
+                'ai-operations': 'AI Operations',
                 'monitoring': 'System Health',
                 'settings': 'Settings',
                 'my-account': 'My Account'

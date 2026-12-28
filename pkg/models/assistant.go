@@ -33,6 +33,9 @@ type AssistantMessage struct {
 	ToolResults    json.RawMessage `gorm:"type:jsonb" json:"tool_results,omitempty"`
 	InputTokens    int             `gorm:"not null;default:0" json:"input_tokens"`
 	OutputTokens   int             `gorm:"not null;default:0" json:"output_tokens"`
+	Provider       string          `gorm:"type:varchar(32);not null;default:''" json:"provider,omitempty"`
+	Model          string          `gorm:"type:varchar(255);not null;default:''" json:"model,omitempty"`
+	UsageSource    string          `gorm:"type:varchar(16);not null;default:'none'" json:"usage_source,omitempty"`
 	CreatedAt      time.Time       `gorm:"index" json:"created_at"`
 }
 

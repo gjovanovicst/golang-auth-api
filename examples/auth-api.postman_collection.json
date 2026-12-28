@@ -3167,6 +3167,95 @@
           "description": "Remove an admin membership. The last owner cannot be removed. Removing an already-absent membership is idempotent (204). Requires a super-admin key or an organization-bound admin key for this organization (scope organizations:write).\n\n`DELETE /admin/organizations/{id}/admins/{admin_id}`"
         },
         {
+          "name": "Get organisation AI settings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}/ai-settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}",
+                "ai-settings"
+              ]
+            }
+          },
+          "description": "Returns safe organisation AI settings (never keys) and defaults when no row exists. Requires super-admin/global access or an organisation-bound admin key for this organisation (scope organizations:read).\n\n`GET /admin/organizations/{id}/ai-settings`"
+        },
+        {
+          "name": "Set organisation AI settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}/ai-settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}",
+                "ai-settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"api_key\": \"\",\n  \"api_version\": \"\",\n  \"base_url\": \"https://example.com/webhook\",\n  \"clear_api_key\": false,\n  \"daily_token_budget\": 0,\n  \"enabled\": false,\n  \"max_output_tokens\": 0,\n  \"mode\": \"\",\n  \"model\": \"\",\n  \"monthly_token_budget\": 0,\n  \"per_admin_daily_token_limit\": 0,\n  \"provider\": \"\",\n  \"temperature\": 0,\n  \"timeout_seconds\": 0,\n  \"warning_threshold_percent\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Upsert organisation-scoped AI settings, budgets and BYO provider configuration. API keys are write-only encrypted values and never returned. Requires super-admin/global access or an organisation-bound admin key for this organisation (scope organizations:write).\n\n`PUT /admin/organizations/{id}/ai-settings`"
+        },
+        {
+          "name": "Test organisation AI provider",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}/ai-settings/test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}",
+                "ai-settings",
+                "test"
+              ]
+            }
+          },
+          "description": "Test the organisation's BYO provider when mode=byo, otherwise the deployment default. Never returns provider keys.\n\n`POST /admin/organizations/{id}/ai-settings/test`"
+        },
+        {
           "name": "List organisation domains",
           "request": {
             "method": "GET",

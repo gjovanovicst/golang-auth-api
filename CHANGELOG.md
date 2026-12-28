@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+_No changes yet._
+
+## [2.1.0] - 2026-12-28
+
 ### Added
 - **v2.1 federation security matrix, runbook and release notes ([#138](https://github.com/gjovanovicst/golang-auth-api/issues/138))** — offline OIDC/SAML security tests for valid login, JIT/linking, replay, tampered token/assertion, wrong issuer/audience/org/provider, expired state, provider outage and wrong browser nonce; the [federation security matrix](docs/features/FEDERATION_SECURITY_MATRIX.md), [operations runbook](docs/user/deploy/32-federation-operations-runbook.md) (IdP setup/rotation, domain transfer, key/cert rotation, outage, break-glass, incident/rollback) and [v2.1.0 release notes](docs/releases/v2.1.0.md); `reencrypt-sso` command for OIDC-secret keyring migration; Go/TS SDK checks, OpenAPI/Postman/TS artefacts and milestone docs updated.
 - **Owner-managed organisation admin memberships (v2.1, [#137](https://github.com/gjovanovicst/golang-auth-api/issues/137))** — `/admin/organizations/{id}/admins` now accepts organization-bound admin keys for their own organization in addition to super-admin/global keys; cross-org targets return 404, super-admin creation/adding remains blocked, last-owner demote/remove guards remain, and membership add/remove are idempotent for the same role/absent rows. Scope enforcement (`organizations:read`/`write`), audit coverage, Swagger/admin/multi-tenancy docs and integration tests added.

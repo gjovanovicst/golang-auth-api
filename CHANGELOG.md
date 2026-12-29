@@ -7,7 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No changes yet._
+### Fixed
+- **Roadmap v2.0 status** — mark the shipped v2.0 tenancy, SCIM and admin AI assistant roadmap items as complete and remove stale design-blocked wording.
 
 ## [2.2.0] - 2026-12-29
 

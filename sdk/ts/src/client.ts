@@ -10,12 +10,14 @@ import {
 import { MemoryTokenStorage, type TokenStorage } from "./storage.js";
 import type {
 	AuthorizationRequest,
+	BackupEmailStatus,
 	ExchangeCodeParams,
 	FetchLike,
 	JWK,
 	LoginResult,
 	OIDCConfiguration,
 	OIDCTokens,
+	PhoneStatus,
 	ProfileUpdate,
 	RequestOptions,
 	Session,
@@ -23,6 +25,7 @@ import type {
 	SSOProviderList,
 	TOTPSetup,
 	Tokens,
+	TrustedDevice,
 	TwoFAChallenge,
 	User,
 } from "./types.js";
@@ -339,8 +342,145 @@ export class AuthClient {
 		return data.recovery_codes;
 	}
 
-	async disableTwoFactor(options: RequestOptions = {}): Promise<void> {
-		await this.authenticated<unknown>("/2fa/disable", { method: "POST" }, options);
+	/**
+	 * Disable 2FA. A current verification code is required by the API. The overload
+	 * accepts the legacy options-only call so existing callers keep compiling.
+	 */
+	async disableTwoFactor(
+		codeOrOptions: string | RequestOptions = {},
+		maybeOptions: RequestOptions = {},
+	): Promise<void> {
+		let code = "";
+		let options: RequestOptions;
+		if (typeof codeOrOptions === "string") {
+			code = codeOrOptions;
+			options = maybeOptions;
+		} else {
+			options = codeOrOptions;
+		}
+		if (!code) throw new Error("auth client: current 2FA verification code is required");
+		await this.authenticated<unknown>(
+			"/2fa/disable",
+			{ method: "POST", body: JSON.stringify({ code }) },
+			options,
+		);
+	}
+
+	async generateRecoveryCodes(code: string, options: RequestOptions = {}): Promise<string[]> {
+		if (!code) throw new Error("auth client: 2FA verification code is required");
+		const data = await this.authenticated<{ recovery_codes: string[] }>(
+			"/2fa/recovery-codes",
+			{ method: "POST", body: JSON.stringify({ code }) },
+			options,
+		);
+		return data.recovery_codes ?? [];
+	}
+
+	private async enableTwoFactorWithRecoveryCodes(path: string, options: RequestOptions): Promise<string[]> {
+		const data = await this.authenticated<{ recovery_codes: string[] }>(
+			path,
+			{ method: "POST" },
+			options,
+		);
+		return data.recovery_codes ?? [];
+	}
+
+	async enableEmail2FA(options: RequestOptions = {}): Promise<string[]> {
+		return this.enableTwoFactorWithRecoveryCodes("/2fa/email/enable", options);
+	}
+
+	async enableSMS2FA(options: RequestOptions = {}): Promise<string[]> {
+		return this.enableTwoFactorWithRecoveryCodes("/2fa/sms/enable", options);
+	}
+
+	async enableBackupEmail2FA(options: RequestOptions = {}): Promise<string[]> {
+		return this.enableTwoFactorWithRecoveryCodes("/2fa/backup-email/enable", options);
+	}
+
+	async disableBackupEmail2FA(options: RequestOptions = {}): Promise<void> {
+		await this.authenticated<unknown>("/2fa/backup-email/disable", { method: "POST" }, options);
+	}
+
+	async addBackupEmail(email: string, options: RequestOptions = {}): Promise<void> {
+		if (!email) throw new Error("auth client: backup email is required");
+		await this.authenticated<unknown>(
+			"/2fa/backup-email",
+			{ method: "POST", body: JSON.stringify({ backup_email: email }) },
+			options,
+		);
+	}
+
+	async verifyBackupEmail(token: string, options: RequestOptions = {}): Promise<void> {
+		if (!token) throw new Error("auth client: backup email verification token is required");
+		await this.request<unknown>(
+			`/2fa/backup-email/verify?token=${encodeURIComponent(token)}`,
+			{ method: "GET", idempotent: true },
+			options,
+		);
+	}
+
+	async removeBackupEmail(options: RequestOptions = {}): Promise<void> {
+		await this.authenticated<unknown>("/2fa/backup-email", { method: "DELETE" }, options);
+	}
+
+	async backupEmailStatus(options: RequestOptions = {}): Promise<BackupEmailStatus> {
+		return this.authenticated<BackupEmailStatus>(
+			"/2fa/backup-email/status",
+			{ method: "GET", idempotent: true },
+			options,
+		);
+	}
+
+	async addPhone(phoneNumber: string, options: RequestOptions = {}): Promise<void> {
+		if (!phoneNumber) throw new Error("auth client: phone number is required");
+		await this.authenticated<unknown>(
+			"/phone",
+			{ method: "POST", body: JSON.stringify({ phone_number: phoneNumber }) },
+			options,
+		);
+	}
+
+	async verifyPhone(code: string, options: RequestOptions = {}): Promise<void> {
+		if (!code) throw new Error("auth client: phone verification code is required");
+		await this.authenticated<unknown>(
+			"/phone/verify",
+			{ method: "POST", body: JSON.stringify({ code }) },
+			options,
+		);
+	}
+
+	async removePhone(options: RequestOptions = {}): Promise<void> {
+		await this.authenticated<unknown>("/phone", { method: "DELETE" }, options);
+	}
+
+	async phoneStatus(options: RequestOptions = {}): Promise<PhoneStatus> {
+		return this.authenticated<PhoneStatus>(
+			"/phone/status",
+			{ method: "GET", idempotent: true },
+			options,
+		);
+	}
+
+	async trustedDevices(options: RequestOptions = {}): Promise<TrustedDevice[]> {
+		const data = await this.authenticated<{ devices?: TrustedDevice[] }>(
+			"/2fa/trusted-devices",
+			{ method: "GET", idempotent: true },
+			options,
+		);
+		return data.devices ?? [];
+	}
+
+	async revokeTrustedDevice(id: string, options: RequestOptions = {}): Promise<void> {
+		if (!id) throw new Error("auth client: trusted device ID is required");
+		await this.authenticated<unknown>(
+			`/2fa/trusted-devices/${encodeURIComponent(id)}`,
+			{ method: "DELETE" },
+			options,
+		);
+	}
+
+	async revokeAllTrustedDevices(options: RequestOptions = {}): Promise<void> {
+		await this.authenticated<unknown>("/2fa/trusted-devices", { method: "DELETE" }, options);
 	}
 
 	// ---------------------------------------------------------------------

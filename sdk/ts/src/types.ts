@@ -57,6 +57,27 @@ export interface Session {
 	is_current: boolean;
 }
 
+export interface BackupEmailStatus {
+	backup_email?: string;
+	verified: boolean;
+	pending_email?: string;
+}
+
+export interface PhoneStatus {
+	phone_number?: string;
+	verified: boolean;
+}
+
+export interface TrustedDevice {
+	id: string;
+	name: string;
+	user_agent?: string;
+	ip_address?: string;
+	last_used_at: string;
+	expires_at: string;
+	created_at: string;
+}
+
 export interface TwoFAChallenge {
 	tempToken: string;
 	method: string;

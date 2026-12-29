@@ -56,6 +56,10 @@ store is cleared and the original error is thrown.
 | `login`, `verify2FALogin`, `refresh`, `logout`, `profile` | `/login`, `/2fa/login-verify`, `/refresh-token`, `/logout`, `/profile` |
 | `forgotPassword`, `resetPassword` | `/forgot-password`, `/reset-password` |
 | `generateTotp`, `verifyTotpSetup`, `enableTwoFactor`, `disableTwoFactor` | `/2fa/...` |
+| `generateRecoveryCodes`, `enableEmail2FA`, `enableSMS2FA`, `enableBackupEmail2FA`, `disableBackupEmail2FA` | `/2fa/...` |
+| `addBackupEmail`, `verifyBackupEmail`, `removeBackupEmail`, `backupEmailStatus` | `/2fa/backup-email...` |
+| `addPhone`, `verifyPhone`, `removePhone`, `phoneStatus` | `/phone...` |
+| `trustedDevices`, `revokeTrustedDevice`, `revokeAllTrustedDevices` | `/2fa/trusted-devices...` |
 | `ssoProviders`, `ssoStartUrl`, `exchangeSSO` | `/auth/sso/...` |
 | `updateProfile`, `updateEmail`, `updatePassword`, `setPassword`, `deleteAccount` | `/profile...` |
 | `socialAccounts`, `unlinkSocialAccount` | `/profile/social-accounts...` |
@@ -119,6 +123,32 @@ Checks follow OIDC Core §3.1.3.7: signature, `iss`, `aud`, `nonce` when expecte
 `exp`/`iat`/`nbf` with a 30-second leeway (`leewaySeconds` overrides it). Only RS256 is
 accepted. `claims` is typed (`IDTokenClaims`): `sub`, `email`, `email_verified`, `name`,
 `nonce`, `auth_time` plus indexed access to any other claim.
+
+## 2FA, phone and trusted devices
+
+```ts
+await client.disableTwoFactor(current2FACode); // code is required
+const codes = await client.generateRecoveryCodes(current2FACode);
+const emailCodes = await client.enableEmail2FA();
+const smsCodes = await client.enableSMS2FA(); // phone must be verified first
+
+await client.addBackupEmail("backup@example.com");
+await client.verifyBackupEmail(tokenFromEmail);
+const backup = await client.backupEmailStatus();
+
+await client.addPhone("+12125551234");
+await client.verifyPhone("123456");
+const phone = await client.phoneStatus();
+
+const devices = await client.trustedDevices();
+await client.revokeTrustedDevice(devices[0].id);
+await client.revokeAllTrustedDevices();
+```
+
+The overloaded `disableTwoFactor` keeps the legacy options-only call compiling, but a
+verification code is required and the call rejects without one. `verifyBackupEmail` is the
+public verification-link endpoint and does not send a bearer token. Recovery codes are
+returned once by the enabling methods; do not log them.
 
 ## Self-service profile, social accounts and sessions
 
@@ -214,8 +244,9 @@ cd sdk/ts && npm run build && python -m http.server 8081
 # open http://localhost:8081/examples/vanilla/
 ```
 
-`npm test` runs 28 tests with the built-in `node:test` runner against stubbed `fetch`
+`npm test` runs 32 tests with the built-in `node:test` runner against stubbed `fetch`
 calls — token storage, the 2FA challenge, refresh-on-401 and the single-flight refresh,
 logout, retry policy, error mapping, abort handling, OIDC helpers, enterprise SSO helpers,
-profile/social/session flows and webhook signatures. CI runs `types:check`, `typecheck`,
-`build` and `test` in the `TypeScript SDK` job (`make ts-check` locally after `npm ci`).
+profile/social/session flows, 2FA/phone/trusted-device flows and webhook signatures. CI runs
+`types:check`, `typecheck`, `build` and `test` in the `TypeScript SDK` job
+(`make ts-check` locally after `npm ci`).

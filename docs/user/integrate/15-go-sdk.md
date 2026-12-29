@@ -55,6 +55,10 @@ rotation, `client.Logout(ctx)` revokes the session and clears the store.
 | `Login`, `Refresh`, `Logout`, `Profile` | `/login`, `/refresh-token`, `/logout`, `/profile` |
 | `ForgotPassword`, `ResetPassword` | `/forgot-password`, `/reset-password` |
 | `GenerateTOTP`, `VerifyTOTPSetup`, `Enable2FA`, `Disable2FA`, `Verify2FALogin` | `/2fa/...` |
+| `GenerateRecoveryCodes`, `EnableEmail2FA`, `EnableSMS2FA`, `EnableBackupEmail2FA`, `DisableBackupEmail2FA` | `/2fa/...` |
+| `AddBackupEmail`, `VerifyBackupEmail`, `RemoveBackupEmail`, `BackupEmailStatus` | `/2fa/backup-email...` |
+| `AddPhone`, `VerifyPhone`, `RemovePhone`, `PhoneStatus` | `/phone...` |
+| `TrustedDevices`, `RevokeTrustedDevice`, `RevokeAllTrustedDevices` | `/2fa/trusted-devices...` |
 | `SSOProviders`, `SSOStartURL`, `ExchangeSSO` / `ExchangeSSOWithCookie` | `/auth/sso/...` |
 | `UpdateProfile`, `UpdateEmail`, `UpdatePassword`, `SetPassword`, `DeleteAccount` | `/profile...` |
 | `SocialAccounts`, `UnlinkSocialAccount` | `/profile/social-accounts...` |
@@ -124,6 +128,32 @@ The returned `IDTokenClaims` carry `sub`, `email`, `email_verified`, `name`, `no
 `auth_time`, and the standard `iss`/`aud`/`exp`/`iat`. Only `RS256` is accepted; any other
 `alg` is rejected as malformed. `VerifyOptions.Leeway` overrides the 30-second clock-skew
 allowance.
+
+## 2FA, phone and trusted devices
+
+```go
+err := client.Disable2FA(ctx, current2FACode) // code is required
+codes, err := client.GenerateRecoveryCodes(ctx, current2FACode)
+emailCodes, err := client.EnableEmail2FA(ctx)
+smsCodes, err := client.EnableSMS2FA(ctx) // phone must be verified first
+
+err = client.AddBackupEmail(ctx, "backup@example.com")
+err = client.VerifyBackupEmail(ctx, tokenFromEmail)
+status, err := client.BackupEmailStatus(ctx)
+
+err = client.AddPhone(ctx, "+12125551234")
+err = client.VerifyPhone(ctx, "123456")
+phone, err := client.PhoneStatus(ctx)
+
+devices, err := client.TrustedDevices(ctx)
+err = client.RevokeTrustedDevice(ctx, devices[0].ID)
+err = client.RevokeAllTrustedDevices(ctx)
+```
+
+`Disable2FA` accepts a variadic code so existing callers still compile, but the API
+requires the code; calling it without one fails before sending a request. `VerifyBackupEmail`
+is the public verification-link endpoint and deliberately does not send a bearer token.
+Recovery codes are returned once by the enabling methods; do not log them.
 
 ## Self-service profile, social accounts and sessions
 

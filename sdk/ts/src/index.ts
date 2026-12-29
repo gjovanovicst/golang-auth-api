@@ -17,12 +17,14 @@ export {
 export { MemoryTokenStorage, WebStorageTokenStorage, type TokenStorage } from "./storage.js";
 export type {
 	AuthorizationRequest,
+	BackupEmailStatus,
 	ExchangeCodeParams,
 	FetchLike,
 	JWK,
 	LoginResult,
 	OIDCConfiguration,
 	OIDCTokens,
+	PhoneStatus,
 	ProfileUpdate,
 	RequestOptions,
 	Session,
@@ -31,6 +33,7 @@ export type {
 	SSOProviderList,
 	TOTPSetup,
 	Tokens,
+	TrustedDevice,
 	TwoFAChallenge,
 	User,
 } from "./types.js";

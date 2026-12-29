@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+_No changes yet._
+
+## [2.2.0] - 2026-12-29
+
 ### Security
 - **Webhook outbound destination validation** — webhook URLs now require public `http`/`https` targets, reject embedded credentials/localhost/loopback/private/link-local/CGNAT/metadata addresses at registration and delivery, validate every DNS result in `DialContext`, refuse redirects and ignore proxy environment settings. Existing stored endpoints are revalidated and dead-lettered when blocked; explicit self-hosted internal receivers use exact `WEBHOOK_ALLOW_PRIVATE_HOSTS` entries.
 

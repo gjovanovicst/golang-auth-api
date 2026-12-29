@@ -202,7 +202,7 @@ SAML IdP-for-apps and admin GUI SSO are explicitly out of scope for v2.1.
 
 ## v2.2 — AI Operations
 
-**Implementation complete — release pending.** Milestone
+**Shipped in v2.2.0 (2026-12-29)** — Milestone
 [`v2.2.0 — AI Operations`](https://github.com/gjovanovicst/golang-auth-api/milestone/7),
 target 2027-06-30. Design record:
 [docs/design/v2.2-ai-operations.md](docs/design/v2.2-ai-operations.md)
@@ -238,6 +238,9 @@ Public/end-user chat is explicitly deferred.
 Security and correctness fixes ship as patch releases from `release/x.y` branches
 using the `backport/x.y` label on the merged PR. Patch releases never contain new
 features and are always documented in `CHANGELOG.md`.
+
+- v2.1.1 (2026-12-29) — security patch for webhook outbound target validation; see the
+  [security advisory](https://github.com/gjovanovicst/golang-auth-api/security/advisories/GHSA-68jq-25gv-cx4j).
 
 ## How work is tracked
 

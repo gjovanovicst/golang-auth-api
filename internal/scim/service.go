@@ -471,6 +471,35 @@ func isUniqueViolation(err error) bool {
 	return strings.Contains(msg, "duplicate key") || strings.Contains(msg, "unique constraint")
 }
 
+// RecordFailure writes a safe SCIM failure activity entry. It records only the operation,
+// HTTP status, SCIM error type and actor label; request bodies, query values and tokens are
+// deliberately excluded.
+func (s *Service) RecordFailure(organizationID uuid.UUID, actor, operation string, err error) {
+	logService := log.GetLogService()
+	if logService == nil || s == nil || s.Repo == nil {
+		return
+	}
+	appIDStr, repoErr := s.Repo.GetFirstAppIDForOrganization(organizationID.String())
+	if repoErr != nil {
+		return
+	}
+	appID, parseErr := uuid.Parse(appIDStr)
+	if parseErr != nil {
+		return
+	}
+	status := 500
+	scimType := ""
+	if apiErr, ok := err.(*APIError); ok {
+		status = apiErr.Status
+		scimType = apiErr.SCIMType
+	}
+	payload := map[string]interface{}{
+		"source": "scim", "actor": actor, "action": "scim_request_failed",
+		"operation": operation, "status": status, "scim_type": scimType,
+	}
+	logService.LogActivity(appID, uuid.Nil, "SCIM_OPERATION_FAILED", "", "", payload)
+}
+
 // audit writes an ADMIN_ACTION activity entry stamped with the org's first application
 // (activity logs are app-scoped rows with an organisation id) and SCIM actor metadata.
 func (s *Service) audit(organizationID, actor, action string, target uuid.UUID, details map[string]interface{}) {

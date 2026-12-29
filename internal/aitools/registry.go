@@ -59,6 +59,7 @@ func newRegistry(reader Reader, writer *GormWriter) *Registry {
 	r.docs, r.docsErr = loadDocs()
 	r.registerDocsTools()
 	r.registerReadTools()
+	r.registerOperationsTools()
 	if writer != nil {
 		r.registerWriteTools()
 	}

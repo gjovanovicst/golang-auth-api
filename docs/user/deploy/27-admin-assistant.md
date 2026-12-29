@@ -202,6 +202,9 @@ organisation; changing the active organisation changes the data the tools can re
 | `list_activity_logs` | Bounded recent logs: event, severity, timestamp, app/user ids; details and user agents omitted. |
 | `get_effective_settings` | Non-sensitive effective settings with env/db/default source; sensitive settings are always omitted. |
 | `get_session_summary` | Active session counts per application; never session ids, refresh tokens or other tokens. |
+| `get_sso_status` | Organisation domains (verified status), OIDC/SAML provider summaries (kind/name/enabled/JIT/allowed domains/issuer/client id) and SSO policies; never client secrets, SAML metadata XML, signing certificates or verification tokens. |
+| `get_scim_status` | SCIM token metadata (label/prefix/last used/revoked, never the hash), provisioned user/group counts and recorded SCIM failure summaries (operation/status/SCIM type/actor, no request bodies or tokens). |
+| `get_ai_status` | Effective AI provider source/model/availability, current daily/monthly budget state/warning and current-month token totals with top admin/provider breakdowns; never API keys, prompts or message content. |
 
 Safety boundaries:
 

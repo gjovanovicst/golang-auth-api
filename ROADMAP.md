@@ -231,6 +231,31 @@ Public/end-user chat is explicitly deferred.
   operations runbook, refreshed artefacts and release notes
   ([#157](https://github.com/gjovanovicst/golang-auth-api/issues/157)).
 
+## v2.3 — SDKs & Developer Experience
+
+**Planned** — Milestone
+[`v2.3.0 — SDKs & Developer Experience`](https://github.com/gjovanovicst/golang-auth-api/milestone/8),
+target 2027-09-30. Design record:
+[docs/design/v2.3-sdk-experience.md](docs/design/v2.3-sdk-experience.md)
+(issue [#165](https://github.com/gjovanovicst/golang-auth-api/issues/165)).
+
+v2.3 closes the gap between the public API and the downloadable clients, releases the
+TypeScript and Go SDKs as versioned packages, adds contract/E2E coverage and introduces
+Python as the first additional language. Admin/SCIM/AI clients remain backend-only and are
+not part of the public browser SDKs.
+
+- 📋 **SDK parity audit and tiering** — audit Go/TS coverage against the public API, define
+  Tier A/B/C/D surfaces and map every gap to an implementation issue.
+- 📋 **Go/TS public self-service and federation parity** — SSO discovery/start/exchange,
+  profile/social/session/activity/2FA methods and webhook HMAC helper.
+- 📋 **SDK packaging and release automation** — publish the TypeScript package, version/tag
+  the Go submodule and document compatibility.
+- 📋 **Shared contract tests** — fixture/OpenAPI drift checks and live API E2E scenarios.
+- 📋 **Python client** — `gj-auth-api-client` public API client, sync first, typed models,
+  PyPI packaging and docs.
+- 📋 **Docs, examples and compatibility matrix** — updated Go/TS guides and a new Python
+  SDK guide.
+
 ## Patch releases
 
 Security and correctness fixes ship as patch releases from `release/x.y` branches
@@ -247,10 +272,9 @@ features and are always documented in `CHANGELOG.md`.
   `breaking`, `backport/x.y`, `skip-changelog`.
 - **Milestones are releases.** One milestone per version, named `vX.Y.Z — Theme`, with
   `due_on` set to the planned tag date. The open one is
-  [`v2.2.0 — AI Operations`](https://github.com/gjovanovicst/golang-auth-api/milestone/7)
-  (design-first for per-organisation AI provider configuration, budgets, usage and safe
-  operations); later candidates stay in the backlog until they are groomed into their own
-  milestone.
+  [`v2.3.0 — SDKs & Developer Experience`](https://github.com/gjovanovicst/golang-auth-api/milestone/8)
+  (design-first for public SDK parity, packaging and Python); later candidates stay in the
+  backlog until they are groomed into their own milestone.
 - Every PR closes its issue (`Closes #N`), so the milestone burn-down is the release
   status. A milestone closes only at 100% and after `docs/releases/vX.Y.Z.md` exists.
 - `CHANGELOG.md` entries cite the issue they close. The section is drafted from the

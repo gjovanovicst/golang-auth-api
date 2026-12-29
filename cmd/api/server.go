@@ -28,7 +28,10 @@ func serveHTTP(ctx context.Context, addr string, handler http.Handler, shutdownT
 // serveListener runs an explicit http.Server with a bounded graceful shutdown. It is
 // separated from serveHTTP so tests can use an ephemeral listener.
 func serveListener(ctx context.Context, listener net.Listener, handler http.Handler, shutdownTimeout time.Duration, hooks serverHooks) error {
-	server := &http.Server{Handler: handler}
+	server := &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
 	errCh := make(chan error, 1)
 	go func() {
 		errCh <- server.Serve(listener)

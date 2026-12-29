@@ -186,4 +186,86 @@
     </div>
 </div>
 {{end}}
+
+<div class="card border-0 shadow-sm mt-3">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <h6 class="fw-bold mb-0"><i class="bi bi-graph-up me-1"></i>Usage — current UTC month</h6>
+            <span class="badge bg-secondary bg-opacity-10 text-secondary">{{.Data.Usage.Totals.Messages}} assistant messages</span>
+        </div>
+        {{if .Data.UsageError}}<div class="alert alert-secondary py-2 small">{{.Data.UsageError}}</div>{{end}}
+        {{if .Data.UsageBudget.Warning}}<div class="alert alert-warning py-2 small"><i class="bi bi-exclamation-triangle me-1"></i>{{.Data.UsageBudget.Warning}}</div>{{end}}
+        <div class="row g-3 mb-3">
+            <div class="col-md-4">
+                <div class="border rounded p-2 small h-100">
+                    <div class="text-muted">Tokens (month)</div>
+                    <div class="fs-5 fw-bold">{{.Data.UsageTotal}}</div>
+                    <div class="text-muted">in {{.Data.Usage.Totals.InputTokens}} / out {{.Data.Usage.Totals.OutputTokens}} / estimated {{.Data.Usage.Totals.EstimatedTokens}}</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="border rounded p-2 small h-100">
+                    <div class="text-muted">Organisation daily budget</div>
+                    <div class="fs-5 fw-bold">{{.Data.UsageBudget.DailyTokens}}{{if .Data.UsageBudget.DailyLimit}} / {{.Data.UsageBudget.DailyLimit}}{{else}} <span class="fs-6 fw-normal text-muted">unlimited</span>{{end}}</div>
+                    <div class="text-muted">UTC day; warning at {{.Data.UsageBudget.WarningThresholdPercent}}%</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="border rounded p-2 small h-100">
+                    <div class="text-muted">Organisation monthly budget</div>
+                    <div class="fs-5 fw-bold">{{.Data.UsageBudget.MonthlyTokens}}{{if .Data.UsageBudget.MonthlyLimit}} / {{.Data.UsageBudget.MonthlyLimit}}{{else}} <span class="fs-6 fw-normal text-muted">unlimited</span>{{end}}</div>
+                    <div class="text-muted">Per-admin daily ceiling: {{if .Data.UsageBudget.PerAdminDailyLimit}}{{.Data.UsageBudget.PerAdminDailyLimit}}{{else}}unlimited{{end}}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-lg-6">
+                <h6 class="small fw-bold">By admin</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0 small">
+                        <thead><tr><th>Admin</th><th class="text-end">In</th><th class="text-end">Out</th><th class="text-end">Est.</th><th class="text-end">Msgs</th></tr></thead>
+                        <tbody>
+                        {{range .Data.Usage.Admins}}
+                            <tr><td>{{if .AdminUsername}}{{.AdminUsername}}{{else}}{{.AdminID}}{{end}}</td><td class="text-end">{{.InputTokens}}</td><td class="text-end">{{.OutputTokens}}</td><td class="text-end">{{.EstimatedTokens}}</td><td class="text-end">{{.Messages}}</td></tr>
+                        {{else}}
+                            <tr><td colspan="5" class="text-muted">No usage this month.</td></tr>
+                        {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <h6 class="small fw-bold">By provider/model</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0 small">
+                        <thead><tr><th>Provider / model</th><th class="text-end">In</th><th class="text-end">Out</th><th class="text-end">Est.</th><th class="text-end">Msgs</th></tr></thead>
+                        <tbody>
+                        {{range .Data.Usage.Providers}}
+                            <tr><td>{{.Provider}}<br><span class="text-muted">{{.Model}}</span></td><td class="text-end">{{.InputTokens}}</td><td class="text-end">{{.OutputTokens}}</td><td class="text-end">{{.EstimatedTokens}}</td><td class="text-end">{{.Messages}}</td></tr>
+                        {{else}}
+                            <tr><td colspan="5" class="text-muted">No usage this month.</td></tr>
+                        {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <h6 class="small fw-bold mt-3">By UTC day</h6>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 small">
+                <thead><tr><th>Day</th><th class="text-end">In</th><th class="text-end">Out</th><th class="text-end">Est.</th><th class="text-end">Msgs</th></tr></thead>
+                <tbody>
+                {{range .Data.Usage.Daily}}
+                    <tr><td>{{.Day}}</td><td class="text-end">{{.InputTokens}}</td><td class="text-end">{{.OutputTokens}}</td><td class="text-end">{{.EstimatedTokens}}</td><td class="text-end">{{.Messages}}</td></tr>
+                {{else}}
+                    <tr><td colspan="5" class="text-muted">No usage this month.</td></tr>
+                {{end}}
+                </tbody>
+            </table>
+        </div>
+        <div class="form-text">Only token counts, provider/model identifiers and admin labels are shown; message content and credentials are never included. Estimated tokens are charged when a provider omits usage.</div>
+    </div>
+</div>
 {{end}}

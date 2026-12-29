@@ -361,9 +361,15 @@ func (s *Service) allow(adminID string) bool {
 // UsageInfo is the safe usage summary shown in the assistant panel. Tokens are summed from
 // stored messages; no content or credentials are included.
 type UsageInfo struct {
-	Window      UsageSummary `json:"window"`
-	DailyTokens int64        `json:"daily_tokens"`
-	DailyLimit  int          `json:"daily_limit"`
+	Window                    UsageSummary `json:"window"`
+	DailyTokens               int64        `json:"daily_tokens"`
+	DailyLimit                int          `json:"daily_limit"`
+	OrganizationDailyTokens   int64        `json:"organization_daily_tokens"`
+	OrganizationDailyLimit    int64        `json:"organization_daily_limit"`
+	OrganizationMonthlyTokens int64        `json:"organization_monthly_tokens"`
+	OrganizationMonthlyLimit  int64        `json:"organization_monthly_limit"`
+	WarningThresholdPercent   int          `json:"warning_threshold_percent"`
+	Warning                   string       `json:"warning,omitempty"`
 }
 
 const usageWindow = 30 * 24 * time.Hour
@@ -376,30 +382,34 @@ func (s *Service) usageSince(ctx context.Context, adminID, organizationID uuid.U
 	return store.UsageSince(ctx, adminID, organizationID, since)
 }
 
-// Usage returns last-30-day and today's token totals for the signed-in admin/organisation.
+// Usage returns last-30-day and today's token totals for the signed-in admin/organisation
+// plus the current organisation budget state.
 func (s *Service) Usage(ctx context.Context, adminID, organizationID uuid.UUID) (UsageInfo, error) {
 	now := s.now().UTC()
 	window, err := s.usageSince(ctx, adminID, organizationID, now.Add(-usageWindow))
 	if err != nil {
 		return UsageInfo{}, err
 	}
-	daily, err := s.usageSince(ctx, adminID, organizationID, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC))
+	daily, err := s.usageSince(ctx, adminID, organizationID, startOfUTCDay(now))
 	if err != nil {
 		return UsageInfo{}, err
 	}
-	return UsageInfo{Window: window, DailyTokens: daily.InputTokens + daily.OutputTokens, DailyLimit: s.DailyTokenLimit}, nil
-}
-
-func (s *Service) dailyTokenLimitExceeded(ctx context.Context, adminID, organizationID uuid.UUID) (bool, error) {
-	if s.DailyTokenLimit <= 0 {
-		return false, nil
-	}
-	now := s.now().UTC()
-	daily, err := s.usageSince(ctx, adminID, organizationID, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC))
+	status, err := s.OrganizationBudgetStatus(ctx, organizationID)
 	if err != nil {
-		return false, err
+		return UsageInfo{}, err
 	}
-	return daily.InputTokens+daily.OutputTokens >= int64(s.DailyTokenLimit), nil
+	effectiveLimit := int(status.PerAdminDailyLimit)
+	return UsageInfo{
+		Window:                    window,
+		DailyTokens:               usageTokens(daily),
+		DailyLimit:                effectiveLimit,
+		OrganizationDailyTokens:   status.DailyTokens,
+		OrganizationDailyLimit:    status.DailyLimit,
+		OrganizationMonthlyTokens: status.MonthlyTokens,
+		OrganizationMonthlyLimit:  status.MonthlyLimit,
+		WarningThresholdPercent:   status.WarningThresholdPercent,
+		Warning:                   status.Warning,
+	}, nil
 }
 
 // CleanupExpired deletes conversations whose last activity is older than RetentionDays.
@@ -468,9 +478,13 @@ func (s *Service) StreamMessageWithImages(ctx context.Context, adminID, organiza
 			return nil
 		}
 	}
-	if exceeded, err := s.dailyTokenLimitExceeded(ctx, adminID, organizationID); err == nil && exceeded {
-		s.emitError(emit, fmt.Sprintf("Assistant daily token limit reached (%d tokens); try again tomorrow", s.DailyTokenLimit))
+	budgetWarned := false
+	if budgetWarning, budgetErr := s.checkTokenBudgets(ctx, adminID, organizationID); budgetErr != nil {
+		s.emitError(emit, budgetErr.Error())
 		return nil
+	} else if budgetWarning != "" {
+		_ = emitEvent(emit, Event{Type: "warning", Text: budgetWarning})
+		budgetWarned = true
 	}
 	provider, config, warning, providerErr := s.provider(ctx, organizationID)
 	if providerErr != nil {
@@ -533,11 +547,22 @@ func (s *Service) StreamMessageWithImages(ctx context.Context, adminID, organiza
 			_ = emitEvent(emit, Event{Type: "done", Conversation: conversationID.String(), Cancelled: true})
 			return nil
 		}
+		budgetWarning, budgetErr := s.checkTokenBudgets(turnCtx, adminID, organizationID)
+		if budgetErr != nil {
+			s.emitError(emit, budgetErr.Error())
+			return nil
+		}
+		if budgetWarning != "" && !budgetWarned {
+			_ = emitEvent(emit, Event{Type: "warning", Text: budgetWarning})
+			budgetWarned = true
+		}
 		var content strings.Builder
 		var calls []ai.ToolCall
 		var usage ai.Usage
+		usageSeen := false
 		model := config.Model
 		finishReason := ""
+		estimatedInput := estimateChatTokens(providerMessages)
 		streamErr := provider.StreamChat(turnCtx, ai.ChatRequest{
 			Messages: providerMessages, Tools: toolDefs,
 		}, func(ev ai.StreamEvent) error {
@@ -559,6 +584,7 @@ func (s *Service) StreamMessageWithImages(ctx context.Context, adminID, organiza
 			case ai.EventUsage:
 				if ev.Usage != nil {
 					usage = *ev.Usage
+					usageSeen = true
 					if err := emitEvent(emit, Event{Type: "usage", InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens}); err != nil {
 						return err
 					}
@@ -582,7 +608,14 @@ func (s *Service) StreamMessageWithImages(ctx context.Context, adminID, organiza
 			return nil
 		}
 		_ = finishReason
-		_ = model
+		usageSource := "provider"
+		if !usageSeen || (usage.InputTokens == 0 && usage.OutputTokens == 0) {
+			usage = ai.Usage{
+				InputTokens:  estimatedInput,
+				OutputTokens: estimateStepTokens(content.String(), calls),
+			}
+			usageSource = "estimated"
+		}
 
 		if len(calls) == 0 {
 			finalContent := content.String()
@@ -592,7 +625,8 @@ func (s *Service) StreamMessageWithImages(ctx context.Context, adminID, organiza
 			}
 			msg := &models.AssistantMessage{
 				ID: uuid.New(), ConversationID: conversationID, Role: "assistant", Content: finalContent,
-				InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens, CreatedAt: s.now(),
+				InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens,
+				Provider: config.Provider, Model: model, UsageSource: usageSource, CreatedAt: s.now(),
 			}
 			if err := s.Store.AddMessage(turnCtx, msg); err != nil {
 				s.emitError(emit, "Failed to save the assistant response")
@@ -637,7 +671,8 @@ func (s *Service) StreamMessageWithImages(ctx context.Context, adminID, organiza
 		}
 		msg := &models.AssistantMessage{
 			ID: uuid.New(), ConversationID: conversationID, Role: "assistant", Content: content.String(),
-			InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens, CreatedAt: s.now(),
+			InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens,
+			Provider: config.Provider, Model: model, UsageSource: usageSource, CreatedAt: s.now(),
 		}
 		if callsJSON, marshalErr := json.Marshal(calls); marshalErr == nil {
 			msg.ToolCalls = callsJSON
@@ -657,6 +692,39 @@ func (s *Service) StreamMessageWithImages(ctx context.Context, adminID, organiza
 	}
 	s.emitError(emit, "Assistant exceeded the maximum number of tool steps")
 	return nil
+}
+
+func estimateTokens(text string) int {
+	runes := len([]rune(text))
+	if runes == 0 {
+		return 0
+	}
+	// Conservative local estimate used only when a provider omits usage: roughly three
+	// characters per token, rounded up.
+	return (runes + 2) / 3
+}
+
+func estimateChatTokens(messages []ai.ChatMessage) int {
+	total := 0
+	for _, message := range messages {
+		total += estimateTokens(message.Content)
+		total += estimateTokens(message.Name)
+		for _, call := range message.ToolCalls {
+			total += estimateTokens(call.Name)
+			total += estimateTokens(string(call.Arguments))
+		}
+		total += len(message.Images) * 512
+	}
+	return total
+}
+
+func estimateStepTokens(content string, calls []ai.ToolCall) int {
+	total := estimateTokens(content)
+	for _, call := range calls {
+		total += estimateTokens(call.Name)
+		total += estimateTokens(string(call.Arguments))
+	}
+	return total
 }
 
 func truncateTitle(message string) string {

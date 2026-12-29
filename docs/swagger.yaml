@@ -11,6 +11,85 @@ definitions:
       warning:
         type: string
     type: object
+  dto.AIUsageAdmin:
+    properties:
+      admin_id:
+        type: string
+      admin_username:
+        type: string
+      estimated_tokens:
+        type: integer
+      input_tokens:
+        type: integer
+      messages:
+        type: integer
+      output_tokens:
+        type: integer
+      total_tokens:
+        type: integer
+    type: object
+  dto.AIUsageBudgetStatus:
+    properties:
+      daily_limit:
+        type: integer
+      daily_tokens:
+        type: integer
+      monthly_limit:
+        type: integer
+      monthly_tokens:
+        type: integer
+      per_admin_daily_limit:
+        type: integer
+      warning:
+        type: string
+      warning_threshold_percent:
+        type: integer
+    type: object
+  dto.AIUsageDaily:
+    properties:
+      day:
+        type: string
+      estimated_tokens:
+        type: integer
+      input_tokens:
+        type: integer
+      messages:
+        type: integer
+      output_tokens:
+        type: integer
+      total_tokens:
+        type: integer
+    type: object
+  dto.AIUsageProvider:
+    properties:
+      estimated_tokens:
+        type: integer
+      input_tokens:
+        type: integer
+      messages:
+        type: integer
+      model:
+        type: string
+      output_tokens:
+        type: integer
+      provider:
+        type: string
+      total_tokens:
+        type: integer
+    type: object
+  dto.AIUsageTotals:
+    properties:
+      estimated_tokens:
+        type: integer
+      input_tokens:
+        type: integer
+      messages:
+        type: integer
+      output_tokens:
+        type: integer
+      total_tokens:
+        type: integer
+    type: object
   dto.AccountLockedResponse:
     properties:
       error:
@@ -1304,6 +1383,31 @@ definitions:
         type: string
       warning_threshold_percent:
         type: integer
+    type: object
+  dto.OrganizationAIUsageResponse:
+    properties:
+      admins:
+        items:
+          $ref: '#/definitions/dto.AIUsageAdmin'
+        type: array
+      budget:
+        $ref: '#/definitions/dto.AIUsageBudgetStatus'
+      daily:
+        items:
+          $ref: '#/definitions/dto.AIUsageDaily'
+        type: array
+      from:
+        type: string
+      organization_id:
+        type: string
+      providers:
+        items:
+          $ref: '#/definitions/dto.AIUsageProvider'
+        type: array
+      to:
+        type: string
+      totals:
+        $ref: '#/definitions/dto.AIUsageTotals'
     type: object
   dto.OrganizationAdminResponse:
     properties:
@@ -5832,6 +5936,51 @@ paths:
       security:
       - AdminApiKey: []
       summary: Test organisation AI provider
+      tags:
+      - Admin
+  /admin/organizations/{id}/ai-usage:
+    get:
+      description: Returns token totals by UTC day, admin and provider/model plus
+        current budget status. Dates are inclusive UTC days (default current month
+        to today; max 366 days). No message content or secrets are returned. Requires
+        super-admin/global access or an organisation-bound admin key for this organisation
+        (scope organizations:read).
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Inclusive UTC start date (YYYY-MM-DD)
+        in: query
+        name: from
+        type: string
+      - description: Inclusive UTC end date (YYYY-MM-DD)
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OrganizationAIUsageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Get organisation AI usage
       tags:
       - Admin
   /admin/organizations/{id}/domains:

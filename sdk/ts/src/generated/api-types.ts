@@ -8,6 +8,53 @@ export interface AIProviderTestResponse {
 	"warning"?: string;
 }
 
+export interface AIUsageAdmin {
+	"admin_id"?: string;
+	"admin_username"?: string;
+	"estimated_tokens"?: number;
+	"input_tokens"?: number;
+	"messages"?: number;
+	"output_tokens"?: number;
+	"total_tokens"?: number;
+}
+
+export interface AIUsageBudgetStatus {
+	"daily_limit"?: number;
+	"daily_tokens"?: number;
+	"monthly_limit"?: number;
+	"monthly_tokens"?: number;
+	"per_admin_daily_limit"?: number;
+	"warning"?: string;
+	"warning_threshold_percent"?: number;
+}
+
+export interface AIUsageDaily {
+	"day"?: string;
+	"estimated_tokens"?: number;
+	"input_tokens"?: number;
+	"messages"?: number;
+	"output_tokens"?: number;
+	"total_tokens"?: number;
+}
+
+export interface AIUsageProvider {
+	"estimated_tokens"?: number;
+	"input_tokens"?: number;
+	"messages"?: number;
+	"model"?: string;
+	"output_tokens"?: number;
+	"provider"?: string;
+	"total_tokens"?: number;
+}
+
+export interface AIUsageTotals {
+	"estimated_tokens"?: number;
+	"input_tokens"?: number;
+	"messages"?: number;
+	"output_tokens"?: number;
+	"total_tokens"?: number;
+}
+
 export interface AccountLockedResponse {
 	"error"?: string;
 	"locked_until"?: string;
@@ -602,6 +649,17 @@ export interface OrganizationAISettingsResponse {
 	"updated_at"?: string;
 	"updated_by"?: string;
 	"warning_threshold_percent"?: number;
+}
+
+export interface OrganizationAIUsageResponse {
+	"admins"?: AIUsageAdmin[];
+	"budget"?: AIUsageBudgetStatus;
+	"daily"?: AIUsageDaily[];
+	"from"?: string;
+	"organization_id"?: string;
+	"providers"?: AIUsageProvider[];
+	"to"?: string;
+	"totals"?: AIUsageTotals;
 }
 
 export interface OrganizationAdminResponse {

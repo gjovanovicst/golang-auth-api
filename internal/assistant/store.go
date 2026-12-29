@@ -132,10 +132,11 @@ func (s *GormStore) DeleteExpired(ctx context.Context, before time.Time) (int64,
 
 // UsageSummary is aggregated assistant token usage for one admin in one organisation.
 type UsageSummary struct {
-	InputTokens  int64     `json:"input_tokens"`
-	OutputTokens int64     `json:"output_tokens"`
-	Messages     int64     `json:"messages"`
-	Since        time.Time `json:"since"`
+	InputTokens     int64     `json:"input_tokens"`
+	OutputTokens    int64     `json:"output_tokens"`
+	EstimatedTokens int64     `json:"estimated_tokens"`
+	Messages        int64     `json:"messages"`
+	Since           time.Time `json:"since"`
 }
 
 // UsageStore is implemented by stores that can aggregate token usage (GormStore in
@@ -151,7 +152,7 @@ func (s *GormStore) UsageSince(ctx context.Context, adminID, organizationID uuid
 	err := s.DB.WithContext(ctx).Model(&models.AssistantMessage{}).
 		Joins("JOIN assistant_conversations ON assistant_conversations.id = assistant_messages.conversation_id").
 		Where("assistant_conversations.admin_id = ? AND assistant_conversations.organization_id = ? AND assistant_messages.created_at >= ?", adminID, organizationID, since).
-		Select("COALESCE(SUM(assistant_messages.input_tokens),0) AS input_tokens, COALESCE(SUM(assistant_messages.output_tokens),0) AS output_tokens, COUNT(assistant_messages.id) AS messages").
+		Select("COALESCE(SUM(assistant_messages.input_tokens),0) AS input_tokens, COALESCE(SUM(assistant_messages.output_tokens),0) AS output_tokens, COALESCE(SUM(CASE WHEN assistant_messages.usage_source='estimated' THEN assistant_messages.input_tokens + assistant_messages.output_tokens ELSE 0 END),0) AS estimated_tokens, COUNT(assistant_messages.id) AS messages").
 		Scan(&summary).Error
 	summary.Since = since
 	return summary, err

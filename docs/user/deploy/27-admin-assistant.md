@@ -117,8 +117,26 @@ Provider resolution for assistant turns now follows the same precedence: the dep
 disables AI for that organisation; `mode=byo` uses only the organisation provider and fails
 closed (also when `AI_ALLOW_ORG_PROVIDER_CONFIG=false` locks BYO); otherwise the deployment
 default is used. Deployment env provider/key/model overrides apply only to the deployment
-default, not to BYO rows. Token-budget enforcement is delivered by the following v2.2 slice;
-budgets are already stored for it.
+default, not to BYO rows.
+
+Organisation token budgets are enforced before every provider call. Daily and monthly limits
+are UTC periods; `0` means no additional cap. The optional per-admin daily limit can only
+tighten the deployment `AI_DAILY_TOKEN_LIMIT`, never raise it. Provider-reported usage is
+authoritative; when a provider omits usage, a conservative local estimate is charged and
+marked as estimated. An in-flight provider call can finish after the budget was reached and
+push usage over the cap once before further calls/turns are blocked; the UI reports the
+warning threshold (default 80%) and the next-call stop. The assistant panel shows today's
+organisation/day budget state and the warning; the **AI Operations** page shows the current
+UTC month total, daily/monthly budget status and breakdowns by admin, provider/model and UTC
+day.
+
+The content-free organisation usage API is
+`GET /admin/organizations/{id}/ai-usage?from=YYYY-MM-DD&to=YYYY-MM-DD` (inclusive UTC days,
+default current month to today, maximum 366 days; owner-level/org-bound key scope). It returns
+token totals, estimated tokens, daily/admin/provider-model breakdowns and current budget
+status; no message content, prompts or credentials are returned. The `usage_source` and
+provider/model fields are stored on assistant messages (historical rows remain compatible
+and report as `legacy`).
 
 ### API key storage and rotation
 

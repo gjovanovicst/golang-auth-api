@@ -338,6 +338,13 @@
         var text = 'Usage (30 days): ' + (w.input_tokens || 0) + ' in / ' + (w.output_tokens || 0) + ' out tokens';
         text += ' · today: ' + ((data && data.daily_tokens) || 0);
         if (data && data.daily_limit > 0) text += ' / ' + data.daily_limit;
+        if (data && data.organization_daily_limit > 0) {
+            text += ' · org today: ' + ((data && data.organization_daily_tokens) || 0) + ' / ' + data.organization_daily_limit;
+        }
+        if (data && data.organization_monthly_limit > 0) {
+            text += ' · org month: ' + ((data && data.organization_monthly_tokens) || 0) + ' / ' + data.organization_monthly_limit;
+        }
+        if (data && data.warning) text += ' · ' + data.warning;
         return text;
     }
 
@@ -786,6 +793,11 @@
             markToolCard(ev.tool_call_id, ev.tool_name, !!ev.ok);
         } else if (ev.type === 'action_proposal') {
             renderActionCard(ev.action);
+        } else if (ev.type === 'warning') {
+            if (usageEl && ev.text) {
+                usageEl.textContent = ev.text;
+                usageEl.classList.remove('d-none');
+            }
         } else if (ev.type === 'done') {
             if (ev.content_html !== undefined && ev.content_html !== null) {
                 state.answer.innerHTML = ev.content_html;

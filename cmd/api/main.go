@@ -323,6 +323,7 @@ func main() {
 	orgSSOService.PublicURL = strings.TrimRight(viper.GetString("PUBLIC_URL"), "/")
 	adminHandler.SSOService = orgSSOService
 	adminHandler.OrgAISettings = orgAISettingsService
+	adminHandler.Assistant = assistantService
 	userHandler.SSOPolicy = orgSSOService
 	orgSSOLogin := orgsso.NewLoginService(orgSSOService, database.DB, userRepo, socialService, orgsso.NewRedisStateStore())
 	orgSSOHandler := orgsso.NewHandler(orgSSOLogin)
@@ -760,6 +761,7 @@ func main() {
 		adminRoutes.GET("/organizations/:id/ai-settings", adminHandler.GetOrganizationAISettings)
 		adminRoutes.PUT("/organizations/:id/ai-settings", adminHandler.SetOrganizationAISettings)
 		adminRoutes.POST("/organizations/:id/ai-settings/test", adminHandler.TestOrganizationAISettings)
+		adminRoutes.GET("/organizations/:id/ai-usage", adminHandler.GetOrganizationAIUsage)
 
 		// Organisation teams (v2.0)
 		adminRoutes.GET("/teams", adminHandler.ListTeams)

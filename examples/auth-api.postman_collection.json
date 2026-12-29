@@ -3256,6 +3256,31 @@
           "description": "Test the organisation's BYO provider when mode=byo, otherwise the deployment default. Never returns provider keys.\n\n`POST /admin/organizations/{id}/ai-settings/test`"
         },
         {
+          "name": "Get organisation AI usage",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}/ai-usage",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}",
+                "ai-usage"
+              ]
+            }
+          },
+          "description": "Returns token totals by UTC day, admin and provider/model plus current budget status. Dates are inclusive UTC days (default current month to today; max 366 days). No message content or secrets are returned. Requires super-admin/global access or an organisation-bound admin key for this organisation (scope organizations:read).\n\n`GET /admin/organizations/{id}/ai-usage`"
+        },
+        {
           "name": "List organisation domains",
           "request": {
             "method": "GET",

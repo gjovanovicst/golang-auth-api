@@ -6,6 +6,7 @@ import (
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // Repository handles all database operations for webhook endpoints and deliveries.
@@ -284,23 +285,70 @@ func (r *Repository) CreateActivityLog(entry *models.ActivityLog) error {
 	return r.db.Create(entry).Error
 }
 
-// GetPendingRetries returns all delivery records where next_retry_at <= now and success = false.
-// Used by the background retry worker.
-func (r *Repository) GetPendingRetries(now time.Time, limit int) ([]models.WebhookDelivery, error) {
+// ClaimPendingRetries atomically leases due retry rows to one worker. The transaction
+// locks candidate rows with SKIP LOCKED before updating the lease, so two replicas
+// polling at the same time cannot select the same row. Rows whose lease expired are
+// reclaimable.
+func (r *Repository) ClaimPendingRetries(now, leaseUntil time.Time, owner string, limit int) ([]models.WebhookDelivery, error) {
 	var deliveries []models.WebhookDelivery
-	if err := r.db.
-		Where("success = false AND next_retry_at IS NOT NULL AND next_retry_at <= ?", now).
-		Order("next_retry_at ASC").
-		Limit(limit).
-		Find(&deliveries).Error; err != nil {
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.
+			Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
+			Where("success = false AND dead_letter = false AND next_retry_at IS NOT NULL AND next_retry_at <= ?", now).
+			Where("claimed_until IS NULL OR claimed_until <= ?", now).
+			Order("next_retry_at ASC").
+			Limit(limit).
+			Find(&deliveries).Error; err != nil {
+			return err
+		}
+		if len(deliveries) == 0 {
+			return nil
+		}
+
+		ids := make([]uuid.UUID, len(deliveries))
+		for i := range deliveries {
+			ids[i] = deliveries[i].ID
+		}
+		if err := tx.Model(&models.WebhookDelivery{}).
+			Where("id IN ?", ids).
+			Updates(map[string]interface{}{
+				"claimed_by":    owner,
+				"claimed_until": leaseUntil,
+			}).Error; err != nil {
+			return err
+		}
+		lease := leaseUntil
+		for i := range deliveries {
+			deliveries[i].ClaimedBy = owner
+			deliveries[i].ClaimedUntil = &lease
+		}
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 	return deliveries, nil
 }
 
-// ClearRetrySchedule nullifies next_retry_at (used after all retries exhausted or on success).
+// ReleaseRetryClaim releases one worker's claim without changing the retry schedule.
+func (r *Repository) ReleaseRetryClaim(id uuid.UUID, owner string) error {
+	return r.db.Model(&models.WebhookDelivery{}).
+		Where("id = ? AND claimed_by = ?", id, owner).
+		Updates(map[string]interface{}{
+			"claimed_by":    nil,
+			"claimed_until": nil,
+		}).Error
+}
+
+// ClearRetrySchedule nullifies next_retry_at and releases any claim (used after retries
+// are exhausted, on success, or when an endpoint is gone/disabled).
 func (r *Repository) ClearRetrySchedule(id uuid.UUID) error {
-	return r.db.Model(&models.WebhookDelivery{}).Where("id = ?", id).Update("next_retry_at", nil).Error
+	return r.db.Model(&models.WebhookDelivery{}).Where("id = ?", id).
+		Updates(map[string]interface{}{
+			"next_retry_at": nil,
+			"claimed_by":    nil,
+			"claimed_until": nil,
+		}).Error
 }
 
 // DistinctSecretKeyVersions returns every key version present in stored ciphertext.
@@ -341,7 +389,7 @@ func (r *Repository) UpdateEndpointSecretEncryption(id uuid.UUID, encrypted []by
 func (r *Repository) CountPendingRetries(now time.Time) (int64, error) {
 	var total int64
 	err := r.db.Model(&models.WebhookDelivery{}).
-		Where("success = false AND next_retry_at IS NOT NULL AND next_retry_at <= ?", now).
+		Where("success = false AND dead_letter = false AND next_retry_at IS NOT NULL AND next_retry_at <= ?", now).
 		Count(&total).Error
 	return total, err
 }

@@ -60,6 +60,8 @@ func TestRegisterAddsEveryCollector(t *testing.T) {
 
 	// Label-vector collectors only appear in a gather once a series exists.
 	WebhookPendingRetries.Set(0)
+	WebhookRetryClaimsTotal.Inc()
+	WebhookRetryClaimContentionTotal.Inc()
 	WebhookDeadLettersTotal.WithLabelValues(DeadLetterExhausted)
 	WebhookDeliveryAttemptsTotal.WithLabelValues(OutcomeSuccess)
 	WebhookDeliveryLatencySeconds.WithLabelValues(OutcomeSuccess)
@@ -79,6 +81,8 @@ func TestRegisterAddsEveryCollector(t *testing.T) {
 
 	for _, name := range []string{
 		"webhook_pending_retries",
+		"webhook_retry_claims_total",
+		"webhook_retry_claim_contention_total",
 		"webhook_dead_letters_total",
 		"webhook_delivery_attempts_total",
 		"webhook_delivery_latency_seconds",

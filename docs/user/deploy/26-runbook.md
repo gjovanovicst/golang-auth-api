@@ -192,10 +192,14 @@ WHERE success = false AND dead_letter = true
 GROUP BY 1, 2 ORDER BY 3 DESC;
 ```
 
-The retry worker polls every 30 s and processes at most 100 deliveries per tick. A
-backlog larger than that drains at 100 per 30 s; scale by running the API on more
-instances (each runs a worker) — deliveries are at-least-once, so receivers must be
-idempotent.
+The retry worker polls every 30 s and processes at most 100 deliveries per tick. Due rows
+are leased atomically (`claimed_by`/`claimed_until`) before scheduling the next attempt, so
+multiple API instances do not normally schedule the same retry; a crashed worker's lease
+expires and another replica can reclaim it. The lease guards scheduling, not the HTTP
+delivery itself: deliveries remain at-least-once, so receivers must be idempotent.
+`webhook_retry_claims_total` and `webhook_retry_claim_contention_total` show claimed work
+and ticks where other workers held due rows. A backlog larger than the batch drains at
+100 per 30 s; scale by running the API on more instances (each runs a worker).
 
 When the receiver is fixed, replay from the GUI (*Webhooks → Deliveries → Retry all
 failed*) or `POST /admin/webhooks/{id}/redeliver-failed`. Each replay starts a fresh

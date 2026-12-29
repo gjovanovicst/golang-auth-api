@@ -25,6 +25,7 @@ import (
 
 const (
 	retryWorkerPoll  = 30 * time.Second
+	retryClaimLease  = 2 * time.Minute
 	maxResponseBytes = 1024 // Store first 1 KB of response body
 	secretPrefix     = "whsec_"
 
@@ -58,6 +59,7 @@ type Service struct {
 	stopCh     chan struct{}
 	stopOnce   sync.Once
 	workerDone chan struct{}
+	workerID   string
 	deliveries sync.WaitGroup
 }
 
@@ -70,6 +72,7 @@ func NewService(repo *Repository, secretCipher *Cipher) *Service {
 		cipher:     secretCipher,
 		stopCh:     make(chan struct{}),
 		workerDone: make(chan struct{}),
+		workerID:   uuid.NewString(),
 	}
 	go func() {
 		defer close(s.workerDone)
@@ -706,27 +709,50 @@ func (s *Service) retryWorker() {
 
 func (s *Service) processRetries() {
 	now := time.Now().UTC()
-	s.samplePendingRetries(now)
+	due := s.samplePendingRetries(now)
 
-	pending, err := s.repo.GetPendingRetries(now, 100)
+	pending, err := s.repo.ClaimPendingRetries(now, now.Add(retryClaimLease), s.workerID, 100)
 	if err != nil {
-		log.Printf("[webhook] retry worker: failed to fetch pending retries: %v", err)
+		log.Printf("[webhook] retry worker: failed to claim pending retries: %v", err)
 		return
+	}
+	metrics.WebhookRetryClaimsTotal.Add(float64(len(pending)))
+	if due > int64(len(pending)) && due <= 100 {
+		metrics.WebhookRetryClaimContentionTotal.Inc()
 	}
 
 	for _, d := range pending {
 		ep, err := s.repo.GetEndpointByID(d.EndpointID)
-		if err != nil || ep == nil || ep.DeletedAt != nil || !ep.IsActive {
-			// Endpoint gone or disabled — clear retry so we don't poll it again
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				// Endpoint gone — clear retry so we don't poll it again.
+				if clearErr := s.repo.ClearRetrySchedule(d.ID); clearErr != nil {
+					log.Printf("[webhook] retry worker: failed to clear retry for delivery %s: %v", d.ID, clearErr)
+				}
+				continue
+			}
+			// Transient lookup failure: release the lease and keep the retry schedule.
+			log.Printf("[webhook] retry worker: failed to load endpoint for delivery %s: %v", d.ID, err)
+			if releaseErr := s.repo.ReleaseRetryClaim(d.ID, s.workerID); releaseErr != nil {
+				log.Printf("[webhook] retry worker: failed to release claim for delivery %s: %v", d.ID, releaseErr)
+			}
+			continue
+		}
+		if ep == nil || ep.DeletedAt != nil || !ep.IsActive {
+			// Endpoint disabled — clear retry so we don't poll it again.
 			if clearErr := s.repo.ClearRetrySchedule(d.ID); clearErr != nil {
 				log.Printf("[webhook] retry worker: failed to clear retry for delivery %s: %v", d.ID, clearErr)
 			}
 			continue
 		}
 
-		// Clear the old retry schedule before re-attempting
+		// Clear the old retry schedule (and claim) before re-attempting.
 		if clearErr := s.repo.ClearRetrySchedule(d.ID); clearErr != nil {
 			log.Printf("[webhook] retry worker: failed to clear retry schedule for delivery %s: %v", d.ID, clearErr)
+			if releaseErr := s.repo.ReleaseRetryClaim(d.ID, s.workerID); releaseErr != nil {
+				log.Printf("[webhook] retry worker: failed to release claim for delivery %s: %v", d.ID, releaseErr)
+			}
+			continue
 		}
 
 		payloadBytes := []byte(d.Payload)
@@ -783,11 +809,12 @@ func isValidEventType(eventType string) bool {
 // samplePendingRetries refreshes the backlog gauge. The worker calls it at startup and
 // on every tick, so the number is fresh within one poll interval without any SQL from
 // the operator.
-func (s *Service) samplePendingRetries(now time.Time) {
+func (s *Service) samplePendingRetries(now time.Time) int64 {
 	count, err := s.repo.CountPendingRetries(now)
 	if err != nil {
 		log.Printf("[webhook] retry worker: failed to count pending retries: %v", err)
-		return
+		return 0
 	}
 	metrics.WebhookPendingRetries.Set(float64(count))
+	return count
 }

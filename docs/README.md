@@ -103,7 +103,7 @@ Complete documentation for the Authentication API.
 - [Changelog](../CHANGELOG.md) - Version history and release notes
 - [v2.1.0 Release Notes](releases/v2.1.0.md) - Enterprise federation release
 - [v2.2.0 Release Notes](releases/v2.2.0.md) - AI operations release
-- [SDK v0.1.0 Release Notes](releases/sdk-v0.1.0.md) - Go and TypeScript SDK releases
+- [SDK v0.1.0 Release Notes](releases/sdk-v0.1.0.md) - Go, TypeScript and Python SDK releases
 - [Security Policy](../SECURITY.md) - Vulnerability reporting
 
 ---

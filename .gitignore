@@ -82,6 +82,14 @@ __debug_bin
 # Generated live-contract fixture
 sdk/contract/fixture.json
 
+# Python SDK caches/build output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+sdk/python/build/
+sdk/python/dist/
+
 # Application specific temporary files
 uploads/
 storage/

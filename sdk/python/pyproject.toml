@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gj-auth-api-client"
+version = "0.1.0"
+description = "Python client for the Auth API: auth flows, OIDC, SSO, self-service, 2FA, activity logs and webhooks."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Goran Jovanovic" }]
+keywords = ["auth", "authentication", "oidc", "sso", "2fa", "sdk"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+  "httpx>=0.27,<1",
+  "PyJWT[crypto]>=2.8,<3",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "build>=1",
+]
+
+[project.urls]
+Homepage = "https://github.com/gjovanovicst/golang-auth-api/tree/main/sdk/python"
+Repository = "https://github.com/gjovanovicst/golang-auth-api"
+Issues = "https://github.com/gjovanovicst/golang-auth-api/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gj_auth_api = ["py.typed"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

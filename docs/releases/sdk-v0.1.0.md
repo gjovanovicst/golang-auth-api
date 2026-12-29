@@ -1,8 +1,8 @@
 # Auth API SDKs v0.1.0 — 2026-12-29
 
-First public release of the independently versioned Go and TypeScript SDKs, targeting
-Auth API **v2.2.0** (compatible with v2.1.1+ including the webhook destination security
-patch).
+First public release of the independently versioned Go, TypeScript and Python SDKs,
+targeting Auth API **v2.2.0** (compatible with v2.1.1+ including the webhook destination
+security patch).
 
 ## Packages
 
@@ -10,10 +10,11 @@ patch).
 |---|---|---|
 | Go | `go get github.com/gjovanovicst/golang-auth-api/sdk/go/authapi@v0.1.0` | `sdk/go/v0.1.0` |
 | TypeScript | `npm install @gjovanovicst/auth-api-client@0.1.0` | `sdk/ts/v0.1.0` |
+| Python | `pip install gj-auth-api-client==0.1.0` | `sdk/python/v0.1.0` |
 
 The TypeScript package ships ESM/CJS, declarations, source maps and generated API schema
-types; the Go module remains dependency-free. SDK versions are independent of server
-release tags.
+types; the Go module remains dependency-free; the Python package is synchronous, typed and
+uses `httpx` + `PyJWT[crypto]`. SDK versions are independent of server release tags.
 
 ## Included
 
@@ -26,8 +27,10 @@ release tags.
 - Profile, social-account and session self-service; activity-log list/get/event-types and
   JSON/CSV export with truncation semantics.
 - HMAC-SHA256 webhook payload sign/verify helpers (raw-body, constant-time).
-- Shared live contract fixture/scenarios and method-parity manifest for both SDKs.
-- v2.3 docs: Go/TypeScript guides, Python SDK scope and browser/admin boundaries.
+- Shared live contract fixture/scenarios for all three SDKs and a Go/TS method-parity manifest.
+- Python public API client with typed models, token store, refresh-once/thread-safety,
+  OIDC/ID-token verification, SSO, 2FA, activity export and webhook HMAC helpers.
+- v2.3 docs: Go/TypeScript/Python guides, Python SDK scope and browser/admin boundaries.
 
 ## Boundaries
 
@@ -36,6 +39,7 @@ not part of this release; browser-oriented SDKs never accept admin keys.
 
 ## Verification
 
-- `make sdk-check`, `make ts-check`, `make sdk-parity`
+- `make sdk-check`, `make ts-check`, `make python-sdk-check`, `make sdk-parity`
 - `make contract-fixture && make sdk-contract` against PostgreSQL/Redis + API
-- TypeScript `npm pack --dry-run`; Go module tag and pinned download after release
+- TypeScript `npm pack --dry-run`; Go module tag and pinned download after release; Python
+  `python -m build` wheel/sdist and PyPI trusted publish after tag

@@ -7,6 +7,7 @@ export {
 	type VerifyIdTokenOptions,
 } from "./idtoken.js";
 export { generatePkce, randomState, type PkceChallenge } from "./pkce.js";
+export type { SupportedSocialProvider, WebAuthnLike } from "./passkey.js";
 export {
 	WEBHOOK_SIGNATURE_HEADER,
 	WEBHOOK_SIGNATURE_PREFIX,

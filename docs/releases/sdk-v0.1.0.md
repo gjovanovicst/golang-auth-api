@@ -27,6 +27,9 @@ uses `httpx` + `PyJWT[crypto]`. SDK versions are independent of server release t
 - Profile, social-account and session self-service; activity-log list/get/event-types and
   JSON/CSV export with truncation semantics.
 - HMAC-SHA256 webhook payload sign/verify helpers (raw-body, constant-time).
+- TypeScript browser helpers: social-login start URL (with `app_id` query), WebAuthn passkey
+  login, 2FA and registration ceremonies with browser-only input/output conversion; tested
+  with mocked browser `navigator.credentials`.
 - Shared live contract fixture/scenarios for all three SDKs and a Go/TS method-parity manifest.
 - Python public API client with typed models, token store, refresh-once/thread-safety,
   OIDC/ID-token verification, SSO, 2FA, activity export and webhook HMAC helpers.
@@ -34,8 +37,10 @@ uses `httpx` + `PyJWT[crypto]`. SDK versions are independent of server release t
 
 ## Boundaries
 
-Admin API, SCIM, organisation AI operations and browser WebAuthn/social start helpers are
-not part of this release; browser-oriented SDKs never accept admin keys.
+Admin API, SCIM, organisation AI operations and passkey management/list/rename/delete are
+not part of this release. WebAuthn/passkey ceremonies and social start navigation are
+browser-only (TypeScript helpers); the Go and Python SDKs intentionally cover server-side
+APIs and never handle private keys. Browser-oriented SDKs never accept admin keys.
 
 ## Verification
 

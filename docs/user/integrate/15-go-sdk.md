@@ -239,6 +239,14 @@ if !authapi.VerifyWebhookSignature(endpointSecret, body, r.Header.Get(authapi.We
 `SignWebhookPayload` produces the same format for tests and simulators. Always use the
 raw body; re-marshalling JSON changes the signature.
 
+## Browser-only flows
+
+WebAuthn/passkey login and registration ceremonies, WebAuthn 2FA and social-login start
+navigation require a browser and `navigator.credentials`/cookie handling. The Go SDK does
+not create or collect browser credentials or private keys; use the TypeScript browser
+helpers for those flows and call the Go SDK for server-side API work. Admin keys must not
+be shipped to browser code.
+
 ## Errors and retries
 
 Every non-2xx response is an `*authapi.APIError` with `StatusCode`, `Message`, `RequestID`

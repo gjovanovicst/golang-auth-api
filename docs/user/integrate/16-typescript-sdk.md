@@ -236,6 +236,38 @@ if (!(await verifyWebhookSignature(endpointSecret, raw, signature))) {
 `signWebhookPayload` produces the same format for tests and simulators. The helper accepts
 a string or `Uint8Array`, and uses case-insensitive hex matching.
 
+## Browser helpers: social start and passkeys
+
+Social login starts with a browser navigation. The SDK builds the URL with `app_id` in the
+query (browser navigation cannot set `X-App-ID`) and optional `redirect_uri`:
+
+```ts
+window.location.assign(client.socialLoginUrl("google", window.location.origin + "/callback"));
+```
+
+Passkey ceremonies use `navigator.credentials` and never expose private keys to the SDK.
+The SDK converts the server's base64url JSON to `ArrayBuffer` inputs and serializes the
+browser credential back to the API's JSON shape:
+
+```ts
+// Discoverable/passwordless login
+await client.passkeyLogin();
+
+// Register a passkey for the authenticated user
+await client.passkeyRegister("Laptop");
+
+// Complete a passkey 2FA login challenge
+const tokens = await client.passkey2FALogin(tempToken);
+```
+
+The second argument of each passkey method can be a custom `WebAuthnLike`
+(`get`/`create`) for tests or a non-browser adapter; in a browser the default is
+`navigator.credentials`. Passkey management (`/passkeys`, rename/delete) and WebAuthn
+ceremonies are browser-only; Go/Python SDKs deliberately do not implement them. The
+magic-link API is email request/verify and exposes no non-secret redirect URL, so there is
+no magic-link URL helper. Admin credentials must never be bundled with these browser
+helpers.
+
 ## Errors, retries, timeouts
 
 Non-2xx responses throw `ApiError` with `status`, `message`, `requestId` and `body`;
@@ -272,12 +304,13 @@ cd sdk/ts && npm run build && python -m http.server 8081
 # open http://localhost:8081/examples/vanilla/
 ```
 
-`npm test` runs 36 tests with the built-in `node:test` runner against stubbed `fetch`
+`npm test` runs 40 tests with the built-in `node:test` runner against stubbed `fetch`
 calls — token storage, the 2FA challenge, refresh-on-401 and the single-flight refresh,
 logout, retry policy, error mapping, abort handling, OIDC helpers, enterprise SSO helpers,
-profile/social/session flows, 2FA/phone/trusted-device flows, activity-log/export flows and
-webhook signatures. CI runs `types:check`, `typecheck`, `build` and `test` in the
-`TypeScript SDK` job (`make ts-check` locally after `npm ci`).
+profile/social/session flows, 2FA/phone/trusted-device flows, activity-log/export flows,
+mocked WebAuthn/social browser helpers and webhook signatures. CI runs `types:check`,
+`typecheck`, `build` and `test` in the `TypeScript SDK` job (`make ts-check` locally after
+`npm ci`).
 
 The live contract suite shares a generated fixture with the Go and Python SDKs. Start the API and its
 PostgreSQL/Redis stack, then run `make contract-fixture && make sdk-contract`; the fixture

@@ -8,6 +8,15 @@ import {
 	type VerifyIdTokenOptions,
 } from "./idtoken.js";
 import { MemoryTokenStorage, type TokenStorage } from "./storage.js";
+import {
+	browserCredentials,
+	passkeyAssertionToJSON,
+	passkeyAttestationToJSON,
+	preparePasskeyRegistrationOptions,
+	preparePasskeyRequestOptions,
+	type SupportedSocialProvider,
+	type WebAuthnLike,
+} from "./passkey.js";
 import type {
 	ActivityLog,
 	ActivityLogExportJSON,
@@ -487,6 +496,108 @@ export class AuthClient {
 
 	async revokeAllTrustedDevices(options: RequestOptions = {}): Promise<void> {
 		await this.authenticated<unknown>("/2fa/trusted-devices", { method: "DELETE" }, options);
+	}
+
+	// ---------------------------------------------------------------------
+	// Browser helpers: social start and WebAuthn
+	// ---------------------------------------------------------------------
+
+	/** Builds the browser URL for a social login start. The app_id query is required. */
+	socialLoginUrl(provider: SupportedSocialProvider, redirectUri?: string): string {
+		if (provider !== "google" && provider !== "facebook" && provider !== "github") {
+			throw new Error(`auth client: unsupported social provider ${String(provider)}`);
+		}
+		const url = new URL(`${this.baseUrl}/auth/${provider}/login`);
+		url.searchParams.set("app_id", this.appId);
+		if (redirectUri) url.searchParams.set("redirect_uri", redirectUri);
+		return url.toString();
+	}
+
+	/** Starts and completes a discoverable passkey login in the current browser. */
+	async passkeyLogin(options: RequestOptions = {}, webAuthn?: WebAuthnLike): Promise<Tokens> {
+		const { data } = await this.request<{ options: Record<string, unknown>; session_id: string }>(
+			"/passkey/login/begin",
+			{ method: "POST" },
+			options,
+		);
+		const assertion = await (webAuthn ?? browserCredentials()).get(
+			preparePasskeyRequestOptions(data.options),
+		);
+		if (!assertion) throw new Error("auth client: passkey assertion was cancelled");
+		const { data: tokenData } = await this.request<TokenResponse>(
+			"/passkey/login/finish",
+			{
+				method: "POST",
+				body: JSON.stringify({
+					session_id: data.session_id,
+					credential: passkeyAssertionToJSON(assertion as PublicKeyCredential),
+				}),
+			},
+			options,
+		);
+		const tokens = toTokens(tokenData);
+		this.storage.save(tokens);
+		return tokens;
+	}
+
+	/** Completes a passkey 2FA login challenge for the temporary login token. */
+	async passkey2FALogin(
+		tempToken: string,
+		options: RequestOptions = {},
+		webAuthn?: WebAuthnLike,
+	): Promise<Tokens> {
+		const { data } = await this.request<{ options: Record<string, unknown> }>(
+			"/2fa/passkey/begin",
+			{ method: "POST", body: JSON.stringify({ temp_token: tempToken }) },
+			options,
+		);
+		const assertion = await (webAuthn ?? browserCredentials()).get(
+			preparePasskeyRequestOptions(data.options),
+		);
+		if (!assertion) throw new Error("auth client: passkey assertion was cancelled");
+		const { data: tokenData } = await this.request<TokenResponse>(
+			"/2fa/passkey/finish",
+			{
+				method: "POST",
+				body: JSON.stringify({
+					temp_token: tempToken,
+					credential: passkeyAssertionToJSON(assertion as PublicKeyCredential),
+				}),
+			},
+			options,
+		);
+		const tokens = toTokens(tokenData);
+		this.storage.save(tokens);
+		return tokens;
+	}
+
+	/** Registers a new passkey for the authenticated user. */
+	async passkeyRegister(
+		name: string,
+		options: RequestOptions = {},
+		webAuthn?: WebAuthnLike,
+	): Promise<void> {
+		if (!name) throw new Error("auth client: passkey name is required");
+		const data = await this.authenticated<{ options: Record<string, unknown> }>(
+			"/passkey/register/begin",
+			{ method: "POST" },
+			options,
+		);
+		const credential = await (webAuthn ?? browserCredentials()).create(
+			preparePasskeyRegistrationOptions(data.options),
+		);
+		if (!credential) throw new Error("auth client: passkey registration was cancelled");
+		await this.authenticated<unknown>(
+			"/passkey/register/finish",
+			{
+				method: "POST",
+				body: JSON.stringify({
+					name,
+					credential: passkeyAttestationToJSON(credential as PublicKeyCredential),
+				}),
+			},
+			options,
+		);
 	}
 
 	// ---------------------------------------------------------------------

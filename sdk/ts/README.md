@@ -20,7 +20,9 @@ const user = await client.profile();
 ```
 
 The package ships ESM, CommonJS, declarations and source maps, uses platform `fetch` and
-Web Crypto, and runs in browsers, Node 20+, Deno and edge runtimes. Admin API keys and
-SCIM tokens are intentionally not handled by this browser-oriented SDK.
+Web Crypto, and runs in browsers, Node 20+, Deno and edge runtimes. Browser-only helpers
+cover social login start URLs and WebAuthn/passkey login, registration and 2FA ceremonies;
+credentials/private keys never leave the browser through the SDK. Admin API keys and SCIM
+tokens are intentionally not handled by this browser-oriented SDK.
 
 See the full guide: [TypeScript SDK](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/user/integrate/16-typescript-sdk.md).

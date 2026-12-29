@@ -349,8 +349,10 @@ func main() {
 	settingsRepo := admin.NewSettingsRepository(database.DB)
 	settingsService := admin.NewSettingsService(settingsRepo)
 	assistantService.Actions = assistant.NewGormActionStore(database.DB)
+	toolReader := aitools.NewGormReader(database.DB, settingsService)
+	toolReader.Assistant = assistantService
 	assistantService.Tools = aitools.NewRegistryWithWriter(
-		aitools.NewGormReader(database.DB, settingsService),
+		toolReader,
 		aitools.NewGormWriter(database.DB, settingsService),
 	)
 	guiHandler := admin.NewGUIHandler(accountService, dashboardService, adminRepo, settingsService, emailService, rbacService, webauthnService)

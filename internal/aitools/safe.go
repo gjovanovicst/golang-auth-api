@@ -1,6 +1,8 @@
 package aitools
 
 import (
+	"encoding/json"
+	"sort"
 	"time"
 
 	"github.com/gjovanovicst/auth_api/internal/admin"
@@ -356,4 +358,224 @@ func safeSettings(categories []admin.SettingsCategory) []SettingRecord {
 		}
 	}
 	return result
+}
+
+// ─── AI operations diagnostics DTOs ───────────────────────────────────────────────────
+
+type ssoDomainDTO struct {
+	ID         uuid.UUID  `json:"id"`
+	Domain     string     `json:"domain"`
+	Verified   bool       `json:"verified"`
+	VerifiedAt *time.Time `json:"verified_at,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
+}
+
+type ssoProviderDTO struct {
+	ID                  uuid.UUID `json:"id"`
+	Kind                string    `json:"kind"`
+	Name                string    `json:"name"`
+	Enabled             bool      `json:"enabled"`
+	JITEnabled          bool      `json:"jit_enabled"`
+	AllowedEmailDomains []string  `json:"allowed_email_domains"`
+	OIDCIssuer          string    `json:"oidc_issuer,omitempty"`
+	OIDCClientID        string    `json:"oidc_client_id,omitempty"`
+	OIDCScopes          []string  `json:"oidc_scopes,omitempty"`
+	SAMLIdPEntityID     string    `json:"saml_idp_entity_id,omitempty"`
+	SAMLSsoURL          string    `json:"saml_sso_url,omitempty"`
+	SAMLSloURL          string    `json:"saml_slo_url,omitempty"`
+	CreatedAt           time.Time `json:"created_at"`
+}
+
+type ssoPolicyDTO struct {
+	ID        uuid.UUID  `json:"id"`
+	AppID     *uuid.UUID `json:"app_id,omitempty"`
+	Mode      string     `json:"mode"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+}
+
+type scimTokenDTO struct {
+	ID          uuid.UUID  `json:"id"`
+	Label       string     `json:"label"`
+	TokenPrefix string     `json:"token_prefix"`
+	CreatedBy   string     `json:"created_by"`
+	LastUsedAt  *time.Time `json:"last_used_at,omitempty"`
+	RevokedAt   *time.Time `json:"revoked_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
+type scimFailureDTO struct {
+	Timestamp time.Time `json:"timestamp"`
+	Operation string    `json:"operation,omitempty"`
+	Status    int       `json:"status,omitempty"`
+	SCIMType  string    `json:"scim_type,omitempty"`
+	Actor     string    `json:"actor,omitempty"`
+}
+
+type aiBudgetDTO struct {
+	DailyTokens             int64  `json:"daily_tokens"`
+	DailyLimit              int64  `json:"daily_limit"`
+	MonthlyTokens           int64  `json:"monthly_tokens"`
+	MonthlyLimit            int64  `json:"monthly_limit"`
+	PerAdminDailyLimit      int64  `json:"per_admin_daily_limit"`
+	WarningThresholdPercent int    `json:"warning_threshold_percent"`
+	Warning                 string `json:"warning,omitempty"`
+}
+
+type aiUsageTotalsDTO struct {
+	InputTokens     int64 `json:"input_tokens"`
+	OutputTokens    int64 `json:"output_tokens"`
+	EstimatedTokens int64 `json:"estimated_tokens"`
+	TotalTokens     int64 `json:"total_tokens"`
+	Messages        int64 `json:"messages"`
+}
+
+type aiUsageAdminDTO struct {
+	AdminID         uuid.UUID `json:"admin_id"`
+	AdminUsername   string    `json:"admin_username"`
+	InputTokens     int64     `json:"input_tokens"`
+	OutputTokens    int64     `json:"output_tokens"`
+	EstimatedTokens int64     `json:"estimated_tokens"`
+	TotalTokens     int64     `json:"total_tokens"`
+	Messages        int64     `json:"messages"`
+}
+
+type aiUsageProviderDTO struct {
+	Provider        string `json:"provider"`
+	Model           string `json:"model"`
+	InputTokens     int64  `json:"input_tokens"`
+	OutputTokens    int64  `json:"output_tokens"`
+	EstimatedTokens int64  `json:"estimated_tokens"`
+	TotalTokens     int64  `json:"total_tokens"`
+	Messages        int64  `json:"messages"`
+}
+
+type aiStatusDTO struct {
+	Available      bool                 `json:"available"`
+	Enabled        bool                 `json:"enabled"`
+	ProviderSource string               `json:"provider_source,omitempty"`
+	Provider       string               `json:"provider,omitempty"`
+	Model          string               `json:"model,omitempty"`
+	Reason         string               `json:"reason,omitempty"`
+	Warning        string               `json:"warning,omitempty"`
+	Budget         aiBudgetDTO          `json:"budget"`
+	Monthly        aiUsageTotalsDTO     `json:"monthly_usage"`
+	Admins         []aiUsageAdminDTO    `json:"admins"`
+	Providers      []aiUsageProviderDTO `json:"providers"`
+}
+
+func safeJSONStringList(raw []byte) []string {
+	var values []string
+	if len(raw) > 0 && json.Unmarshal(raw, &values) == nil {
+		return values
+	}
+	return []string{}
+}
+
+func safeSSODomains(rows []models.OrganizationDomain) []ssoDomainDTO {
+	out := make([]ssoDomainDTO, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, ssoDomainDTO{ID: row.ID, Domain: row.Domain, Verified: row.VerifiedAt != nil, VerifiedAt: row.VerifiedAt, CreatedAt: row.CreatedAt})
+	}
+	return out
+}
+
+func safeSSOProviders(rows []models.OrganizationSSOProvider) []ssoProviderDTO {
+	out := make([]ssoProviderDTO, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, ssoProviderDTO{
+			ID: row.ID, Kind: row.Kind, Name: row.Name, Enabled: row.Enabled, JITEnabled: row.JITEnabled,
+			AllowedEmailDomains: safeJSONStringList(row.AllowedEmailDomains),
+			OIDCIssuer:          row.OIDCIssuer, OIDCClientID: row.OIDCClientID, OIDCScopes: safeJSONStringList(row.OIDCScopes),
+			SAMLIdPEntityID: row.SAMLIdPEntityID, SAMLSsoURL: row.SAMLSsoURL, SAMLSloURL: row.SAMLSloURL,
+			CreatedAt: row.CreatedAt,
+		})
+	}
+	return out
+}
+
+func safeSSOPolicies(rows []models.OrganizationSSOPolicy) []ssoPolicyDTO {
+	out := make([]ssoPolicyDTO, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, ssoPolicyDTO{ID: row.ID, AppID: row.AppID, Mode: row.Mode, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt})
+	}
+	return out
+}
+
+func safeSCIMTokens(rows []models.SCIMToken) []scimTokenDTO {
+	out := make([]scimTokenDTO, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, scimTokenDTO{ID: row.ID, Label: row.Label, TokenPrefix: row.TokenPrefix, CreatedBy: row.CreatedBy, LastUsedAt: row.LastUsedAt, RevokedAt: row.RevokedAt, CreatedAt: row.CreatedAt})
+	}
+	return out
+}
+
+func safeSCIMFailures(rows []SCIMFailureRecord, limit int) []scimFailureDTO {
+	if limit <= 0 || limit > len(rows) {
+		limit = len(rows)
+	}
+	out := make([]scimFailureDTO, 0, limit)
+	for _, row := range rows[:limit] {
+		out = append(out, scimFailureDTO{Timestamp: row.Timestamp, Operation: row.Operation, Status: row.Status, SCIMType: row.SCIMType, Actor: row.Actor})
+	}
+	return out
+}
+
+func safeAIOperationsStatus(record AIOperationsStatus, limit int) aiStatusDTO {
+	if limit <= 0 {
+		limit = 10
+	}
+	out := aiStatusDTO{
+		Available: record.Status.Available, Enabled: record.Status.Enabled,
+		ProviderSource: record.Status.ProviderSource, Provider: record.Status.Provider, Model: record.Status.Model,
+		Reason: record.Status.Reason, Warning: record.Status.Warning,
+		Budget: aiBudgetDTO{
+			DailyTokens: record.Budget.DailyTokens, DailyLimit: record.Budget.DailyLimit,
+			MonthlyTokens: record.Budget.MonthlyTokens, MonthlyLimit: record.Budget.MonthlyLimit,
+			PerAdminDailyLimit: record.Budget.PerAdminDailyLimit, WarningThresholdPercent: record.Budget.WarningThresholdPercent,
+			Warning: record.Budget.Warning,
+		},
+		Monthly: aiUsageTotalsDTO{
+			InputTokens: record.Usage.Totals.InputTokens, OutputTokens: record.Usage.Totals.OutputTokens,
+			EstimatedTokens: record.Usage.Totals.EstimatedTokens,
+			TotalTokens:     record.Usage.Totals.InputTokens + record.Usage.Totals.OutputTokens,
+			Messages:        record.Usage.Totals.Messages,
+		},
+		Admins:    make([]aiUsageAdminDTO, 0, minInt(limit, len(record.Usage.Admins))),
+		Providers: make([]aiUsageProviderDTO, 0, minInt(limit, len(record.Usage.Providers))),
+	}
+	admins := make([]aiUsageAdminDTO, 0, len(record.Usage.Admins))
+	for _, row := range record.Usage.Admins {
+		admins = append(admins, aiUsageAdminDTO{
+			AdminID: row.AdminID, AdminUsername: row.AdminUsername, InputTokens: row.InputTokens,
+			OutputTokens: row.OutputTokens, EstimatedTokens: row.EstimatedTokens,
+			TotalTokens: row.InputTokens + row.OutputTokens, Messages: row.Messages,
+		})
+	}
+	sort.Slice(admins, func(i, j int) bool { return admins[i].TotalTokens > admins[j].TotalTokens })
+	if len(admins) > limit {
+		admins = admins[:limit]
+	}
+	out.Admins = admins
+	providers := make([]aiUsageProviderDTO, 0, len(record.Usage.Providers))
+	for _, row := range record.Usage.Providers {
+		providers = append(providers, aiUsageProviderDTO{
+			Provider: row.Provider, Model: row.Model, InputTokens: row.InputTokens,
+			OutputTokens: row.OutputTokens, EstimatedTokens: row.EstimatedTokens,
+			TotalTokens: row.InputTokens + row.OutputTokens, Messages: row.Messages,
+		})
+	}
+	sort.Slice(providers, func(i, j int) bool { return providers[i].TotalTokens > providers[j].TotalTokens })
+	if len(providers) > limit {
+		providers = providers[:limit]
+	}
+	out.Providers = providers
+	return out
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }

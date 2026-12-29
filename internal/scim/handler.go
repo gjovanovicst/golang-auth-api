@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/gjovanovicst/auth_api/web"
+	"github.com/google/uuid"
 )
 
 // Handler serves the SCIM 2.0 endpoints.
@@ -160,7 +161,12 @@ func respondSCIM(c *gin.Context, status int, payload interface{}) {
 	c.JSON(status, payload)
 }
 
-func respondSCIMError(c *gin.Context, err error) {
+func (h *Handler) respondSCIMError(c *gin.Context, err error) {
+	if organizationID := scimOrganizationID(c); organizationID != "" && h != nil && h.Service != nil {
+		if parsed, parseErr := uuid.Parse(organizationID); parseErr == nil {
+			h.Service.RecordFailure(parsed, scimActor(c), c.Request.Method+" "+c.FullPath(), err)
+		}
+	}
 	if apiErr, ok := err.(*APIError); ok {
 		respondSCIM(c, apiErr.Status, errorResponse(apiErr.Status, apiErr.SCIMType, apiErr.Detail))
 		return
@@ -324,13 +330,13 @@ func (h *Handler) ListUsers(c *gin.Context) {
 	orgID := scimOrganizationID(c)
 	query, parseErr := parseUserFilter(c.Query("filter"))
 	if parseErr != nil {
-		respondSCIMError(c, parseErr)
+		h.respondSCIMError(c, parseErr)
 		return
 	}
 	start, count := parsePage(c)
 	users, total, err := h.Service.ListUsers(orgID, query, start, count, c.Query("sortBy"), c.Query("sortOrder"))
 	if err != nil {
-		respondSCIMError(c, statusError(500, "", "Failed to list users"))
+		h.respondSCIMError(c, statusError(500, "", "Failed to list users"))
 		return
 	}
 	resources := make([]UserResource, 0, len(users))
@@ -348,22 +354,22 @@ func (h *Handler) ListUsers(c *gin.Context) {
 func (h *Handler) SearchUsers(c *gin.Context) {
 	var req SearchRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM SearchRequest payload"))
+		h.respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM SearchRequest payload"))
 		return
 	}
 	if unsupported := searchUnsupported(req); unsupported != nil {
-		respondSCIMError(c, unsupported)
+		h.respondSCIMError(c, unsupported)
 		return
 	}
 	query, parseErr := parseUserFilter(req.Filter)
 	if parseErr != nil {
-		respondSCIMError(c, parseErr)
+		h.respondSCIMError(c, parseErr)
 		return
 	}
 	start, count := searchPage(req)
 	users, total, err := h.Service.ListUsers(scimOrganizationID(c), query, start, count, req.SortBy, req.SortOrder)
 	if err != nil {
-		respondSCIMError(c, statusError(500, "", "Failed to search users"))
+		h.respondSCIMError(c, statusError(500, "", "Failed to search users"))
 		return
 	}
 	resources := make([]UserResource, 0, len(users))
@@ -380,12 +386,12 @@ func (h *Handler) SearchUsers(c *gin.Context) {
 func (h *Handler) CreateUser(c *gin.Context) {
 	var req userRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM User payload"))
+		h.respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM User payload"))
 		return
 	}
 	user, err := h.Service.CreateUser(scimOrganizationID(c), userInputFromRequest(req), scimActor(c))
 	if err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	c.Header("Location", "/scim/v2/Users/"+user.ID.String())
@@ -396,7 +402,7 @@ func (h *Handler) CreateUser(c *gin.Context) {
 func (h *Handler) GetUser(c *gin.Context) {
 	user, err := h.Service.GetUser(scimOrganizationID(c), c.Param("id"))
 	if err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	c.Header("ETag", scimVersion(user.UpdatedAt))
@@ -406,16 +412,16 @@ func (h *Handler) GetUser(c *gin.Context) {
 func (h *Handler) ReplaceUser(c *gin.Context) {
 	var req userRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM User payload"))
+		h.respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM User payload"))
 		return
 	}
 	current, getErr := h.Service.GetUser(scimOrganizationID(c), c.Param("id"))
 	if getErr != nil {
-		respondSCIMError(c, getErr)
+		h.respondSCIMError(c, getErr)
 		return
 	}
 	if err := checkIfMatch(c, current.UpdatedAt); err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	in := userInputFromRequest(req)
@@ -424,7 +430,7 @@ func (h *Handler) ReplaceUser(c *gin.Context) {
 		LastName: in.LastName, ExternalID: in.ExternalID, Active: in.Active,
 	}, scimActor(c))
 	if err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	c.Header("ETag", scimVersion(user.UpdatedAt))
@@ -434,16 +440,16 @@ func (h *Handler) ReplaceUser(c *gin.Context) {
 func (h *Handler) PatchUser(c *gin.Context) {
 	var patch PatchRequest
 	if err := c.ShouldBindJSON(&patch); err != nil {
-		respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM PatchOp payload"))
+		h.respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM PatchOp payload"))
 		return
 	}
 	user, err := h.Service.GetUser(scimOrganizationID(c), c.Param("id"))
 	if err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	if err := checkIfMatch(c, user.UpdatedAt); err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	state, display, first, last := userStateFromModel(user)
@@ -451,7 +457,7 @@ func (h *Handler) PatchUser(c *gin.Context) {
 	state.Name = &SCIMName{GivenName: first, FamilyName: last}
 	for _, op := range patch.Operations {
 		if applyErr := applyUserPatchOperation(&state, op); applyErr != nil {
-			respondSCIMError(c, applyErr)
+			h.respondSCIMError(c, applyErr)
 			return
 		}
 	}
@@ -465,7 +471,7 @@ func (h *Handler) PatchUser(c *gin.Context) {
 		LastName: state.Name.FamilyName, ExternalID: state.ExternalID, Active: active,
 	}, scimActor(c))
 	if err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	c.Header("ETag", scimVersion(updated.UpdatedAt))
@@ -475,15 +481,15 @@ func (h *Handler) PatchUser(c *gin.Context) {
 func (h *Handler) DeleteUser(c *gin.Context) {
 	current, err := h.Service.GetUser(scimOrganizationID(c), c.Param("id"))
 	if err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	if err := checkIfMatch(c, current.UpdatedAt); err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	if err := h.Service.DeleteUser(scimOrganizationID(c), c.Param("id"), scimActor(c)); err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -643,13 +649,13 @@ func (h *Handler) ListGroups(c *gin.Context) {
 	orgID := scimOrganizationID(c)
 	query, parseErr := parseGroupFilter(c.Query("filter"))
 	if parseErr != nil {
-		respondSCIMError(c, parseErr)
+		h.respondSCIMError(c, parseErr)
 		return
 	}
 	start, count := parsePage(c)
 	teams, total, err := h.Service.ListTeams(orgID, query, start, count, c.Query("sortBy"), c.Query("sortOrder"))
 	if err != nil {
-		respondSCIMError(c, statusError(500, "", "Failed to list groups"))
+		h.respondSCIMError(c, statusError(500, "", "Failed to list groups"))
 		return
 	}
 	resources := make([]GroupResource, 0, len(teams))
@@ -669,22 +675,22 @@ func (h *Handler) ListGroups(c *gin.Context) {
 func (h *Handler) SearchGroups(c *gin.Context) {
 	var req SearchRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM SearchRequest payload"))
+		h.respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM SearchRequest payload"))
 		return
 	}
 	if unsupported := searchUnsupported(req); unsupported != nil {
-		respondSCIMError(c, unsupported)
+		h.respondSCIMError(c, unsupported)
 		return
 	}
 	query, parseErr := parseGroupFilter(req.Filter)
 	if parseErr != nil {
-		respondSCIMError(c, parseErr)
+		h.respondSCIMError(c, parseErr)
 		return
 	}
 	start, count := searchPage(req)
 	teams, total, err := h.Service.ListTeams(scimOrganizationID(c), query, start, count, req.SortBy, req.SortOrder)
 	if err != nil {
-		respondSCIMError(c, statusError(500, "", "Failed to search groups"))
+		h.respondSCIMError(c, statusError(500, "", "Failed to search groups"))
 		return
 	}
 	resources := make([]GroupResource, 0, len(teams))
@@ -702,7 +708,7 @@ func (h *Handler) SearchGroups(c *gin.Context) {
 
 // Bulk implements the RFC 7644 bulk endpoint as an explicitly unsupported operation.
 func (h *Handler) Bulk(c *gin.Context) {
-	respondSCIMError(c, statusError(http.StatusNotImplemented, "", "SCIM bulk operations are not supported"))
+	h.respondSCIMError(c, statusError(http.StatusNotImplemented, "", "SCIM bulk operations are not supported"))
 }
 
 func groupMemberValues(req groupRequest) []string {
@@ -716,12 +722,12 @@ func groupMemberValues(req groupRequest) []string {
 func (h *Handler) CreateGroup(c *gin.Context) {
 	var req groupRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM Group payload"))
+		h.respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM Group payload"))
 		return
 	}
 	team, err := h.Service.CreateTeam(scimOrganizationID(c), req.DisplayName, req.ExternalID, groupMemberValues(req), scimActor(c))
 	if err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	members, _ := h.Service.TeamMembers(team.ID.String())
@@ -733,7 +739,7 @@ func (h *Handler) CreateGroup(c *gin.Context) {
 func (h *Handler) GetGroup(c *gin.Context) {
 	team, err := h.Service.GetTeam(scimOrganizationID(c), c.Param("id"))
 	if err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	members, _ := h.Service.TeamMembers(team.ID.String())
@@ -744,21 +750,21 @@ func (h *Handler) GetGroup(c *gin.Context) {
 func (h *Handler) ReplaceGroup(c *gin.Context) {
 	var req groupRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM Group payload"))
+		h.respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM Group payload"))
 		return
 	}
 	current, getErr := h.Service.GetTeam(scimOrganizationID(c), c.Param("id"))
 	if getErr != nil {
-		respondSCIMError(c, getErr)
+		h.respondSCIMError(c, getErr)
 		return
 	}
 	if err := checkIfMatch(c, current.UpdatedAt); err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	team, err := h.Service.UpdateTeam(scimOrganizationID(c), c.Param("id"), req.DisplayName, req.ExternalID, groupMemberValues(req), scimActor(c))
 	if err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	members, _ := h.Service.TeamMembers(team.ID.String())
@@ -769,16 +775,16 @@ func (h *Handler) ReplaceGroup(c *gin.Context) {
 func (h *Handler) PatchGroup(c *gin.Context) {
 	var patch PatchRequest
 	if err := c.ShouldBindJSON(&patch); err != nil {
-		respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM PatchOp payload"))
+		h.respondSCIMError(c, badRequest("invalidSyntax", "Invalid SCIM PatchOp payload"))
 		return
 	}
 	team, err := h.Service.GetTeam(scimOrganizationID(c), c.Param("id"))
 	if err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	if err := checkIfMatch(c, team.UpdatedAt); err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	members, _ := h.Service.TeamMembers(team.ID.String())
@@ -791,19 +797,19 @@ func (h *Handler) PatchGroup(c *gin.Context) {
 	for _, op := range patch.Operations {
 		opName := strings.ToLower(strings.TrimSpace(op.Op))
 		if opName != "add" && opName != "replace" && opName != "remove" {
-			respondSCIMError(c, badRequest("invalidSyntax", "Unsupported PATCH op"))
+			h.respondSCIMError(c, badRequest("invalidSyntax", "Unsupported PATCH op"))
 			return
 		}
 		path := strings.ToLower(strings.TrimSpace(op.Path))
 		switch {
 		case path == "displayname":
 			if opName == "remove" {
-				respondSCIMError(c, badRequest("invalidPath", "displayName cannot be removed"))
+				h.respondSCIMError(c, badRequest("invalidPath", "displayName cannot be removed"))
 				return
 			}
 			value, valueErr := patchString(op.Value)
 			if valueErr != nil {
-				respondSCIMError(c, valueErr)
+				h.respondSCIMError(c, valueErr)
 				return
 			}
 			displayName = value
@@ -813,7 +819,7 @@ func (h *Handler) PatchGroup(c *gin.Context) {
 			} else {
 				value, valueErr := patchString(op.Value)
 				if valueErr != nil {
-					respondSCIMError(c, valueErr)
+					h.respondSCIMError(c, valueErr)
 					return
 				}
 				externalID = value
@@ -822,20 +828,20 @@ func (h *Handler) PatchGroup(c *gin.Context) {
 			var values []string
 			if strings.HasPrefix(path, "members[") {
 				if opName != "remove" {
-					respondSCIMError(c, badRequest("invalidPath", "members[value eq ...] supports remove only"))
+					h.respondSCIMError(c, badRequest("invalidPath", "members[value eq ...] supports remove only"))
 					return
 				}
 				start := strings.Index(path, "\"")
 				end := strings.LastIndex(path, "\"")
 				if start < 0 || end <= start {
-					respondSCIMError(c, badRequest("invalidPath", "Invalid members path"))
+					h.respondSCIMError(c, badRequest("invalidPath", "Invalid members path"))
 					return
 				}
 				values = []string{path[start+1 : end]}
 			} else if opName != "remove" || len(op.Value) > 0 {
 				var memberRefs []SCIMMember
 				if err := json.Unmarshal(op.Value, &memberRefs); err != nil {
-					respondSCIMError(c, badRequest("invalidValue", "members must be an array"))
+					h.respondSCIMError(c, badRequest("invalidValue", "members must be an array"))
 					return
 				}
 				for _, member := range memberRefs {
@@ -846,7 +852,7 @@ func (h *Handler) PatchGroup(c *gin.Context) {
 		case path == "":
 			var fields map[string]json.RawMessage
 			if err := json.Unmarshal(op.Value, &fields); err != nil {
-				respondSCIMError(c, badRequest("invalidValue", "PATCH value must be an object when path is empty"))
+				h.respondSCIMError(c, badRequest("invalidValue", "PATCH value must be an object when path is empty"))
 				return
 			}
 			for field, raw := range fields {
@@ -854,7 +860,7 @@ func (h *Handler) PatchGroup(c *gin.Context) {
 				case "displayname":
 					value, valueErr := patchString(raw)
 					if valueErr != nil {
-						respondSCIMError(c, valueErr)
+						h.respondSCIMError(c, valueErr)
 						return
 					}
 					displayName = value
@@ -864,7 +870,7 @@ func (h *Handler) PatchGroup(c *gin.Context) {
 					} else {
 						value, valueErr := patchString(raw)
 						if valueErr != nil {
-							respondSCIMError(c, valueErr)
+							h.respondSCIMError(c, valueErr)
 							return
 						}
 						externalID = value
@@ -872,7 +878,7 @@ func (h *Handler) PatchGroup(c *gin.Context) {
 				case "members":
 					var memberRefs []SCIMMember
 					if err := json.Unmarshal(raw, &memberRefs); err != nil {
-						respondSCIMError(c, badRequest("invalidValue", "members must be an array"))
+						h.respondSCIMError(c, badRequest("invalidValue", "members must be an array"))
 						return
 					}
 					values := make([]string, 0, len(memberRefs))
@@ -881,18 +887,18 @@ func (h *Handler) PatchGroup(c *gin.Context) {
 					}
 					memberIDs = applyGroupMemberPatch(memberIDs, values, opName, true)
 				default:
-					respondSCIMError(c, badRequest("invalidPath", fmt.Sprintf("Unsupported PATCH path %q", field)))
+					h.respondSCIMError(c, badRequest("invalidPath", fmt.Sprintf("Unsupported PATCH path %q", field)))
 					return
 				}
 			}
 		default:
-			respondSCIMError(c, badRequest("invalidPath", fmt.Sprintf("Unsupported PATCH path %q", op.Path)))
+			h.respondSCIMError(c, badRequest("invalidPath", fmt.Sprintf("Unsupported PATCH path %q", op.Path)))
 			return
 		}
 	}
 	updated, err := h.Service.UpdateTeam(scimOrganizationID(c), c.Param("id"), displayName, externalID, memberIDs, scimActor(c))
 	if err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	finalMembers, _ := h.Service.TeamMembers(updated.ID.String())
@@ -943,15 +949,15 @@ func applyGroupMemberPatch(current, values []string, op string, barePath bool) [
 func (h *Handler) DeleteGroup(c *gin.Context) {
 	current, err := h.Service.GetTeam(scimOrganizationID(c), c.Param("id"))
 	if err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	if err := checkIfMatch(c, current.UpdatedAt); err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	if err := h.Service.DeleteTeam(scimOrganizationID(c), c.Param("id"), scimActor(c)); err != nil {
-		respondSCIMError(c, err)
+		h.respondSCIMError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

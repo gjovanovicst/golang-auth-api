@@ -2,10 +2,13 @@ package aitools
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/gjovanovicst/auth_api/internal/admin"
+	"github.com/gjovanovicst/auth_api/internal/assistant"
 	"github.com/gjovanovicst/auth_api/internal/redis"
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
@@ -33,6 +36,38 @@ type Reader interface {
 	ListActivityLogs(ctx context.Context, organizationID uuid.UUID, appID *uuid.UUID, eventType, severity string, limit int) ([]models.ActivityLog, error)
 	Settings(ctx context.Context, category string) ([]SettingRecord, error)
 	SessionSummary(ctx context.Context, organizationID uuid.UUID, appID *uuid.UUID, limit int) ([]SessionSummaryRecord, error)
+	ListOrganizationDomains(ctx context.Context, organizationID uuid.UUID, limit int) ([]models.OrganizationDomain, error)
+	ListOrganizationSSOProviders(ctx context.Context, organizationID uuid.UUID, limit int) ([]models.OrganizationSSOProvider, error)
+	ListOrganizationSSOPolicies(ctx context.Context, organizationID uuid.UUID, limit int) ([]models.OrganizationSSOPolicy, error)
+	ListSCIMTokens(ctx context.Context, organizationID uuid.UUID, limit int) ([]models.SCIMToken, error)
+	SCIMResourceCounts(ctx context.Context, organizationID uuid.UUID) (SCIMResourceCounts, error)
+	ListSCIMFailures(ctx context.Context, organizationID uuid.UUID, limit int) ([]SCIMFailureRecord, error)
+	AIOperationsStatus(ctx context.Context, organizationID uuid.UUID) (AIOperationsStatus, error)
+}
+
+// SCIMResourceCounts is the safe provisioned-resource summary for one organisation.
+type SCIMResourceCounts struct {
+	ProvisionedUsers  int64 `json:"provisioned_users"`
+	ProvisionedGroups int64 `json:"provisioned_groups"`
+	OrganizationUsers int64 `json:"organization_users"`
+	OrganizationTeams int64 `json:"organization_teams"`
+}
+
+// SCIMFailureRecord is a safe summary of one recorded SCIM provisioning failure.
+type SCIMFailureRecord struct {
+	Timestamp time.Time `json:"timestamp"`
+	Operation string    `json:"operation"`
+	Status    int       `json:"status"`
+	SCIMType  string    `json:"scim_type,omitempty"`
+	Actor     string    `json:"actor,omitempty"`
+}
+
+// AIOperationsStatus bundles the safe effective AI provider, budget and current-month
+// usage views for the assistant diagnostics tool.
+type AIOperationsStatus struct {
+	Status assistant.Status
+	Budget assistant.OrganizationBudgetStatus
+	Usage  assistant.OrganizationUsageReport
 }
 
 // SettingRecord is a safe resolved setting (non-sensitive only).
@@ -57,6 +92,7 @@ type SessionSummaryRecord struct {
 type GormReader struct {
 	DB              *gorm.DB
 	SettingsService *admin.SettingsService
+	Assistant       *assistant.Service
 }
 
 func NewGormReader(db *gorm.DB, settings *admin.SettingsService) *GormReader {
@@ -318,6 +354,101 @@ func (r *GormReader) SessionSummary(ctx context.Context, organizationID uuid.UUI
 		}
 		result = append(result, SessionSummaryRecord{AppID: app.ID.String(), AppName: app.Name, Sessions: int(count)})
 	}
+	return result, nil
+}
+
+func (r *GormReader) ListOrganizationDomains(ctx context.Context, organizationID uuid.UUID, limit int) ([]models.OrganizationDomain, error) {
+	var rows []models.OrganizationDomain
+	err := r.DB.WithContext(ctx).Where("organization_id = ?", organizationID).
+		Order("domain ASC").Limit(limit).Find(&rows).Error
+	return rows, err
+}
+
+func (r *GormReader) ListOrganizationSSOProviders(ctx context.Context, organizationID uuid.UUID, limit int) ([]models.OrganizationSSOProvider, error) {
+	var rows []models.OrganizationSSOProvider
+	err := r.DB.WithContext(ctx).Where("organization_id = ?", organizationID).
+		Order("name ASC").Limit(limit).Find(&rows).Error
+	return rows, err
+}
+
+func (r *GormReader) ListOrganizationSSOPolicies(ctx context.Context, organizationID uuid.UUID, limit int) ([]models.OrganizationSSOPolicy, error) {
+	var rows []models.OrganizationSSOPolicy
+	err := r.DB.WithContext(ctx).Where("organization_id = ?", organizationID).
+		Order("created_at ASC").Limit(limit).Find(&rows).Error
+	return rows, err
+}
+
+func (r *GormReader) ListSCIMTokens(ctx context.Context, organizationID uuid.UUID, limit int) ([]models.SCIMToken, error) {
+	var rows []models.SCIMToken
+	err := r.DB.WithContext(ctx).Where("organization_id = ?", organizationID).
+		Order("created_at DESC").Limit(limit).Find(&rows).Error
+	return rows, err
+}
+
+func (r *GormReader) SCIMResourceCounts(ctx context.Context, organizationID uuid.UUID) (SCIMResourceCounts, error) {
+	counts := SCIMResourceCounts{}
+	if err := r.DB.WithContext(ctx).Model(&models.User{}).
+		Where("organization_id = ?", organizationID).Count(&counts.OrganizationUsers).Error; err != nil {
+		return counts, err
+	}
+	if err := r.DB.WithContext(ctx).Model(&models.User{}).
+		Where("organization_id = ? AND scim_external_id <> ''", organizationID).Count(&counts.ProvisionedUsers).Error; err != nil {
+		return counts, err
+	}
+	if err := r.DB.WithContext(ctx).Model(&models.Team{}).
+		Where("organization_id = ?", organizationID).Count(&counts.OrganizationTeams).Error; err != nil {
+		return counts, err
+	}
+	if err := r.DB.WithContext(ctx).Model(&models.Team{}).
+		Where("organization_id = ? AND scim_external_id <> ''", organizationID).Count(&counts.ProvisionedGroups).Error; err != nil {
+		return counts, err
+	}
+	return counts, nil
+}
+
+func (r *GormReader) ListSCIMFailures(ctx context.Context, organizationID uuid.UUID, limit int) ([]SCIMFailureRecord, error) {
+	var rows []models.ActivityLog
+	err := r.DB.WithContext(ctx).Model(&models.ActivityLog{}).
+		Where("organization_id = ? AND event_type = ?", organizationID, "SCIM_OPERATION_FAILED").
+		Order("timestamp DESC").Limit(limit).Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	result := make([]SCIMFailureRecord, 0, len(rows))
+	for _, row := range rows {
+		record := SCIMFailureRecord{Timestamp: row.Timestamp}
+		var details map[string]interface{}
+		if json.Unmarshal(row.Details, &details) == nil {
+			record.Operation, _ = details["operation"].(string)
+			record.SCIMType, _ = details["scim_type"].(string)
+			record.Actor, _ = details["actor"].(string)
+			if status, ok := details["status"].(float64); ok {
+				record.Status = int(status)
+			}
+		}
+		result = append(result, record)
+	}
+	return result, nil
+}
+
+func (r *GormReader) AIOperationsStatus(ctx context.Context, organizationID uuid.UUID) (AIOperationsStatus, error) {
+	var result AIOperationsStatus
+	if r.Assistant == nil {
+		return result, errors.New("AI assistant is not available")
+	}
+	result.Status = r.Assistant.Status(ctx, organizationID)
+	budget, err := r.Assistant.OrganizationBudgetStatus(ctx, organizationID)
+	if err != nil {
+		return result, err
+	}
+	result.Budget = budget
+	now := time.Now().UTC()
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	usage, err := r.Assistant.OrganizationUsage(ctx, organizationID, monthStart, monthStart.AddDate(0, 1, 0))
+	if err != nil {
+		return result, err
+	}
+	result.Usage = usage
 	return result, nil
 }
 

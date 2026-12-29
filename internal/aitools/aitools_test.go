@@ -28,7 +28,8 @@ func TestRegistryDefinitionsAreStableAndValid(t *testing.T) {
 		"list_email_servers": true, "list_email_suppressions": true,
 		"list_webhook_endpoints": true, "list_webhook_deliveries": true,
 		"list_activity_logs": true, "get_effective_settings": true,
-		"get_session_summary": true,
+		"get_session_summary": true, "get_sso_status": true,
+		"get_scim_status": true, "get_ai_status": true,
 	}
 	seen := map[string]bool{}
 	for _, def := range defs {

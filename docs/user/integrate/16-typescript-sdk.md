@@ -56,6 +56,7 @@ store is cleared and the original error is thrown.
 | `login`, `verify2FALogin`, `refresh`, `logout`, `profile` | `/login`, `/2fa/login-verify`, `/refresh-token`, `/logout`, `/profile` |
 | `forgotPassword`, `resetPassword` | `/forgot-password`, `/reset-password` |
 | `generateTotp`, `verifyTotpSetup`, `enableTwoFactor`, `disableTwoFactor` | `/2fa/...` |
+| `ssoProviders`, `ssoStartUrl`, `exchangeSSO` | `/auth/sso/...` |
 
 ## OIDC with PKCE
 
@@ -116,6 +117,45 @@ Checks follow OIDC Core §3.1.3.7: signature, `iss`, `aud`, `nonce` when expecte
 accepted. `claims` is typed (`IDTokenClaims`): `sub`, `email`, `email_verified`, `name`,
 `nonce`, `auth_time` plus indexed access to any other claim.
 
+## Enterprise SSO
+
+Enterprise SSO is a browser flow. Discover the providers and redirect the browser to the
+start URL; the API sets the state-binding cookie on that navigation.
+
+```ts
+const providers = await client.ssoProviders();
+const startUrl = client.ssoStartUrl(providers.providers[0].id, window.location.origin + "/sso/callback");
+window.location.assign(startUrl);
+```
+
+When the IdP returns to the frontend with a one-time `sso_code`, exchange it. This helper
+uses `credentials: "include"` so the browser state cookie is sent:
+
+```ts
+const tokens = await client.exchangeSSO(new URL(location.href).searchParams.get("sso_code")!);
+```
+
+Never log the exchange code or state cookie. `ssoProviders` returns only the public
+provider shape (id/name/kind) and the app's `sso_required` policy.
+
+## Webhook signatures
+
+Deliveries carry `X-Webhook-Signature: sha256=<hex>` over the raw body. Use the Web
+Crypto helper before JSON parsing:
+
+```ts
+import { verifyWebhookSignature } from "@gjovanovicst/auth-api-client";
+
+const raw = new Uint8Array(await request.arrayBuffer());
+const signature = request.headers.get("x-webhook-signature") ?? "";
+if (!(await verifyWebhookSignature(endpointSecret, raw, signature))) {
+	return new Response("invalid signature", { status: 401 });
+}
+```
+
+`signWebhookPayload` produces the same format for tests and simulators. The helper accepts
+a string or `Uint8Array`, and uses case-insensitive hex matching.
+
 ## Errors, retries, timeouts
 
 Non-2xx responses throw `ApiError` with `status`, `message`, `requestId` and `body`;
@@ -152,8 +192,8 @@ cd sdk/ts && npm run build && python -m http.server 8081
 # open http://localhost:8081/examples/vanilla/
 ```
 
-`npm test` runs 14 tests with the built-in `node:test` runner against stubbed `fetch`
+`npm test` runs 24 tests with the built-in `node:test` runner against stubbed `fetch`
 calls — token storage, the 2FA challenge, refresh-on-401 and the single-flight refresh,
-logout, retry policy, error mapping, abort handling and the OIDC helpers. CI runs
-`types:check`, `typecheck`, `build` and `test` in the `TypeScript SDK` job
-(`make ts-check` locally after `npm ci`).
+logout, retry policy, error mapping, abort handling, OIDC helpers, enterprise SSO helpers
+and webhook signatures. CI runs `types:check`, `typecheck`, `build` and `test` in the
+`TypeScript SDK` job (`make ts-check` locally after `npm ci`).

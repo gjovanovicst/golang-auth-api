@@ -86,6 +86,17 @@ export interface ExchangeCodeParams {
 	codeVerifier?: string;
 }
 
+export interface SSOProvider {
+	id: string;
+	name: string;
+	kind: string;
+}
+
+export interface SSOProviderList {
+	providers: SSOProvider[];
+	sso_required: boolean;
+}
+
 /** Per-call options: abort support and extra headers. */
 export interface RequestOptions {
 	signal?: AbortSignal;

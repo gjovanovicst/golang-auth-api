@@ -7,6 +7,13 @@ export {
 	type VerifyIdTokenOptions,
 } from "./idtoken.js";
 export { generatePkce, randomState, type PkceChallenge } from "./pkce.js";
+export {
+	WEBHOOK_SIGNATURE_HEADER,
+	WEBHOOK_SIGNATURE_PREFIX,
+	signWebhookPayload,
+	verifyWebhookSignature,
+	type WebhookPayload,
+} from "./webhook.js";
 export { MemoryTokenStorage, WebStorageTokenStorage, type TokenStorage } from "./storage.js";
 export type {
 	AuthorizationRequest,
@@ -17,6 +24,8 @@ export type {
 	OIDCConfiguration,
 	OIDCTokens,
 	RequestOptions,
+	SSOProvider,
+	SSOProviderList,
 	TOTPSetup,
 	Tokens,
 	TwoFAChallenge,

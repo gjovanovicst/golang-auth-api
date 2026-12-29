@@ -79,6 +79,9 @@ __debug_bin
 *.sqlite
 *.sqlite3
 
+# Generated live-contract fixture
+sdk/contract/fixture.json
+
 # Application specific temporary files
 uploads/
 storage/

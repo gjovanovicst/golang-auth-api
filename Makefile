@@ -1,6 +1,6 @@
 # Auth API Makefile
 
-.PHONY: build run dev test check check-full e2e sdk-check ts-check reencrypt-webhooks reencrypt-sso reencrypt-ai coverage coverage-check fmt fmt-check vet clean air setup-admin docs-site site-serve
+.PHONY: build run dev test check check-full e2e contract-fixture sdk-contract sdk-check sdk-parity ts-check reencrypt-webhooks reencrypt-sso reencrypt-ai coverage coverage-check fmt fmt-check vet clean air setup-admin docs-site site-serve
 
 # Python interpreter used to build the documentation site.
 # Windows: `make docs-site PYTHON=python`
@@ -64,9 +64,22 @@ check-full: check lint security
 e2e:
 	$(GO) test -tags e2e ./test/e2e -v -count=1
 
+# Seed the shared SDK live-contract fixture (needs the running API, PostgreSQL and Redis).
+contract-fixture:
+	$(GO) test -tags e2e ./test/e2e -run '^TestContractFixture$$' -v -count=1
+
+# Run the Go and TypeScript live contract suites against a running API after contract-fixture.
+sdk-contract:
+	cd sdk/go && $(GO) test -tags contract ./contract -v -count=1
+	cd sdk/ts && npm run build && npm run test:contract
+
 # Vet and test the Go SDK (it lives in its own module under sdk/go)
 sdk-check:
 	cd sdk/go && $(GO) vet ./... && $(GO) test ./... -count=1
+
+# Verify the Go/TS SDK method map against the shared parity manifest.
+sdk-parity:
+	$(PYTHON) scripts/check_sdk_parity.py
 
 # Re-encrypt webhook secrets after a key rotation (see docs/user/deploy/26-runbook.md)
 reencrypt-webhooks:

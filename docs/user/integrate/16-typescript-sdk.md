@@ -274,3 +274,10 @@ logout, retry policy, error mapping, abort handling, OIDC helpers, enterprise SS
 profile/social/session flows, 2FA/phone/trusted-device flows, activity-log/export flows and
 webhook signatures. CI runs `types:check`, `typecheck`, `build` and `test` in the
 `TypeScript SDK` job (`make ts-check` locally after `npm ci`).
+
+The live contract suite shares a generated fixture with the Go SDK. Start the API and its
+PostgreSQL/Redis stack, then run `make contract-fixture && make sdk-contract`; the fixture
+and shared scenarios are documented in
+[sdk/contract/README.md](https://github.com/gjovanovicst/golang-auth-api/tree/main/sdk/contract).
+The TypeScript contract test is separate from `npm test` (`npm run test:contract` after
+`npm run build` and the fixture), and `make sdk-parity` checks the shared method manifest.

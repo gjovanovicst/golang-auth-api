@@ -266,8 +266,8 @@ reads a single variable.
    save; review the usage summary and `via=ai-assistant` audit entries for the exposure window.
    The provider key is never included in audit entries, tool results or conversation rows.
 
-If the webhook encryption keyring itself is rotating, re-save the AI key before removing
-`WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS` (see above).
+If the webhook encryption keyring itself is rotating, run `reencrypt-ai` before removing
+`WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS` (see the keyring rotation section above).
 
 ### Rotating `WEBHOOK_SECRET_ENCRYPTION_KEY`
 
@@ -298,12 +298,20 @@ Do not drop the previous key before step 3 finishes: rows on version 1 would bec
 unreadable. There is no need to touch endpoint secrets themselves — receivers keep the
 same `whsec_…` value, only the encryption at rest changes.
 
-The AI assistant provider key in `ai_settings` uses the same keyring. The webhook re-encryption
-tool does not migrate that row: while the previous key is still configured the assistant keeps
-working; before removing `..._PREVIOUS`, open **Settings → AI Provider** and re-save the provider
-key (enter it again) so it is written with the current key version. If the old key is removed
-first, the AI page reports that the stored key cannot be decrypted and the assistant stays
-unavailable until the key is re-entered.
+The AI assistant provider keys (`ai_settings` deployment key and every
+`organization_ai_settings` BYO key) use the same keyring. The webhook tool does not migrate
+those rows; use the AI keyring rotation tool while the previous key is still configured:
+
+```bash
+go run ./cmd/reencrypt-ai -dry-run
+make reencrypt-ai
+```
+
+It migrates both deployment and organisation keys, verifies each round-trip before writing,
+and is idempotent. Run it before removing `..._PREVIOUS`. If the old key is removed first, the
+AI pages report that stored keys cannot be decrypted and the assistant/org provider stays
+unavailable until the keys are re-entered. OIDC client secrets use the separate `reencrypt-sso`
+command (see the federation runbook).
 
 ### Rotating per-app SMTP and OIDC credentials
 

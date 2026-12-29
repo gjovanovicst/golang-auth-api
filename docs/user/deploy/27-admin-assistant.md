@@ -147,10 +147,12 @@ and report as `legacy`).
   encrypted key** to clear it.
 - To replace a key, enter a new value and save. To rotate the encryption keyring, follow the
   [webhook keyring rotation runbook](26-runbook.md): set the new current key/version and keep
-  the previous key with its version until AI settings and other encrypted rows have been
-  re-saved or re-encrypted. If the old key is removed while a stored AI key still references
-  that version, the page reports that the stored key cannot be decrypted and the assistant
-  stays unavailable; re-enter the provider key to write it with the current keyring version.
+  the previous key with its version, then run `go run ./cmd/reencrypt-ai -dry-run` and
+  `make reencrypt-ai` before removing the previous key. The tool migrates the deployment
+  `ai_settings` key and all organisation BYO keys, verifies each round-trip and is idempotent.
+  If the old key is removed while a stored AI key still references that version, the page
+  reports that the stored key cannot be decrypted and the assistant stays unavailable;
+  re-enter the provider key to write it with the current keyring version.
 - If `WEBHOOK_SECRET_ENCRYPTION_KEY` is not configured, saving a provider key is rejected
   (a local Ollama/LM Studio endpoint without a key can still be configured).
 

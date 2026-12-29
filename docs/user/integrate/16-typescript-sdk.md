@@ -1,5 +1,7 @@
 # TypeScript client
 
+Compatibility and per-tier coverage: [SDK parity and compatibility](18-sdk-compatibility.md).
+
 A dependency-free TypeScript client for the public API, shipped as ESM + CJS with type
 declarations. It uses the platform `fetch` and Web Crypto, so it runs in browsers,
 Node 20+, Deno and edge runtimes.

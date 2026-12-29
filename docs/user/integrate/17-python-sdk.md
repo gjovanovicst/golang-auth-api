@@ -1,5 +1,7 @@
 # Python SDK
 
+Compatibility and per-tier coverage: [SDK parity and compatibility](18-sdk-compatibility.md).
+
 A synchronous Python 3.10+ client for the public API. It uses `httpx` for HTTP and
 `PyJWT[crypto]` for ID-token verification; admin API keys, SCIM tokens and browser
 WebAuthn/social helpers are intentionally out of scope.

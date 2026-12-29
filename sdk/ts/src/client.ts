@@ -9,6 +9,12 @@ import {
 } from "./idtoken.js";
 import { MemoryTokenStorage, type TokenStorage } from "./storage.js";
 import type {
+	ActivityLog,
+	ActivityLogExportJSON,
+	ActivityLogExportQuery,
+	ActivityLogExportResult,
+	ActivityLogPage,
+	ActivityLogQuery,
 	AuthorizationRequest,
 	BackupEmailStatus,
 	ExchangeCodeParams,
@@ -484,6 +490,81 @@ export class AuthClient {
 	}
 
 	// ---------------------------------------------------------------------
+	// Activity logs
+	// ---------------------------------------------------------------------
+
+	async activityLogs(query: ActivityLogQuery = {}, options: RequestOptions = {}): Promise<ActivityLogPage> {
+		const qs = queryString({
+			page: query.page,
+			limit: query.limit,
+			event_type: query.eventType,
+			start_date: query.startDate,
+			end_date: query.endDate,
+		});
+		return this.authenticated<ActivityLogPage>(
+			`/activity-logs${qs}`,
+			{ method: "GET", idempotent: true },
+			options,
+		);
+	}
+
+	async activityLog(id: string, options: RequestOptions = {}): Promise<ActivityLog> {
+		if (!id) throw new Error("auth client: activity-log ID is required");
+		return this.authenticated<ActivityLog>(
+			`/activity-logs/${encodeURIComponent(id)}`,
+			{ method: "GET", idempotent: true },
+			options,
+		);
+	}
+
+	async activityLogEventTypes(options: RequestOptions = {}): Promise<string[]> {
+		const data = await this.authenticated<{ event_types?: string[] }>(
+			"/activity-logs/event-types",
+			{ method: "GET", idempotent: true },
+			options,
+		);
+		return data.event_types ?? [];
+	}
+
+	async exportActivityLogs(
+		query: ActivityLogExportQuery = {},
+		options: RequestOptions = {},
+	): Promise<ActivityLogExportResult> {
+		const format = query.format ?? "json";
+		if (format !== "json" && format !== "csv") {
+			throw new Error("auth client: activity-log export format must be json or csv");
+		}
+		const qs = queryString({
+			format,
+			event_type: query.eventType,
+			start_date: query.startDate,
+			end_date: query.endDate,
+		});
+		const response = await this.authenticatedResponse<ActivityLogExportJSON | string>(
+			`/activity-logs/export${qs}`,
+			{ method: "GET", idempotent: true },
+			options,
+		);
+		const headerTruncated = response.headers.get("x-export-truncated") === "true";
+		const contentType = response.headers.get("content-type") ?? "";
+		if (format === "csv") {
+			return {
+				format,
+				truncated: headerTruncated,
+				contentType,
+				csv: typeof response.data === "string" ? response.data : "",
+			};
+		}
+		const json = response.data as ActivityLogExportJSON;
+		return {
+			format,
+			truncated: headerTruncated || Boolean(json.truncated),
+			contentType,
+			json,
+		};
+	}
+
+	// ---------------------------------------------------------------------
 	// Organisation SSO
 	// ---------------------------------------------------------------------
 
@@ -689,10 +770,18 @@ export class AuthClient {
 	}
 
 	private async authenticated<T>(path: string, init: InternalInit, options: RequestOptions): Promise<T> {
+		const { data } = await this.authenticatedResponse<T>(path, init, options);
+		return data;
+	}
+
+	private async authenticatedResponse<T>(
+		path: string,
+		init: InternalInit,
+		options: RequestOptions,
+	): Promise<{ data: T; headers: Headers }> {
 		const current = this.storage.load();
 		try {
-			const { data } = await this.request<T>(path, { ...init, token: current?.accessToken }, options);
-			return data;
+			return await this.request<T>(path, { ...init, token: current?.accessToken }, options);
 		} catch (error) {
 			const canRefresh = ApiError.isStatus(error, 401) && Boolean(current?.refreshToken) && path !== "/refresh-token";
 			if (!canRefresh) {
@@ -701,8 +790,7 @@ export class AuthClient {
 
 			await this.refresh(options);
 			const fresh = this.storage.load();
-			const { data } = await this.request<T>(path, { ...init, token: fresh?.accessToken }, options);
-			return data;
+			return this.request<T>(path, { ...init, token: fresh?.accessToken }, options);
 		}
 	}
 
@@ -710,7 +798,7 @@ export class AuthClient {
 		path: string,
 		init: InternalInit,
 		options: RequestOptions,
-	): Promise<{ status: number; data: T }> {
+	): Promise<{ status: number; data: T; headers: Headers }> {
 		const url = init.absoluteUrl ?? `${this.baseUrl}${path}`;
 		const isForm = init.body instanceof URLSearchParams;
 
@@ -739,7 +827,7 @@ export class AuthClient {
 			const data = parseBody(text, response.headers.get("content-type"));
 
 			if (response.ok) {
-				return { status: response.status, data: data as T };
+				return { status: response.status, data: data as T, headers: response.headers };
 			}
 
 			if (init.idempotent && attempt < this.retries && retryableStatus(response.status)) {
@@ -755,8 +843,16 @@ export class AuthClient {
 	}
 }
 
-function toTokens(data: TokenResponse, fallbackRefresh = ""): Tokens {
-	const refreshToken = data.refresh_token || fallbackRefresh;
+function queryString(values: Record<string, string | number | undefined>): string {
+	const params = new URLSearchParams();
+	for (const [key, value] of Object.entries(values)) {
+		if (value !== undefined && value !== "") params.set(key, String(value));
+	}
+	const encoded = params.toString();
+	return encoded ? `?${encoded}` : "";
+}
+
+function toTokens(data: TokenResponse, fallbackRefresh = ""): Tokens {	const refreshToken = data.refresh_token || fallbackRefresh;
 	return {
 		accessToken: data.access_token,
 		refreshToken,

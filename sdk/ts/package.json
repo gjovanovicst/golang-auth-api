@@ -28,7 +28,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node test/client.test.mjs && node test/sso_webhook.test.mjs && node test/selfservice.test.mjs && node test/twofa_settings.test.mjs",
+    "test": "node test/client.test.mjs && node test/sso_webhook.test.mjs && node test/selfservice.test.mjs && node test/twofa_settings.test.mjs && node test/activity.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "types:generate": "node scripts/generate-types.mjs",
     "types:check": "node scripts/generate-types.mjs --check",

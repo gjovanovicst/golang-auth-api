@@ -59,6 +59,7 @@ rotation, `client.Logout(ctx)` revokes the session and clears the store.
 | `AddBackupEmail`, `VerifyBackupEmail`, `RemoveBackupEmail`, `BackupEmailStatus` | `/2fa/backup-email...` |
 | `AddPhone`, `VerifyPhone`, `RemovePhone`, `PhoneStatus` | `/phone...` |
 | `TrustedDevices`, `RevokeTrustedDevice`, `RevokeAllTrustedDevices` | `/2fa/trusted-devices...` |
+| `ActivityLogs`, `ActivityLog`, `ActivityLogEventTypes`, `ExportActivityLogs` | `/activity-logs...` |
 | `SSOProviders`, `SSOStartURL`, `ExchangeSSO` / `ExchangeSSOWithCookie` | `/auth/sso/...` |
 | `UpdateProfile`, `UpdateEmail`, `UpdatePassword`, `SetPassword`, `DeleteAccount` | `/profile...` |
 | `SocialAccounts`, `UnlinkSocialAccount` | `/profile/social-accounts...` |
@@ -128,6 +129,26 @@ The returned `IDTokenClaims` carry `sub`, `email`, `email_verified`, `name`, `no
 `auth_time`, and the standard `iss`/`aud`/`exp`/`iat`. Only `RS256` is accepted; any other
 `alg` is rejected as malformed. `VerifyOptions.Leeway` overrides the 30-second clock-skew
 allowance.
+
+## Activity logs
+
+```go
+page, err := client.ActivityLogs(ctx, authapi.ActivityLogQuery{
+	Page: 1, Limit: 20, EventType: "LOGIN",
+	StartDate: "2026-01-01", EndDate: "2026-01-31",
+})
+log, err := client.ActivityLog(ctx, page.Data[0].ID)
+types, err := client.ActivityLogEventTypes(ctx)
+
+exported, err := client.ExportActivityLogs(ctx, authapi.ActivityLogExportQuery{Format: "json", EventType: "LOGIN"})
+// exported.JSON has Data/Count/Truncated/ExportedAt
+csv, err := client.ExportActivityLogs(ctx, authapi.ActivityLogExportQuery{Format: "csv"})
+// csv.CSV is the raw UTF-8 CSV (the API includes a BOM); csv.Truncated comes from X-Export-Truncated
+```
+
+`Details` is intentionally `any`/untyped because event details differ by event type. Export
+JSON also exposes `Truncated` in the body; CSV callers should read `Truncated`. Dates are
+`YYYY-MM-DD` and the API returns 400 for out-of-range pagination/filter values.
 
 ## 2FA, phone and trusted devices
 

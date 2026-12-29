@@ -60,6 +60,7 @@ store is cleared and the original error is thrown.
 | `addBackupEmail`, `verifyBackupEmail`, `removeBackupEmail`, `backupEmailStatus` | `/2fa/backup-email...` |
 | `addPhone`, `verifyPhone`, `removePhone`, `phoneStatus` | `/phone...` |
 | `trustedDevices`, `revokeTrustedDevice`, `revokeAllTrustedDevices` | `/2fa/trusted-devices...` |
+| `activityLogs`, `activityLog`, `activityLogEventTypes`, `exportActivityLogs` | `/activity-logs...` |
 | `ssoProviders`, `ssoStartUrl`, `exchangeSSO` | `/auth/sso/...` |
 | `updateProfile`, `updateEmail`, `updatePassword`, `setPassword`, `deleteAccount` | `/profile...` |
 | `socialAccounts`, `unlinkSocialAccount` | `/profile/social-accounts...` |
@@ -123,6 +124,29 @@ Checks follow OIDC Core §3.1.3.7: signature, `iss`, `aud`, `nonce` when expecte
 `exp`/`iat`/`nbf` with a 30-second leeway (`leewaySeconds` overrides it). Only RS256 is
 accepted. `claims` is typed (`IDTokenClaims`): `sub`, `email`, `email_verified`, `name`,
 `nonce`, `auth_time` plus indexed access to any other claim.
+
+## Activity logs
+
+```ts
+const page = await client.activityLogs({
+	page: 1,
+	limit: 20,
+	eventType: "LOGIN",
+	startDate: "2026-01-01",
+	endDate: "2026-01-31",
+});
+const log = await client.activityLog(page.data[0].id);
+const types = await client.activityLogEventTypes();
+
+const json = await client.exportActivityLogs({ eventType: "LOGIN" });
+// json.json has data/count/truncated/exported_at
+const csv = await client.exportActivityLogs({ format: "csv" });
+// csv.csv is raw UTF-8 CSV; csv.truncated comes from X-Export-Truncated
+```
+
+`details` is `unknown` because it differs by event type. JSON export also carries
+`truncated` in the body; CSV callers should read `result.truncated`. Dates are `YYYY-MM-DD`
+and out-of-range pagination/filter values are rejected by the API.
 
 ## 2FA, phone and trusted devices
 
@@ -244,9 +268,9 @@ cd sdk/ts && npm run build && python -m http.server 8081
 # open http://localhost:8081/examples/vanilla/
 ```
 
-`npm test` runs 32 tests with the built-in `node:test` runner against stubbed `fetch`
+`npm test` runs 36 tests with the built-in `node:test` runner against stubbed `fetch`
 calls — token storage, the 2FA challenge, refresh-on-401 and the single-flight refresh,
 logout, retry policy, error mapping, abort handling, OIDC helpers, enterprise SSO helpers,
-profile/social/session flows, 2FA/phone/trusted-device flows and webhook signatures. CI runs
-`types:check`, `typecheck`, `build` and `test` in the `TypeScript SDK` job
-(`make ts-check` locally after `npm ci`).
+profile/social/session flows, 2FA/phone/trusted-device flows, activity-log/export flows and
+webhook signatures. CI runs `types:check`, `typecheck`, `build` and `test` in the
+`TypeScript SDK` job (`make ts-check` locally after `npm ci`).

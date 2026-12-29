@@ -124,6 +124,7 @@ type request struct {
 	body        any
 	form        url.Values
 	bearer      string
+	cookie      string
 	skipAppID   bool
 	idempotent  bool
 }
@@ -228,6 +229,9 @@ func (c *Client) send(ctx context.Context, req request, out any) (int, error) {
 		}
 		if req.bearer != "" {
 			httpReq.Header.Set("Authorization", "Bearer "+req.bearer)
+		}
+		if req.cookie != "" {
+			httpReq.Header.Set("Cookie", req.cookie)
 		}
 		httpReq.Header.Set("User-Agent", c.userAgent)
 		httpReq.Header.Set("Accept", "application/json")

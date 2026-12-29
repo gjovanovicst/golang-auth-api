@@ -17,6 +17,7 @@ import type {
 	OIDCConfiguration,
 	OIDCTokens,
 	RequestOptions,
+	SSOProviderList,
 	TOTPSetup,
 	Tokens,
 	TwoFAChallenge,
@@ -250,6 +251,54 @@ export class AuthClient {
 
 	async disableTwoFactor(options: RequestOptions = {}): Promise<void> {
 		await this.authenticated<unknown>("/2fa/disable", { method: "POST" }, options);
+	}
+
+	// ---------------------------------------------------------------------
+	// Organisation SSO
+	// ---------------------------------------------------------------------
+
+	/** Lists the enabled enterprise SSO providers and the app SSO policy. */
+	async ssoProviders(options: RequestOptions = {}): Promise<SSOProviderList> {
+		const { data } = await this.request<SSOProviderList>(
+			`/auth/sso/${encodeURIComponent(this.appId)}/providers`,
+			{ method: "GET", idempotent: true },
+			options,
+		);
+		return data;
+	}
+
+	/**
+	 * Builds the browser URL that starts an enterprise SSO login. It does not make a
+	 * request: the browser must visit it so the API can set its state-binding cookie and
+	 * redirect to the organisation IdP. redirectUri may be omitted.
+	 */
+	ssoStartUrl(providerId: string, redirectUri?: string): string {
+		if (!providerId) throw new Error("auth client: SSO provider ID is required");
+		const url = new URL(
+			`${this.baseUrl}/auth/sso/${encodeURIComponent(this.appId)}/${encodeURIComponent(providerId)}/start`,
+		);
+		if (redirectUri) url.searchParams.set("redirect_uri", redirectUri);
+		return url.toString();
+	}
+
+	/**
+	 * Redeems the one-time sso_code returned to the frontend for tokens. The API binds the
+	 * exchange to the browser that started the login, so this browser helper includes
+	 * credentials (state cookie) in the request.
+	 */
+	async exchangeSSO(code: string, options: RequestOptions = {}): Promise<Tokens> {
+		if (!code) throw new Error("auth client: SSO code is required");
+		const { data } = await this.request<TokenResponse>(
+			"/auth/sso/exchange",
+			{ method: "POST", body: JSON.stringify({ code }), credentials: "include" },
+			options,
+		);
+		const tokens = toTokens(data);
+		if (!tokens.accessToken) {
+			throw new Error("auth client: SSO exchange response carried no access token");
+		}
+		this.storage.save(tokens);
+		return tokens;
 	}
 
 	// ---------------------------------------------------------------------

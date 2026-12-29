@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **SDK enterprise SSO and webhook helpers ([#169](https://github.com/gjovanovicst/golang-auth-api/issues/169))** — Go and TypeScript helpers for SSO provider discovery, start URL construction and browser-bound `sso_code` exchange (with explicit cookie/jar support), plus constant-time HMAC-SHA256 webhook payload sign/verify helpers and docs/tests.
+
 ### Fixed
 - **Roadmap v2.0 status** — mark the shipped v2.0 tenancy, SCIM and admin AI assistant roadmap items as complete and remove stale design-blocked wording.
 

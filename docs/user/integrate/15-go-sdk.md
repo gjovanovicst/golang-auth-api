@@ -55,6 +55,7 @@ rotation, `client.Logout(ctx)` revokes the session and clears the store.
 | `Login`, `Refresh`, `Logout`, `Profile` | `/login`, `/refresh-token`, `/logout`, `/profile` |
 | `ForgotPassword`, `ResetPassword` | `/forgot-password`, `/reset-password` |
 | `GenerateTOTP`, `VerifyTOTPSetup`, `Enable2FA`, `Disable2FA`, `Verify2FALogin` | `/2fa/...` |
+| `SSOProviders`, `SSOStartURL`, `ExchangeSSO` / `ExchangeSSOWithCookie` | `/auth/sso/...` |
 
 ## TOTP enrolment
 
@@ -121,6 +122,46 @@ The returned `IDTokenClaims` carry `sub`, `email`, `email_verified`, `name`, `no
 `alg` is rejected as malformed. `VerifyOptions.Leeway` overrides the 30-second clock-skew
 allowance.
 
+## Enterprise SSO
+
+The enterprise federation login is a browser flow. The SDK discovers enabled providers and
+can build the start URL; the browser must visit that URL so the API can set its
+state-binding cookie and redirect to the organisation IdP.
+
+```go
+providers, err := client.SSOProviders(ctx)
+startURL, err := client.SSOStartURL(providers.Providers[0].ID, "https://app.example.com/sso/callback")
+// redirect the browser to startURL
+```
+
+After the IdP redirects back to the frontend with a one-time `sso_code`, exchange it for
+normal tokens. The exchange is bound to the browser that started the login. Either keep
+the browser cookie in a configured `http.CookieJar` and call `ExchangeSSO`, or forward the
+browser's cookie header explicitly from a BFF:
+
+```go
+tokens, err := client.ExchangeSSOWithCookie(ctx, ssoCode, browserCookieHeader)
+```
+
+Never log the state cookie or the exchange code. Discovery and start URL construction do
+not expose issuer, client secret or provider certificates.
+
+## Webhook signatures
+
+Webhook deliveries carry `X-Webhook-Signature: sha256=<hex>` over the raw request body.
+Verify it before JSON parsing:
+
+```go
+body, _ := io.ReadAll(r.Body)
+if !authapi.VerifyWebhookSignature(endpointSecret, body, r.Header.Get(authapi.WebhookSignatureHeader)) {
+	http.Error(w, "invalid signature", http.StatusUnauthorized)
+	return
+}
+```
+
+`SignWebhookPayload` produces the same format for tests and simulators. Always use the
+raw body; re-marshalling JSON changes the signature.
+
 ## Errors and retries
 
 Every non-2xx response is an `*authapi.APIError` with `StatusCode`, `Message`, `RequestID`
@@ -141,5 +182,5 @@ cd sdk/go && go run ./examples/basic
 ```
 
 The module is tested in CI (`Go SDK` job): `go test ./...` covers token storage, the
-2FA challenge, refresh-on-401, retry policy, error mapping and the OIDC helpers with
-`httptest` servers.
+2FA challenge, refresh-on-401, retry policy, error mapping, OIDC helpers, enterprise SSO
+helpers and webhook signatures with `httptest` servers.

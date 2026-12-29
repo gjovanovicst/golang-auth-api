@@ -252,6 +252,101 @@ jobs:
         if: failure()
         run: tail -n 200 /tmp/api.log
 
+  sdk-contract:
+    name: SDK Contract
+    runs-on: ubuntu-latest
+    needs: test
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: auth_contract
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5437:5432
+
+      redis:
+        image: redis:7
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6383:6379
+
+    env:
+      JWT_SECRET: test-jwt-secret-that-is-at-least-32-bytes-long!
+      DB_HOST: localhost
+      DB_PORT: 5437
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: auth_contract
+      REDIS_ADDR: localhost:6383
+      PORT: 8080
+      BASE_URL: http://localhost:8080
+      ADMIN_API_KEY: e2e-admin-key
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: "1.26.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: sdk/ts/package-lock.json
+
+      - name: Check shared SDK parity manifest
+        run: make sdk-parity
+
+      - name: Build the API
+        run: go build -o /tmp/auth-api ./cmd/api
+
+      - name: Start the API
+        run: |
+          nohup /tmp/auth-api > /tmp/api.log 2>&1 &
+          echo $! > /tmp/api.pid
+
+      - name: Wait for the listener
+        run: |
+          for i in $(seq 1 60); do
+            if curl -s -o /dev/null -H "X-App-ID: 00000000-0000-0000-0000-000000000001" http://localhost:8080/health; then
+              echo "API is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "API did not start"
+          tail -n 100 /tmp/api.log
+          exit 1
+
+      - name: Install TypeScript SDK dependencies
+        working-directory: sdk/ts
+        run: npm ci --no-audit --no-fund
+
+      - name: Seed the shared SDK contract fixture
+        run: make contract-fixture
+
+      - name: Run Go and TypeScript SDK contract suites
+        run: make sdk-contract
+
+      - name: API log on failure
+        if: failure()
+        run: tail -n 200 /tmp/api.log
+
   sdk:
     name: Go SDK
     runs-on: ubuntu-latest

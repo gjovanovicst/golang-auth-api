@@ -258,3 +258,10 @@ cd sdk/go && go run ./examples/basic
 The module is tested in CI (`Go SDK` job): `go test ./...` covers token storage, the
 2FA challenge, refresh-on-401, retry policy, error mapping, OIDC helpers, enterprise SSO
 helpers and webhook signatures with `httptest` servers.
+
+The live contract suite shares a generated fixture with the TypeScript SDK. Start the API
+and its PostgreSQL/Redis stack, then run `make contract-fixture && make sdk-contract`; the
+fixture and shared scenarios are documented in
+[sdk/contract/README.md](https://github.com/gjovanovicst/golang-auth-api/tree/main/sdk/contract).
+The CI `SDK Contract` job runs the same commands, and `make sdk-parity` checks the shared
+Go/TS method manifest.

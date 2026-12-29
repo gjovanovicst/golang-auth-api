@@ -202,15 +202,36 @@ SAML IdP-for-apps and admin GUI SSO are explicitly out of scope for v2.1.
 
 ## v2.2 — AI Operations
 
-**Planned** — milestone
+**Implementation complete — release pending.** Milestone
 [`v2.2.0 — AI Operations`](https://github.com/gjovanovicst/golang-auth-api/milestone/7),
-target 2027-06-30. Design: [docs/design/v2.2-ai-operations.md](docs/design/v2.2-ai-operations.md)
-(issue [#150](https://github.com/gjovanovicst/golang-auth-api/issues/150)).
+target 2027-06-30. Design record:
+[docs/design/v2.2-ai-operations.md](docs/design/v2.2-ai-operations.md)
+(issue [#150](https://github.com/gjovanovicst/golang-auth-api/issues/150)). Release notes:
+[docs/releases/v2.2.0.md](docs/releases/v2.2.0.md).
 
 v2.2 keeps the assistant admin-only and adds per-organisation AI provider configuration
 (BYO keys or deployment-default fallback), token budgets and usage reporting, organisation
 roles for AI operations, safer read-only federation/SCIM/AI diagnostics and key rotation.
 Public/end-user chat is explicitly deferred.
+
+### Organisation AI operations
+
+- ✅ **Organisation AI settings, API and GUI** — migration `20261239`, owner-level
+  provider/BYO/budget settings, write-only key encryption and `/gui/ai-operations`
+  ([#152](https://github.com/gjovanovicst/golang-auth-api/issues/152)).
+- ✅ **Per-organisation provider resolution and BYO fallback** — global kill, org
+  enable/disable, default fallback, fail-closed BYO and `AI_ALLOW_ORG_PROVIDER_CONFIG` lock
+  ([#153](https://github.com/gjovanovicst/golang-auth-api/issues/153)).
+- ✅ **Token budgets, usage accounting and reporting** — UTC daily/monthly budgets,
+  warning/per-admin limits, provider/model/estimated usage, usage API and GUI
+  ([#154](https://github.com/gjovanovicst/golang-auth-api/issues/154)).
+- ✅ **`reencrypt-ai` keyring rotation** — deployment and organisation AI keys with dry-run
+  and round-trip verification ([#155](https://github.com/gjovanovicst/golang-auth-api/issues/155)).
+- ✅ **Read-only AI operations diagnostics** — safe SSO/SCIM/AI status tools and recorded
+  SCIM failure summaries ([#156](https://github.com/gjovanovicst/golang-auth-api/issues/156)).
+- ✅ **Security matrix, SDK/docs and release notes** — offline verification map, AI
+  operations runbook, refreshed artefacts and release notes
+  ([#157](https://github.com/gjovanovicst/golang-auth-api/issues/157)).
 
 ## Patch releases
 

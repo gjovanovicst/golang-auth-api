@@ -2,6 +2,7 @@ package authapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 )
 
@@ -41,9 +42,23 @@ func (c *Client) Enable2FA(ctx context.Context) ([]string, error) {
 	return response.RecoveryCodes, nil
 }
 
-// Disable2FA turns the second factor off for the authenticated user.
-func (c *Client) Disable2FA(ctx context.Context) error {
-	return c.doAuth(ctx, request{method: http.MethodPost, path: "/2fa/disable"}, nil)
+// Disable2FA turns the second factor off for the authenticated user. The API requires a
+// current verification code (TOTP or the active 2FA method's code); pass it explicitly.
+// The variadic form keeps existing callers compiling while making the required argument
+// visible to new code.
+func (c *Client) Disable2FA(ctx context.Context, code ...string) error {
+	verification := ""
+	if len(code) > 0 {
+		verification = code[0]
+	}
+	if verification == "" {
+		return errors.New("authapi: current 2FA verification code is required")
+	}
+	return c.doAuth(ctx, request{
+		method: http.MethodPost,
+		path:   "/2fa/disable",
+		body:   map[string]string{"code": verification},
+	}, nil)
 }
 
 // Verify2FALogin completes a login challenge and stores the issued tokens.

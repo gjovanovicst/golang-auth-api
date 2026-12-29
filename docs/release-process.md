@@ -96,3 +96,18 @@ git switch -c release/1.0 v1.0.0
 
 Merge the fix into `main`, add the `backport/1.0` label to the PR, and cherry-pick it to
 `release/1.0`; tag the patch from that branch. The same `release.yml` handles it.
+
+## SDK releases
+
+The Go and TypeScript SDKs version and release independently of the server:
+
+- TypeScript tags are `sdk/ts/vX.Y.Z`; pushing one runs
+  `.github/workflows/sdk-release.yml`, which publishes
+  `@gjovanovicst/auth-api-client` with npm provenance. The `NPM_TOKEN` repository secret
+  must be configured first.
+- Go module tags are `sdk/go/vX.Y.Z`; pushing one makes the nested module available to the
+  Go module proxy and runs its verification job.
+- SDK tags never trigger the server image/archive release workflow.
+
+The current version table, compatibility policy, exact commands, npm fallback and release
+notes are maintained in [sdk/README.md](../sdk/README.md).

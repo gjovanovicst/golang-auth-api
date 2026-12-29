@@ -5,6 +5,7 @@
     "moduleResolution": "Node",
     "declaration": false,
     "declarationDir": null,
+    "declarationMap": false,
     "outDir": "dist/cjs"
   }
 }

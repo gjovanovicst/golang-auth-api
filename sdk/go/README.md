@@ -1,0 +1,22 @@
+# Auth API Go SDK
+
+Dependency-free Go client for the public Auth API.
+
+```bash
+go get github.com/gjovanovicst/golang-auth-api/sdk/go/authapi@v0.1.0
+```
+
+```go
+client, err := authapi.New("https://auth.example.com", "00000000-0000-0000-0000-000000000001")
+if err != nil {
+    return err
+}
+result, err := client.Login(ctx, "user@example.com", "Str0ng!Passw0rd")
+```
+
+The module targets server API v2.2.0 and covers auth, OIDC/ID token verification,
+enterprise SSO, profile/social/session self-service, 2FA/phone/trusted devices, activity
+logs and webhook HMAC helpers. Admin API keys and SCIM tokens are intentionally out of
+scope.
+
+See the full guide: [Go SDK](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/user/integrate/15-go-sdk.md).

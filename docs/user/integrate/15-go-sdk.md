@@ -4,8 +4,11 @@ A dependency-free client for the public API. It lives in its own module so impor
 does not drag the server's dependencies (Gin, GORM, Redis) into your build graph.
 
 ```bash
-go get github.com/gjovanovicst/golang-auth-api/sdk/go/authapi
+go get github.com/gjovanovicst/golang-auth-api/sdk/go/authapi@v0.1.0
 ```
+
+Go module tags use the nested-module form `sdk/go/vX.Y.Z`; pin a released version with
+`@vX.Y.Z` (the current source version is 0.1.0, targeting server API v2.2.0).
 
 ```go
 client, err := authapi.New("https://auth.example.com", "00000000-0000-0000-0000-000000000001",

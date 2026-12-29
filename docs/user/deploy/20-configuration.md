@@ -9,6 +9,7 @@ overridden per application from the admin GUI.
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `8080` | HTTP listen port |
+| `SHUTDOWN_TIMEOUT_SECONDS` | `30` | Graceful shutdown budget for draining in-flight HTTP requests and the webhook worker; `/readyz` flips to 503 when draining starts. |
 | `ADMIN_API_KEY` | — | Key for `X-Admin-API-Key` (`/admin/*`) |
 | `ADMIN_SESSION_EXPIRATION_HOURS` | `8` | Admin GUI session lifetime |
 | `ADMIN_EMAIL` | — | Recipient for system notifications (API key expiry) |

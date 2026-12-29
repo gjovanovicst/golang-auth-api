@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -102,6 +105,7 @@ func main() {
 	// Initialize Viper for configuration management
 	viper.AutomaticEnv() // Read environment variables
 	viper.SetDefault("PORT", "8080")
+	viper.SetDefault("SHUTDOWN_TIMEOUT_SECONDS", 30)
 	viper.SetDefault("ACCESS_TOKEN_EXPIRATION_MINUTES", 15)
 	viper.SetDefault("REFRESH_TOKEN_EXPIRATION_HOURS", 720)
 	// OIDC provider configuration
@@ -581,6 +585,8 @@ func main() {
 
 		// Health check (public — used by load balancers and Kubernetes probes)
 		public.GET("/health", healthHandler.Health)
+		public.GET("/livez", healthHandler.Livez)
+		public.GET("/readyz", healthHandler.Readyz)
 	}
 
 	// Metrics endpoint (Admin API Key required — prevents exposing internal telemetry)
@@ -1341,10 +1347,24 @@ func main() {
 	expiryService.Start()
 	defer expiryService.Stop()
 
-	// Start the server
+	// Start the server with an explicit shutdown/drain lifecycle.
 	port := viper.GetString("PORT")
+	shutdownTimeout := time.Duration(viper.GetInt("SHUTDOWN_TIMEOUT_SECONDS")) * time.Second
+	if shutdownTimeout <= 0 {
+		shutdownTimeout = 30 * time.Second
+	}
+	runCtx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
 	log.Printf("Server starting on port %s", port)
-	if err := r.Run(fmt.Sprintf(":%s", port)); err != nil {
+	if err := serveHTTP(runCtx, fmt.Sprintf(":%s", port), r, shutdownTimeout, serverHooks{
+		OnShutdown: func() {
+			healthHandler.SetDraining()
+			webhookService.Stop()
+		},
+		DrainWorkers: func(ctx context.Context) {
+			webhookService.ShutdownWithContext(ctx)
+		},
+	}); err != nil {
 		log.Fatalf("Server failed to start: %v", err)
 	}
 }

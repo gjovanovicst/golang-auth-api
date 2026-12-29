@@ -37,6 +37,29 @@ request times out — check the database itself before restarting the API.
 because the application sends mail through per-app `EmailServerConfig` rows. Treat it
 as a warning only when that app is supposed to send mail.
 
+### Liveness and readiness
+
+Use `/livez` for process-restart probes and `/readyz` for traffic routing. Both are
+public, require no `X-App-ID`, and are unaffected by app-level rate limits:
+
+```bash
+curl -s http://localhost:8080/livez | jq     # process alive: {"status":"alive"}
+curl -s http://localhost:8080/readyz | jq   # dependencies + drain state
+```
+
+- `/livez` returns `200` while the process can serve HTTP, even if PostgreSQL/Redis are
+  down; do not use it to decide whether to send traffic.
+- `/readyz` returns `200` only when PostgreSQL answers, configured Redis answers and the
+  instance is not draining. It returns `503` with `status: "draining"` during shutdown or
+  `status: "not_ready"` with per-component checks when a dependency is down. SMTP is not a
+  readiness dependency.
+- `/health` remains the detailed compatibility endpoint and still requires `X-App-ID`.
+
+`SHUTDOWN_TIMEOUT_SECONDS` (default 30) bounds graceful shutdown: the API stops accepting
+new requests, `/readyz` flips to 503, in-flight HTTP requests drain, and the webhook worker
+and its in-flight deliveries are given the remaining budget. Kubernetes/Compose probes
+should use `/livez` and `/readyz`, not `/health`.
+
 ### Metrics
 
 Prometheus exposition lives at `/metrics` and requires the admin key, because the

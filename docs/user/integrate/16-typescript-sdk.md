@@ -279,7 +279,7 @@ profile/social/session flows, 2FA/phone/trusted-device flows, activity-log/expor
 webhook signatures. CI runs `types:check`, `typecheck`, `build` and `test` in the
 `TypeScript SDK` job (`make ts-check` locally after `npm ci`).
 
-The live contract suite shares a generated fixture with the Go SDK. Start the API and its
+The live contract suite shares a generated fixture with the Go and Python SDKs. Start the API and its
 PostgreSQL/Redis stack, then run `make contract-fixture && make sdk-contract`; the fixture
 and shared scenarios are documented in
 [sdk/contract/README.md](https://github.com/gjovanovicst/golang-auth-api/tree/main/sdk/contract).

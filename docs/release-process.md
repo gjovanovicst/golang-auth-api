@@ -99,7 +99,7 @@ Merge the fix into `main`, add the `backport/1.0` label to the PR, and cherry-pi
 
 ## SDK releases
 
-The Go and TypeScript SDKs version and release independently of the server:
+The Go, TypeScript and Python SDKs version and release independently of the server:
 
 - TypeScript tags are `sdk/ts/vX.Y.Z`; pushing one runs
   `.github/workflows/sdk-release.yml`, which publishes
@@ -107,6 +107,8 @@ The Go and TypeScript SDKs version and release independently of the server:
   must be configured first.
 - Go module tags are `sdk/go/vX.Y.Z`; pushing one makes the nested module available to the
   Go module proxy and runs its verification job.
+- Python tags are `sdk/python/vX.Y.Z`; pushing one runs the Python SDK build and publishes
+  `gj-auth-api-client` to PyPI through trusted publishing (environment `pypi`).
 - SDK tags never trigger the server image/archive release workflow.
 
 The current version table, compatibility policy, exact commands, npm fallback and release

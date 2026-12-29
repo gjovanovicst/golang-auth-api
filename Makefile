@@ -1,6 +1,6 @@
 # Auth API Makefile
 
-.PHONY: build run dev test check check-full e2e contract-fixture sdk-contract sdk-check sdk-parity ts-check reencrypt-webhooks reencrypt-sso reencrypt-ai coverage coverage-check fmt fmt-check vet clean air setup-admin docs-site site-serve
+.PHONY: build run dev test check check-full e2e contract-fixture sdk-contract sdk-check sdk-parity ts-check python-sdk-check reencrypt-webhooks reencrypt-sso reencrypt-ai coverage coverage-check fmt fmt-check vet clean air setup-admin docs-site site-serve
 
 # Python interpreter used to build the documentation site.
 # Windows: `make docs-site PYTHON=python`
@@ -72,6 +72,7 @@ contract-fixture:
 sdk-contract:
 	cd sdk/go && $(GO) test -tags contract ./contract -v -count=1
 	cd sdk/ts && npm run build && npm run test:contract
+	cd sdk/python && $(PYTHON) -m pytest -q tests/test_contract.py
 
 # Vet and test the Go SDK (it lives in its own module under sdk/go)
 sdk-check:
@@ -96,6 +97,10 @@ reencrypt-ai:
 # Typecheck, build and test the TypeScript SDK (install once: cd sdk/ts && npm ci)
 ts-check:
 	cd sdk/ts && npm run check
+
+# Run the Python SDK unit tests (install once: pip install -e "./sdk/python[dev]")
+python-sdk-check:
+	cd sdk/python && $(PYTHON) -m pytest -q
 
 # Coverage from a full test run (needs PostgreSQL and Redis: `make docker-dev` first)
 coverage:

@@ -69,7 +69,8 @@ Submit the second factor to [`POST /2fa/login-verify`](11-2fa-recovery.md).
 If the application enforces password rotation, a login with an expired password
 returns `password_expired: true` and **no tokens**; send the user through the reset flow.
 
-For a typed client instead of raw HTTP, see the [Go SDK](15-go-sdk.md) or the [TypeScript client](16-typescript-sdk.md).
+For a typed client instead of raw HTTP, see the [Go SDK](15-go-sdk.md), the
+[TypeScript client](16-typescript-sdk.md) or the [Python SDK](17-python-sdk.md).
 
 ## Refresh and rotate
 

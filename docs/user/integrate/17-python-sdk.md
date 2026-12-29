@@ -135,6 +135,14 @@ if not verify_webhook_signature(endpoint_secret, raw_body, signature_header):
 `sign_webhook_payload` produces `sha256=<hex>`; verification compares the raw body in
 constant time. Do not re-marshal JSON before verifying.
 
+## Browser-only flows
+
+WebAuthn/passkey registration/login ceremonies, WebAuthn 2FA and social-login browser
+navigation require a browser (`navigator.credentials` and browser cookies). The Python SDK
+does not create or collect credentials or private keys; use the TypeScript browser helpers
+for those ceremonies and Python for server-side API work. Do not use admin keys from
+browser code.
+
 ## Tests and contract suite
 
 Unit tests use `httpx.MockTransport` and do not need a server:

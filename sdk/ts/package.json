@@ -2,7 +2,7 @@
   "name": "@gjovanovicst/auth-api-client",
   "version": "0.1.0",
   "private": false,
-  "description": "TypeScript client for the Auth API: auth flows, SSO, self-service, 2FA, activity logs, webhooks and typed responses.",
+  "description": "TypeScript client for the Auth API: auth flows, SSO, self-service, 2FA, activity logs, webhooks, browser passkey helpers and typed responses.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -41,7 +41,7 @@
   "scripts": {
     "prepack": "npm run build",
     "build": "node scripts/build.mjs",
-    "test": "node test/client.test.mjs && node test/sso_webhook.test.mjs && node test/selfservice.test.mjs && node test/twofa_settings.test.mjs && node test/activity.test.mjs",
+    "test": "node test/client.test.mjs && node test/sso_webhook.test.mjs && node test/selfservice.test.mjs && node test/twofa_settings.test.mjs && node test/activity.test.mjs && node test/passkey_browser.test.mjs",
     "test:contract": "node test/contract.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "types:generate": "node scripts/generate-types.mjs",

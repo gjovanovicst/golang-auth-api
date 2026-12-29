@@ -9,9 +9,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/internal/ai"
+	"github.com/gjovanovicst/auth_api/internal/assistant"
 	"github.com/gjovanovicst/auth_api/internal/webhook"
 	"github.com/gjovanovicst/auth_api/pkg/dto"
 	"github.com/gjovanovicst/auth_api/pkg/models"
@@ -60,6 +62,7 @@ func organizationAIRouter(handler *Handler, orgID uuid.UUID, otherOrgID uuid.UUI
 	router.GET("/admin/organizations/:id/ai-settings", handler.GetOrganizationAISettings)
 	router.PUT("/admin/organizations/:id/ai-settings", handler.SetOrganizationAISettings)
 	router.POST("/admin/organizations/:id/ai-settings/test", handler.TestOrganizationAISettings)
+	router.GET("/admin/organizations/:id/ai-usage", handler.GetOrganizationAIUsage)
 	return router
 }
 
@@ -118,4 +121,68 @@ func TestOrganizationAISettingsAPIOwnerScopeAndSecrets(t *testing.T) {
 	orgAIRequest(t, router, http.MethodPut, "/admin/organizations/"+orgID.String()+"/ai-settings", `{"enabled":false,"mode":"bad"}`, http.StatusBadRequest)
 	store.rows[orgID].Enabled = false
 	orgAIRequest(t, router, http.MethodPost, "/admin/organizations/"+orgID.String()+"/ai-settings/test", "", http.StatusBadRequest)
+}
+
+// adminUsageStore embeds assistant.Store only to satisfy the service field type; these tests
+// call only the report/budget methods it implements explicitly.
+type adminUsageStore struct {
+	assistant.Store
+	report   assistant.OrganizationUsageReport
+	org      assistant.UsageSummary
+	adminSum assistant.UsageSummary
+}
+
+func (s *adminUsageStore) OrganizationUsage(context.Context, uuid.UUID, time.Time, time.Time) (assistant.OrganizationUsageReport, error) {
+	return s.report, nil
+}
+
+func (s *adminUsageStore) OrganizationUsageSince(context.Context, uuid.UUID, time.Time) (assistant.UsageSummary, error) {
+	return s.org, nil
+}
+
+func (s *adminUsageStore) UsageSince(context.Context, uuid.UUID, uuid.UUID, time.Time) (assistant.UsageSummary, error) {
+	return s.adminSum, nil
+}
+
+func TestOrganizationAIUsageAPIScopeAndReport(t *testing.T) {
+	store := &memoryOrgAIStore{rows: map[uuid.UUID]*models.OrganizationAISettings{}}
+	orgID := uuid.New()
+	otherOrgID := uuid.New()
+	store.rows[orgID] = &models.OrganizationAISettings{
+		OrganizationID: orgID, Enabled: true, Mode: models.OrganizationAIModeDefault,
+		DailyTokenBudget: 100, MonthlyTokenBudget: 500, PerAdminDailyTokenLimit: 200, WarningThresholdPercent: 80,
+	}
+	orgSettings := ai.NewOrganizationSettingsService(store, testOrgAICipher(t), nil)
+	orgSettings.Env = func(string) string { return "" }
+	usageStore := &adminUsageStore{
+		report: assistant.OrganizationUsageReport{
+			Totals:    assistant.UsageSummary{InputTokens: 40, OutputTokens: 20, EstimatedTokens: 5, Messages: 2},
+			Daily:     []assistant.UsageDailyRow{{Day: "2026-12-29", InputTokens: 40, OutputTokens: 20, EstimatedTokens: 5, Messages: 2}},
+			Admins:    []assistant.UsageAdminRow{{AdminID: uuid.New(), AdminUsername: "owner", InputTokens: 40, OutputTokens: 20, Messages: 2}},
+			Providers: []assistant.UsageProviderRow{{Provider: "openai-compatible", Model: "org-model", InputTokens: 40, OutputTokens: 20, Messages: 2}},
+		},
+		org:      assistant.UsageSummary{InputTokens: 90},
+		adminSum: assistant.UsageSummary{InputTokens: 20},
+	}
+	assistantService := assistant.NewService(usageStore, nil, nil)
+	assistantService.OrgSettings = orgSettings
+	handler := &Handler{OrgAISettings: orgSettings, Assistant: assistantService}
+	router := organizationAIRouter(handler, orgID, otherOrgID)
+
+	response := orgAIRequest(t, router, http.MethodGet, "/admin/organizations/"+orgID.String()+"/ai-usage?from=2026-12-01&to=2026-12-29", "", http.StatusOK)
+	var report dto.OrganizationAIUsageResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.OrganizationID != orgID.String() || report.From != "2026-12-01" || report.To != "2026-12-29" ||
+		report.Totals.TotalTokens != 60 || report.Totals.EstimatedTokens != 5 || len(report.Daily) != 1 ||
+		len(report.Admins) != 1 || len(report.Providers) != 1 {
+		t.Fatalf("unexpected usage response: %+v", report)
+	}
+	if report.Budget.DailyTokens != 90 || report.Budget.DailyLimit != 100 || report.Budget.PerAdminDailyLimit != 200 || report.Budget.Warning == "" {
+		t.Fatalf("unexpected budget status: %+v", report.Budget)
+	}
+	orgAIRequest(t, router, http.MethodGet, "/admin/organizations/"+otherOrgID.String()+"/ai-usage", "", http.StatusNotFound)
+	orgAIRequest(t, router, http.MethodGet, "/admin/organizations/"+orgID.String()+"/ai-usage?from=bad", "", http.StatusBadRequest)
+	orgAIRequest(t, router, http.MethodGet, "/admin/organizations/"+orgID.String()+"/ai-usage?from=2026-12-29&to=2026-12-01", "", http.StatusBadRequest)
 }

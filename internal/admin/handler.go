@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/internal/ai"
+	"github.com/gjovanovicst/auth_api/internal/assistant"
 	"github.com/gjovanovicst/auth_api/internal/email"
 	"github.com/gjovanovicst/auth_api/internal/geoip"
 	"github.com/gjovanovicst/auth_api/internal/orgsso"
@@ -32,6 +33,7 @@ type Handler struct {
 	SCIMService       *scim.Service                   // Organisation-scoped SCIM token lifecycle
 	SSOService        *orgsso.Service                 // Organisation OIDC/SAML provider configuration (v2.1)
 	OrgAISettings     *ai.OrganizationSettingsService // Organisation-scoped AI settings and budgets (v2.2)
+	Assistant         *assistant.Service              // Admin AI assistant and organisation usage reports (v2.2)
 	WebhookService    *webhook.Service                // Optional: emits membership lifecycle events
 	IPRuleRepo        *geoip.IPRuleRepository         // IP rule repository (nil = IP rules disabled)
 	IPRuleEvaluator   *geoip.IPRuleEvaluator          // IP rule evaluator for cache invalidation (nil = disabled)

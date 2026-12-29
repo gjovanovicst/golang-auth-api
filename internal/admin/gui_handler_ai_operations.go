@@ -4,9 +4,11 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/internal/ai"
+	"github.com/gjovanovicst/auth_api/internal/assistant"
 	"github.com/gjovanovicst/auth_api/web"
 	"github.com/google/uuid"
 )
@@ -26,6 +28,27 @@ func (h *GUIHandler) renderAIOperations(c *gin.Context, status int, success, err
 		c.String(http.StatusInternalServerError, "Failed to load organisation AI settings.")
 		return
 	}
+	now := time.Now().UTC()
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	monthEnd := monthStart.AddDate(0, 1, 0)
+	usage := assistant.OrganizationUsageReport{
+		OrganizationID: organizationID.String(), From: monthStart, To: monthEnd,
+		Daily: []assistant.UsageDailyRow{}, Admins: []assistant.UsageAdminRow{}, Providers: []assistant.UsageProviderRow{},
+	}
+	usageBudget := assistant.OrganizationBudgetStatus{}
+	usageError := ""
+	if h.Assistant != nil {
+		if report, usageErr := h.Assistant.OrganizationUsage(c.Request.Context(), organizationID, monthStart, monthEnd); usageErr != nil {
+			usageError = "Failed to load organisation AI usage."
+		} else {
+			usage = report
+		}
+		if status, statusErr := h.Assistant.OrganizationBudgetStatus(c.Request.Context(), organizationID); statusErr != nil {
+			usageError = "Failed to load organisation AI budget."
+		} else {
+			usageBudget = status
+		}
+	}
 	data := web.TemplateData{
 		Theme:         web.GetTheme(c),
 		ActivePage:    "ai-operations",
@@ -36,6 +59,10 @@ func (h *GUIHandler) renderAIOperations(c *gin.Context, status int, success, err
 			"Settings":         view,
 			"CanManage":        h.guiCanManageAdmins(c),
 			"OrganizationName": activeOrganizationName(c),
+			"Usage":            usage,
+			"UsageTotal":       usage.Totals.InputTokens + usage.Totals.OutputTokens,
+			"UsageBudget":      usageBudget,
+			"UsageError":       usageError,
 			"Success":          success,
 			"Error":            errMsg,
 		},

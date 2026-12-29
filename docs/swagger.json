@@ -4713,6 +4713,70 @@
                 }
             }
         },
+        "/admin/organizations/{id}/ai-usage": {
+            "get": {
+                "security": [
+                    {
+                        "AdminApiKey": []
+                    }
+                ],
+                "description": "Returns token totals by UTC day, admin and provider/model plus current budget status. Dates are inclusive UTC days (default current month to today; max 366 days). No message content or secrets are returned. Requires super-admin/global access or an organisation-bound admin key for this organisation (scope organizations:read).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Get organisation AI usage",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Organization ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Inclusive UTC start date (YYYY-MM-DD)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Inclusive UTC end date (YYYY-MM-DD)",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.OrganizationAIUsageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/admin/organizations/{id}/domains": {
             "get": {
                 "security": [
@@ -11903,6 +11967,127 @@
                 }
             }
         },
+        "dto.AIUsageAdmin": {
+            "type": "object",
+            "properties": {
+                "admin_id": {
+                    "type": "string"
+                },
+                "admin_username": {
+                    "type": "string"
+                },
+                "estimated_tokens": {
+                    "type": "integer"
+                },
+                "input_tokens": {
+                    "type": "integer"
+                },
+                "messages": {
+                    "type": "integer"
+                },
+                "output_tokens": {
+                    "type": "integer"
+                },
+                "total_tokens": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.AIUsageBudgetStatus": {
+            "type": "object",
+            "properties": {
+                "daily_limit": {
+                    "type": "integer"
+                },
+                "daily_tokens": {
+                    "type": "integer"
+                },
+                "monthly_limit": {
+                    "type": "integer"
+                },
+                "monthly_tokens": {
+                    "type": "integer"
+                },
+                "per_admin_daily_limit": {
+                    "type": "integer"
+                },
+                "warning": {
+                    "type": "string"
+                },
+                "warning_threshold_percent": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.AIUsageDaily": {
+            "type": "object",
+            "properties": {
+                "day": {
+                    "type": "string"
+                },
+                "estimated_tokens": {
+                    "type": "integer"
+                },
+                "input_tokens": {
+                    "type": "integer"
+                },
+                "messages": {
+                    "type": "integer"
+                },
+                "output_tokens": {
+                    "type": "integer"
+                },
+                "total_tokens": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.AIUsageProvider": {
+            "type": "object",
+            "properties": {
+                "estimated_tokens": {
+                    "type": "integer"
+                },
+                "input_tokens": {
+                    "type": "integer"
+                },
+                "messages": {
+                    "type": "integer"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "output_tokens": {
+                    "type": "integer"
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "total_tokens": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.AIUsageTotals": {
+            "type": "object",
+            "properties": {
+                "estimated_tokens": {
+                    "type": "integer"
+                },
+                "input_tokens": {
+                    "type": "integer"
+                },
+                "messages": {
+                    "type": "integer"
+                },
+                "output_tokens": {
+                    "type": "integer"
+                },
+                "total_tokens": {
+                    "type": "integer"
+                }
+            }
+        },
         "dto.AccountLockedResponse": {
             "type": "object",
             "properties": {
@@ -13770,6 +13955,44 @@
                 },
                 "warning_threshold_percent": {
                     "type": "integer"
+                }
+            }
+        },
+        "dto.OrganizationAIUsageResponse": {
+            "type": "object",
+            "properties": {
+                "admins": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.AIUsageAdmin"
+                    }
+                },
+                "budget": {
+                    "$ref": "#/definitions/dto.AIUsageBudgetStatus"
+                },
+                "daily": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.AIUsageDaily"
+                    }
+                },
+                "from": {
+                    "type": "string"
+                },
+                "organization_id": {
+                    "type": "string"
+                },
+                "providers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.AIUsageProvider"
+                    }
+                },
+                "to": {
+                    "type": "string"
+                },
+                "totals": {
+                    "$ref": "#/definitions/dto.AIUsageTotals"
                 }
             }
         },

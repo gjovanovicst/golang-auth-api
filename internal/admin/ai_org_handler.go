@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/internal/ai"
@@ -196,4 +197,114 @@ func (h *Handler) TestOrganizationAISettings(c *gin.Context) {
 		LatencyMs: result.Latency.Milliseconds(),
 		Warning:   result.Warning,
 	})
+}
+
+func aiUsageTotals(input, output, estimated, messages int64) dto.AIUsageTotals {
+	return dto.AIUsageTotals{
+		InputTokens: input, OutputTokens: output, EstimatedTokens: estimated,
+		TotalTokens: input + output, Messages: messages,
+	}
+}
+
+func parseAIUsageDate(raw string) (time.Time, error) {
+	return time.ParseInLocation("2006-01-02", strings.TrimSpace(raw), time.UTC)
+}
+
+// GetOrganizationAIUsage returns a bounded, content-free organisation AI usage report.
+// @Summary Get organisation AI usage
+// @Description Returns token totals by UTC day, admin and provider/model plus current budget status. Dates are inclusive UTC days (default current month to today; max 366 days). No message content or secrets are returned. Requires super-admin/global access or an organisation-bound admin key for this organisation (scope organizations:read).
+// @Tags Admin
+// @Produce json
+// @Param id path string true "Organization ID"
+// @Param from query string false "Inclusive UTC start date (YYYY-MM-DD)"
+// @Param to query string false "Inclusive UTC end date (YYYY-MM-DD)"
+// @Success 200 {object} dto.OrganizationAIUsageResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 503 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/organizations/{id}/ai-usage [get]
+func (h *Handler) GetOrganizationAIUsage(c *gin.Context) {
+	organization, ok := h.organizationForAISettings(c)
+	if !ok {
+		return
+	}
+	if h.Assistant == nil {
+		c.JSON(http.StatusServiceUnavailable, dto.ErrorResponse{Error: "AI assistant usage is not available"})
+		return
+	}
+	now := time.Now().UTC()
+	from := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	to := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	if raw := strings.TrimSpace(c.Query("from")); raw != "" {
+		parsed, err := parseAIUsageDate(raw)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "from must use YYYY-MM-DD"})
+			return
+		}
+		from = parsed
+	}
+	if raw := strings.TrimSpace(c.Query("to")); raw != "" {
+		parsed, err := parseAIUsageDate(raw)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "to must use YYYY-MM-DD"})
+			return
+		}
+		to = parsed
+	}
+	if to.Before(from) {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "to must not be before from"})
+		return
+	}
+	toExclusive := to.AddDate(0, 0, 1)
+	if toExclusive.Sub(from) > 366*24*time.Hour {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "usage range must not exceed 366 days"})
+		return
+	}
+	report, err := h.Assistant.OrganizationUsage(c.Request.Context(), organization.ID, from, toExclusive)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to load organisation AI usage"})
+		return
+	}
+	budget, err := h.Assistant.OrganizationBudgetStatus(c.Request.Context(), organization.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to load organisation AI budget"})
+		return
+	}
+	response := dto.OrganizationAIUsageResponse{
+		OrganizationID: organization.ID.String(),
+		From:           from.Format("2006-01-02"),
+		To:             to.Format("2006-01-02"),
+		Totals:         aiUsageTotals(report.Totals.InputTokens, report.Totals.OutputTokens, report.Totals.EstimatedTokens, report.Totals.Messages),
+		Daily:          make([]dto.AIUsageDaily, 0, len(report.Daily)),
+		Admins:         make([]dto.AIUsageAdmin, 0, len(report.Admins)),
+		Providers:      make([]dto.AIUsageProvider, 0, len(report.Providers)),
+		Budget: dto.AIUsageBudgetStatus{
+			DailyTokens: budget.DailyTokens, DailyLimit: budget.DailyLimit,
+			MonthlyTokens: budget.MonthlyTokens, MonthlyLimit: budget.MonthlyLimit,
+			PerAdminDailyLimit: budget.PerAdminDailyLimit, WarningThresholdPercent: budget.WarningThresholdPercent,
+			Warning: budget.Warning,
+		},
+	}
+	for _, row := range report.Daily {
+		response.Daily = append(response.Daily, dto.AIUsageDaily{
+			Day: row.Day, InputTokens: row.InputTokens, OutputTokens: row.OutputTokens,
+			EstimatedTokens: row.EstimatedTokens, TotalTokens: row.InputTokens + row.OutputTokens, Messages: row.Messages,
+		})
+	}
+	for _, row := range report.Admins {
+		response.Admins = append(response.Admins, dto.AIUsageAdmin{
+			AdminID: row.AdminID.String(), AdminUsername: row.AdminUsername,
+			InputTokens: row.InputTokens, OutputTokens: row.OutputTokens,
+			EstimatedTokens: row.EstimatedTokens, TotalTokens: row.InputTokens + row.OutputTokens, Messages: row.Messages,
+		})
+	}
+	for _, row := range report.Providers {
+		response.Providers = append(response.Providers, dto.AIUsageProvider{
+			Provider: row.Provider, Model: row.Model,
+			InputTokens: row.InputTokens, OutputTokens: row.OutputTokens,
+			EstimatedTokens: row.EstimatedTokens, TotalTokens: row.InputTokens + row.OutputTokens, Messages: row.Messages,
+		})
+	}
+	c.JSON(http.StatusOK, response)
 }

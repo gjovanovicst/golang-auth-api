@@ -91,6 +91,10 @@ func (s *Service) RegisterEndpoint(appID uuid.UUID, eventType, url string, polic
 	if !isValidEventType(eventType) {
 		return nil, "", fmt.Errorf("unsupported event type: %s", eventType)
 	}
+	url = strings.TrimSpace(url)
+	if err := validateWebhookURL(url); err != nil {
+		return nil, "", err
+	}
 
 	policy = policy.WithDefaults()
 	if validationErr := ValidateRetryPolicy(policy); validationErr != nil {
@@ -541,6 +545,12 @@ func (s *Service) deliver(ep models.WebhookEndpoint, d *models.WebhookDelivery, 
 	sig := signPayload(secret, payloadBytes)
 
 	policy := endpointPolicy(ep)
+	if err := validateWebhookURL(ep.URL); err != nil {
+		d.ErrorMessage = fmt.Sprintf("blocked webhook URL: %v", err)
+		d.DeadLetter = true
+		s.persistDelivery(d, ep)
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), policy.Timeout())
 	defer cancel()
 
@@ -557,8 +567,7 @@ func (s *Service) deliver(ep models.WebhookEndpoint, d *models.WebhookDelivery, 
 	req.Header.Set("X-Webhook-App-ID", ep.AppID.String())
 
 	start := time.Now()
-	// #nosec G107 -- URL is user-supplied but validated at endpoint creation
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := newWebhookHTTPClient(policy.Timeout()).Do(req)
 	d.LatencyMs = time.Since(start).Milliseconds()
 
 	if err != nil {

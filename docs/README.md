@@ -100,6 +100,7 @@ Complete documentation for the Authentication API.
 - [Pre-Release Migration Guide](BREAKING_CHANGES.md) - For early fork users upgrading
 - [Changelog](../CHANGELOG.md) - Version history and release notes
 - [v2.1.0 Release Notes](releases/v2.1.0.md) - Enterprise federation release
+- [v2.1.1 Release Notes](releases/v2.1.1.md) - Webhook SSRF security patch
 - [Security Policy](../SECURITY.md) - Vulnerability reporting
 
 ---

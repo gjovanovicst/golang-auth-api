@@ -2689,7 +2689,7 @@ info:
     url: http://www.apache.org/licenses/LICENSE-2.0.html
   termsOfService: http://swagger.io/terms/
   title: Authentication and Authorization API
-  version: 2.1.0
+  version: 2.1.1
 paths:
   /2fa/backup-email:
     delete:

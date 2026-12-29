@@ -53,10 +53,12 @@ var (
 // Service manages webhook endpoint registration, event dispatching, HMAC signing,
 // and the background retry worker.
 type Service struct {
-	repo     *Repository
-	cipher   *Cipher
-	stopCh   chan struct{}
-	stopOnce sync.Once
+	repo       *Repository
+	cipher     *Cipher
+	stopCh     chan struct{}
+	stopOnce   sync.Once
+	workerDone chan struct{}
+	deliveries sync.WaitGroup
 }
 
 // NewService creates a new webhook service and starts the background retry worker.
@@ -64,19 +66,69 @@ type Service struct {
 // service then refuses to create or sign endpoints (see EnsureKeyMaterial).
 func NewService(repo *Repository, secretCipher *Cipher) *Service {
 	s := &Service{
-		repo:   repo,
-		cipher: secretCipher,
-		stopCh: make(chan struct{}),
+		repo:       repo,
+		cipher:     secretCipher,
+		stopCh:     make(chan struct{}),
+		workerDone: make(chan struct{}),
 	}
-	go s.retryWorker()
+	go func() {
+		defer close(s.workerDone)
+		s.retryWorker()
+	}()
 	return s
 }
 
-// Shutdown signals the background retry worker to stop.
-func (s *Service) Shutdown() {
+// Stop closes the retry worker's stop channel. It is safe to call more than once and
+// does not wait for in-flight deliveries.
+func (s *Service) Stop() {
 	s.stopOnce.Do(func() {
 		close(s.stopCh)
 	})
+}
+
+// Wait drains the retry worker and any delivery goroutines started by it or by manual
+// redelivery, bounded by ctx. Callers should stop accepting new work before Wait.
+func (s *Service) Wait(ctx context.Context) {
+	select {
+	case <-s.workerDone:
+	case <-ctx.Done():
+		log.Printf("[webhook] shutdown drain timed out waiting for retry worker: %v", ctx.Err())
+		return
+	}
+
+	done := make(chan struct{})
+	go func() {
+		s.deliveries.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		log.Printf("[webhook] shutdown drain timed out waiting for in-flight deliveries: %v", ctx.Err())
+	}
+}
+
+// ShutdownWithContext stops the retry worker and waits for its in-flight deliveries,
+// bounded by ctx. It is safe to call after Stop/Wait as part of a shutdown sequence.
+func (s *Service) ShutdownWithContext(ctx context.Context) {
+	s.Stop()
+	s.Wait(ctx)
+}
+
+// Shutdown is the compatibility helper used by defer-based callers; it allows 30 seconds
+// for worker/delivery drain.
+func (s *Service) Shutdown() {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	s.ShutdownWithContext(ctx)
+}
+
+func (s *Service) launchDelivery(ep models.WebhookEndpoint, d *models.WebhookDelivery, payload []byte) {
+	s.deliveries.Add(1)
+	go func() {
+		defer s.deliveries.Done()
+		s.deliver(ep, d, payload)
+	}()
 }
 
 // ============================================================================
@@ -363,7 +415,7 @@ func (s *Service) Redeliver(deliveryID uuid.UUID, actor string) (*QueuedDelivery
 	}
 
 	attempt := newAttempt(*source)
-	go s.deliver(*ep, &attempt, []byte(attempt.Payload))
+	s.launchDelivery(*ep, &attempt, []byte(attempt.Payload))
 
 	s.auditRedelivery(*ep, *source, attempt, actor, false)
 
@@ -403,7 +455,7 @@ func (s *Service) RedeliverAllFailed(endpointID uuid.UUID, actor string) (int, e
 		seen[source.Payload] = struct{}{}
 
 		attempt := newAttempt(source)
-		go s.deliver(*ep, &attempt, []byte(attempt.Payload))
+		s.launchDelivery(*ep, &attempt, []byte(attempt.Payload))
 		s.auditRedelivery(*ep, source, attempt, actor, true)
 		queued++
 	}
@@ -686,7 +738,7 @@ func (s *Service) processRetries() {
 			Payload:    d.Payload,
 			Attempt:    d.Attempt + 1,
 		}
-		go s.deliver(*ep, next, payloadBytes)
+		s.launchDelivery(*ep, next, payloadBytes)
 	}
 }
 

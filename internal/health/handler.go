@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -74,6 +75,16 @@ var (
 		},
 		[]string{"app_id"},
 	)
+
+	httpRequestsInFlight = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "http_requests_in_flight",
+		Help: "HTTP requests currently being served.",
+	})
+
+	serverDraining = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "server_draining",
+		Help: "1 while the HTTP server is draining for shutdown, 0 otherwise.",
+	})
 )
 
 func init() {
@@ -91,6 +102,8 @@ func init() {
 		authLoginFailureTotal,
 		authRegisterTotal,
 		authLogoutTotal,
+		httpRequestsInFlight,
+		serverDraining,
 	)
 	metrics.Register(registry)
 }
@@ -129,6 +142,8 @@ func IncLogout(appID string) {
 func PrometheusMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		start := time.Now()
+		httpRequestsInFlight.Inc()
+		defer httpRequestsInFlight.Dec()
 
 		c.Next()
 
@@ -155,6 +170,7 @@ type Handler struct {
 	db       *gorm.DB
 	rdb      *goredis.Client
 	smtpAddr string // optional: "host:port" — empty means unconfigured
+	draining atomic.Bool
 }
 
 // NewHandler constructs a Handler.
@@ -162,6 +178,45 @@ type Handler struct {
 // report SMTP as "unconfigured" instead of "down".
 func NewHandler(db *gorm.DB, rdb *goredis.Client, smtpAddr string) *Handler {
 	return &Handler{db: db, rdb: rdb, smtpAddr: smtpAddr}
+}
+
+// SetDraining marks this instance as shutting down. Readiness then returns 503 until
+// the process exits; liveness stays 200.
+func (h *Handler) SetDraining() {
+	h.draining.Store(true)
+	serverDraining.Set(1)
+}
+
+// IsDraining reports whether the shutdown drain has started.
+func (h *Handler) IsDraining() bool {
+	return h.draining.Load()
+}
+
+// Livez reports process liveness only. It never checks dependencies, so a DB/Redis
+// outage does not cause an orchestrator to restart the process.
+func (h *Handler) Livez(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"status": "alive"})
+}
+
+// Readyz reports dependency readiness plus shutdown drain state. Database must be up;
+// Redis is required when configured. SMTP is intentionally not a readiness dependency.
+func (h *Handler) Readyz(c *gin.Context) {
+	if h.IsDraining() {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "draining"})
+		return
+	}
+	checks := gin.H{
+		"database": checkDatabase(h.db),
+		"redis":    checkRedis(h.rdb),
+	}
+	dbStatus := checks["database"].(dto.ComponentStatus)
+	redisStatus := checks["redis"].(dto.ComponentStatus)
+	ready := dbStatus.Status == "up" && redisStatus.Status != "down"
+	if !ready {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "not_ready", "checks": checks})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "ready", "checks": checks})
 }
 
 // ----------------------------------------------------------------------------
@@ -218,6 +273,9 @@ func (h *Handler) Health(c *gin.Context) {
 
 func checkDatabase(db *gorm.DB) dto.ComponentStatus {
 	start := time.Now()
+	if db == nil {
+		return dto.ComponentStatus{Status: "down", Error: "database is not configured"}
+	}
 	sqlDB, err := db.DB()
 	if err != nil {
 		return dto.ComponentStatus{Status: "down", Error: err.Error()}
@@ -234,6 +292,9 @@ func checkDatabase(db *gorm.DB) dto.ComponentStatus {
 }
 
 func checkRedis(rdb *goredis.Client) dto.ComponentStatus {
+	if rdb == nil {
+		return dto.ComponentStatus{Status: "unconfigured"}
+	}
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()

@@ -7,7 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No changes yet._
+### Added
+- **Lifecycle, readiness and graceful drain ([#188](https://github.com/gjovanovicst/golang-auth-api/issues/188))** — explicit `http.Server` signal shutdown with `SHUTDOWN_TIMEOUT_SECONDS` (default 30), public `/livez` and `/readyz` probes (no app id; readiness reflects DB/Redis and drain), `server_draining`/`http_requests_in_flight` metrics, and bounded webhook worker/delivery drain with wait tracking; `/health` remains compatible.
 
 ## [2.3.0] - 2026-12-29
 

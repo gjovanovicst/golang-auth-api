@@ -66,7 +66,7 @@ e2e:
 
 # Seed the shared SDK live-contract fixture (needs the running API, PostgreSQL and Redis).
 contract-fixture:
-	$(GO) test -tags e2e ./test/e2e -run '^TestContractFixture$$' -v -count=1
+	CONTRACT_FIXTURE=1 $(GO) test -tags e2e ./test/e2e -run '^TestContractFixture$$' -v -count=1
 
 # Run the Go and TypeScript live contract suites against a running API after contract-fixture.
 sdk-contract:

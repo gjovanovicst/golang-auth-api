@@ -29,6 +29,10 @@ type contractFixture struct {
 
 // TestContractFixture seeds a fresh verified user for the SDK live contract suites.
 func TestContractFixture(t *testing.T) {
+	if os.Getenv("CONTRACT_FIXTURE") == "" {
+		t.Skip("set CONTRACT_FIXTURE=1 (or run `make contract-fixture`) to generate the shared SDK fixture")
+	}
+
 	// A missing .env is fine; CI supplies the variables directly.
 	_ = godotenv.Load("../../.env")
 

@@ -125,6 +125,8 @@ type request struct {
 	form        url.Values
 	bearer      string
 	cookie      string
+	rawOut      *[]byte
+	headersOut  *http.Header
 	skipAppID   bool
 	idempotent  bool
 }
@@ -252,6 +254,13 @@ func (c *Client) send(ctx context.Context, req request, out any) (int, error) {
 		}
 
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			if req.headersOut != nil {
+				*req.headersOut = resp.Header.Clone()
+			}
+			if req.rawOut != nil {
+				*req.rawOut = append([]byte(nil), raw...)
+				return resp.StatusCode, nil
+			}
 			if out != nil && len(raw) > 0 {
 				if err := json.Unmarshal(raw, out); err != nil {
 					return 0, fmt.Errorf("authapi: decode response: %w", err)

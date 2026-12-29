@@ -16,6 +16,12 @@ export {
 } from "./webhook.js";
 export { MemoryTokenStorage, WebStorageTokenStorage, type TokenStorage } from "./storage.js";
 export type {
+	ActivityLog,
+	ActivityLogExportJSON,
+	ActivityLogExportQuery,
+	ActivityLogExportResult,
+	ActivityLogPage,
+	ActivityLogQuery,
 	AuthorizationRequest,
 	BackupEmailStatus,
 	ExchangeCodeParams,

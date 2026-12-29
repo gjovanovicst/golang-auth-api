@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **SDK activity-log parity ([#170](https://github.com/gjovanovicst/golang-auth-api/issues/170))** — Go/TS list/filter/get/event-types helpers plus JSON and CSV export with truncation-header semantics and typed filters/pagination.
 - **SDK 2FA, phone and trusted-device parity ([#177](https://github.com/gjovanovicst/golang-auth-api/issues/177))** — recovery-code and alternate 2FA enablement, backup-email/phone management, trusted-device list/revoke and a source-compatible disable-2FA fix that sends the required code.
 - **SDK profile, social and session parity ([#175](https://github.com/gjovanovicst/golang-auth-api/issues/175))** — Go/TS profile update/email/password/initial-password/delete, social-account list/unlink and session list/revoke helpers with typed DTOs, token cleanup on account deletion, tests and SDK docs.
 - **SDK enterprise SSO and webhook helpers ([#169](https://github.com/gjovanovicst/golang-auth-api/issues/169))** — Go and TypeScript helpers for SSO provider discovery, start URL construction and browser-bound `sso_code` exchange (with explicit cookie/jar support), plus constant-time HMAC-SHA256 webhook payload sign/verify helpers and docs/tests.

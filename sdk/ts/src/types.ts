@@ -78,6 +78,63 @@ export interface TrustedDevice {
 	created_at: string;
 }
 
+export interface ActivityLog {
+	id: string;
+	user_id: string;
+	organization_id?: string;
+	event_type: string;
+	timestamp: string;
+	ip_address: string;
+	user_agent: string;
+	details?: unknown;
+	is_anomaly: boolean;
+	severity: string;
+}
+
+export interface Pagination {
+	page: number;
+	limit: number;
+	total_records: number;
+	total_pages: number;
+	has_next: boolean;
+	has_previous: boolean;
+}
+
+export interface ActivityLogPage {
+	data: ActivityLog[];
+	pagination: Pagination;
+}
+
+export interface ActivityLogQuery {
+	page?: number;
+	limit?: number;
+	eventType?: string;
+	startDate?: string;
+	endDate?: string;
+}
+
+export interface ActivityLogExportQuery {
+	format?: "json" | "csv";
+	eventType?: string;
+	startDate?: string;
+	endDate?: string;
+}
+
+export interface ActivityLogExportJSON {
+	data: ActivityLog[];
+	count: number;
+	truncated: boolean;
+	exported_at: string;
+}
+
+export interface ActivityLogExportResult {
+	format: "json" | "csv";
+	truncated: boolean;
+	contentType: string;
+	json?: ActivityLogExportJSON;
+	csv?: string;
+}
+
 export interface TwoFAChallenge {
 	tempToken: string;
 	method: string;

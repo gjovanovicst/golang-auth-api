@@ -57,6 +57,9 @@ store is cleared and the original error is thrown.
 | `forgotPassword`, `resetPassword` | `/forgot-password`, `/reset-password` |
 | `generateTotp`, `verifyTotpSetup`, `enableTwoFactor`, `disableTwoFactor` | `/2fa/...` |
 | `ssoProviders`, `ssoStartUrl`, `exchangeSSO` | `/auth/sso/...` |
+| `updateProfile`, `updateEmail`, `updatePassword`, `setPassword`, `deleteAccount` | `/profile...` |
+| `socialAccounts`, `unlinkSocialAccount` | `/profile/social-accounts...` |
+| `sessions`, `revokeSession`, `revokeAllSessions` | `/sessions` |
 
 ## OIDC with PKCE
 
@@ -116,6 +119,25 @@ Checks follow OIDC Core §3.1.3.7: signature, `iss`, `aud`, `nonce` when expecte
 `exp`/`iat`/`nbf` with a 30-second leeway (`leewaySeconds` overrides it). Only RS256 is
 accepted. `claims` is typed (`IDTokenClaims`): `sub`, `email`, `email_verified`, `name`,
 `nonce`, `auth_time` plus indexed access to any other claim.
+
+## Self-service profile, social accounts and sessions
+
+```ts
+const user = await client.updateProfile({ name: "New Name", locale: "en-US" });
+await client.updateEmail("new@example.com", currentPassword);
+await client.updatePassword(currentPassword, newPassword);
+await client.setPassword(initialPassword); // social-only accounts, 409 if already set
+
+const accounts = await client.socialAccounts();
+await client.unlinkSocialAccount(accounts[0].id);
+const sessions = await client.sessions();
+await client.revokeSession(sessions[1].id); // not the current session
+await client.revokeAllSessions();            // keeps the current session
+```
+
+`deleteAccount(password)` sends `confirm_deletion: true` and clears local token storage
+only after the API confirms deletion. Use `logout()` for the current session; the session
+revoke endpoint rejects revoking the current session.
 
 ## Enterprise SSO
 
@@ -192,8 +214,8 @@ cd sdk/ts && npm run build && python -m http.server 8081
 # open http://localhost:8081/examples/vanilla/
 ```
 
-`npm test` runs 24 tests with the built-in `node:test` runner against stubbed `fetch`
+`npm test` runs 28 tests with the built-in `node:test` runner against stubbed `fetch`
 calls — token storage, the 2FA challenge, refresh-on-401 and the single-flight refresh,
-logout, retry policy, error mapping, abort handling, OIDC helpers, enterprise SSO helpers
-and webhook signatures. CI runs `types:check`, `typecheck`, `build` and `test` in the
-`TypeScript SDK` job (`make ts-check` locally after `npm ci`).
+logout, retry policy, error mapping, abort handling, OIDC helpers, enterprise SSO helpers,
+profile/social/session flows and webhook signatures. CI runs `types:check`, `typecheck`,
+`build` and `test` in the `TypeScript SDK` job (`make ts-check` locally after `npm ci`).

@@ -16,7 +16,10 @@ import type {
 	LoginResult,
 	OIDCConfiguration,
 	OIDCTokens,
+	ProfileUpdate,
 	RequestOptions,
+	Session,
+	SocialAccount,
 	SSOProviderList,
 	TOTPSetup,
 	Tokens,
@@ -217,6 +220,93 @@ export class AuthClient {
 
 	async profile(options: RequestOptions = {}): Promise<User> {
 		return this.authenticated<User>("/profile", { method: "GET", idempotent: true }, options);
+	}
+
+	async updateProfile(update: ProfileUpdate, options: RequestOptions = {}): Promise<User> {
+		return this.authenticated<User>(
+			"/profile",
+			{ method: "PUT", body: JSON.stringify(update) },
+			options,
+		);
+	}
+
+	async updateEmail(email: string, password: string, options: RequestOptions = {}): Promise<void> {
+		await this.authenticated<unknown>(
+			"/profile/email",
+			{ method: "PUT", body: JSON.stringify({ email, password }) },
+			options,
+		);
+	}
+
+	async updatePassword(currentPassword: string, newPassword: string, options: RequestOptions = {}): Promise<void> {
+		await this.authenticated<unknown>(
+			"/profile/password",
+			{
+				method: "PUT",
+				body: JSON.stringify({
+					current_password: currentPassword,
+					new_password: newPassword,
+				}),
+			},
+			options,
+		);
+	}
+
+	async setPassword(newPassword: string, options: RequestOptions = {}): Promise<void> {
+		await this.authenticated<unknown>(
+			"/profile/set-password",
+			{ method: "POST", body: JSON.stringify({ new_password: newPassword }) },
+			options,
+		);
+	}
+
+	async deleteAccount(password = "", options: RequestOptions = {}): Promise<void> {
+		await this.authenticated<unknown>(
+			"/profile",
+			{ method: "DELETE", body: JSON.stringify({ password, confirm_deletion: true }) },
+			options,
+		);
+		this.storage.clear();
+	}
+
+	async socialAccounts(options: RequestOptions = {}): Promise<SocialAccount[]> {
+		const data = await this.authenticated<{ social_accounts?: SocialAccount[] }>(
+			"/profile/social-accounts",
+			{ method: "GET", idempotent: true },
+			options,
+		);
+		return data.social_accounts ?? [];
+	}
+
+	async unlinkSocialAccount(id: string, options: RequestOptions = {}): Promise<void> {
+		if (!id) throw new Error("auth client: social account ID is required");
+		await this.authenticated<unknown>(
+			`/profile/social-accounts/${encodeURIComponent(id)}`,
+			{ method: "DELETE" },
+			options,
+		);
+	}
+
+	async sessions(options: RequestOptions = {}): Promise<Session[]> {
+		const data = await this.authenticated<{ sessions?: Session[] }>(
+			"/sessions",
+			{ method: "GET", idempotent: true },
+			options,
+		);
+		return data.sessions ?? [];
+	}
+
+	async revokeSession(id: string, options: RequestOptions = {}): Promise<void> {
+		if (!id) throw new Error("auth client: session ID is required");
+		await this.authenticated<unknown>(
+			`/sessions/${encodeURIComponent(id)}`,
+			{ method: "DELETE" },
+			options,
+		);
+	}
+
+	async revokeAllSessions(options: RequestOptions = {}): Promise<void> {
+		await this.authenticated<unknown>("/sessions", { method: "DELETE" }, options);
 	}
 
 	// ---------------------------------------------------------------------

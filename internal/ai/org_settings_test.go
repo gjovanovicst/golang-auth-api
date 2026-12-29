@@ -132,10 +132,24 @@ func TestOrganizationSettingsValidation(t *testing.T) {
 	}
 }
 
+func testOrganizationDeployment(t *testing.T, enabled bool, model string) *SettingsService {
+	t.Helper()
+	store := &memorySettingsStore{row: &models.AISettings{
+		ID: models.AISettingsRowID, Enabled: enabled, Provider: "openai-compatible",
+		BaseURL: "http://localhost:11434/v1", Model: model,
+		MaxOutputTokens: 1024, Temperature: 0.2, TimeoutSeconds: 60,
+	}}
+	service := NewSettingsService(store, testCipher(t))
+	service.Env = envFunc(nil)
+	return service
+}
+
 func TestOrganizationSettingsTestConnectionSafeErrors(t *testing.T) {
 	store := newMemoryOrganizationSettingsStore()
 	orgID := uuid.New()
-	service := NewOrganizationSettingsService(store, testCipher(t), nil)
+	deployment := testOrganizationDeployment(t, true, "deployment-model")
+	service := NewOrganizationSettingsService(store, testCipher(t), deployment)
+	service.Env = envFunc(nil)
 
 	store.rows[orgID] = &models.OrganizationAISettings{OrganizationID: orgID, Enabled: true, Mode: models.OrganizationAIModeBYO, Provider: "openai-compatible", BaseURL: "http://localhost:11434/v1"}
 	if _, err := service.TestConnection(context.Background(), orgID); err == nil || !strings.Contains(err.Error(), "model") {
@@ -151,5 +165,91 @@ func TestOrganizationSettingsTestConnectionSafeErrors(t *testing.T) {
 	}
 	if _, err := service.TestConnection(context.Background(), orgID); err == nil || !strings.Contains(err.Error(), "corrupt") {
 		t.Fatalf("corrupt key error=%v", err)
+	}
+}
+
+func TestOrganizationProviderResolutionMatrix(t *testing.T) {
+	ctx := context.Background()
+	orgID := uuid.New()
+	orgStore := newMemoryOrganizationSettingsStore()
+	deployment := testOrganizationDeployment(t, true, "deployment-model")
+	deployment.Store.(*memorySettingsStore).row.Provider = "openai-compatible"
+	service := NewOrganizationSettingsService(orgStore, testCipher(t), deployment)
+	service.Env = envFunc(nil)
+
+	// No org row: deployment default.
+	_, cfg, _, err := service.EffectiveProvider(ctx, orgID)
+	if err != nil || cfg.Model != "deployment-model" {
+		t.Fatalf("default resolution config=%+v err=%v", cfg, err)
+	}
+	status := service.Status(ctx, orgID)
+	if !status.Usable || status.Source != OrganizationProviderSourceDeployment || status.Model != "deployment-model" {
+		t.Fatalf("default status=%+v", status)
+	}
+
+	// BYO is used without forcing deployment env provider/model.
+	deployment.Env = envFunc(map[string]string{"AI_MODEL": "env-model", "AI_PROVIDER": "anthropic", "AI_API_KEY": "env-key"})
+	if _, err := service.Save(ctx, orgID, OrganizationSettingsInput{
+		Enabled: true, Mode: models.OrganizationAIModeBYO, Provider: "openai-compatible",
+		BaseURL: "http://localhost:11434/v1", Model: "org-model",
+		MaxOutputTokens: 1024, Temperature: 0.2, TimeoutSeconds: 60,
+	}, "owner"); err != nil {
+		t.Fatal(err)
+	}
+	_, cfg, _, err = service.EffectiveProvider(ctx, orgID)
+	if err != nil || cfg.Model != "org-model" || cfg.Provider != "openai-compatible" {
+		t.Fatalf("BYO resolution config=%+v err=%v", cfg, err)
+	}
+	status = service.Status(ctx, orgID)
+	if !status.Usable || status.Source != OrganizationProviderSourceOrganisation || status.Model != "org-model" {
+		t.Fatalf("BYO status=%+v", status)
+	}
+
+	// BYO selected but incomplete fails closed and never falls back.
+	orgStore.rows[orgID].Model = ""
+	if _, _, _, err := service.EffectiveProvider(ctx, orgID); err == nil || !strings.Contains(err.Error(), "model") {
+		t.Fatalf("incomplete BYO error=%v", err)
+	}
+	status = service.Status(ctx, orgID)
+	if status.Usable || status.Reason == "" || status.Source != OrganizationProviderSourceOrganisation {
+		t.Fatalf("incomplete BYO status=%+v", status)
+	}
+
+	// Org disabled blocks the deployment fallback too.
+	orgStore.rows[orgID].Mode = models.OrganizationAIModeDefault
+	orgStore.rows[orgID].Enabled = false
+	if _, _, _, err := service.EffectiveProvider(ctx, orgID); err == nil || !strings.Contains(err.Error(), "disabled") {
+		t.Fatalf("disabled org error=%v", err)
+	}
+	orgStore.rows[orgID].Enabled = true
+
+	// Deployment switch is the global kill, even with a BYO row.
+	deployment.Store.(*memorySettingsStore).row.Enabled = false
+	if _, _, _, err := service.EffectiveProvider(ctx, orgID); err == nil || !strings.Contains(err.Error(), "disabled") {
+		t.Fatalf("global kill error=%v", err)
+	}
+	deployment.Store.(*memorySettingsStore).row.Enabled = true
+	deployment.Env = envFunc(map[string]string{"AI_ENABLED": "false"})
+	orgStore.rows[orgID].Mode = models.OrganizationAIModeBYO
+	orgStore.rows[orgID].Model = "org-model"
+	if _, _, _, err := service.EffectiveProvider(ctx, orgID); err == nil || !strings.Contains(err.Error(), "disabled") {
+		t.Fatalf("AI_ENABLED kill error=%v", err)
+	}
+	deployment.Env = envFunc(map[string]string{"AI_MODEL": "env-model", "AI_PROVIDER": "anthropic", "AI_API_KEY": "env-key"})
+
+	// AI_ALLOW_ORG_PROVIDER_CONFIG=false locks BYO (and blocks saving BYO), without
+	// breaking the deployment-default mode.
+	orgStore.rows[orgID].Mode = models.OrganizationAIModeBYO
+	orgStore.rows[orgID].Model = "org-model"
+	service.Env = envFunc(map[string]string{"AI_ALLOW_ORG_PROVIDER_CONFIG": "false"})
+	if _, _, _, err := service.EffectiveProvider(ctx, orgID); err == nil || !strings.Contains(err.Error(), "AI_ALLOW_ORG_PROVIDER_CONFIG") {
+		t.Fatalf("BYO lock error=%v", err)
+	}
+	if _, err := service.Save(ctx, orgID, OrganizationSettingsInput{Enabled: true, Mode: models.OrganizationAIModeBYO, Provider: "openai-compatible", BaseURL: "http://localhost:11434/v1", Model: "org-model", MaxOutputTokens: 1024, TimeoutSeconds: 60}, "owner"); err == nil {
+		t.Fatal("BYO save must be rejected while locked")
+	}
+	orgStore.rows[orgID].Mode = models.OrganizationAIModeDefault
+	if _, cfg, _, err := service.EffectiveProvider(ctx, orgID); err != nil || cfg.Model != "env-model" {
+		t.Fatalf("default mode under BYO lock config=%+v err=%v", cfg, err)
 	}
 }

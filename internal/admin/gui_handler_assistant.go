@@ -34,7 +34,11 @@ func (h *GUIHandler) AssistantStatus(c *gin.Context) {
 		c.JSON(http.StatusOK, assistant.Status{Available: false, Reason: "AI assistant is not available"})
 		return
 	}
-	c.JSON(http.StatusOK, h.Assistant.Status(c.Request.Context()))
+	_, orgID, ok := assistantAdminAndOrg(c)
+	if !ok {
+		return
+	}
+	c.JSON(http.StatusOK, h.Assistant.Status(c.Request.Context(), orgID))
 }
 
 // AssistantUsage returns the signed-in admin's safe token usage summary.

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Per-organisation AI provider resolution (v2.2, [#153](https://github.com/gjovanovicst/golang-auth-api/issues/153))** — the assistant resolves the active organisation's settings on every turn/status: deployment `AI_ENABLED`/enabled is the global kill switch, org `enabled=false` disables the organisation, `mode=byo` uses only its provider and fails closed, and `mode=default` falls back to the deployment provider; deployment env provider/key overrides apply only to the deployment default, `AI_ALLOW_ORG_PROVIDER_CONFIG=false` locks BYO (saving and existing rows fail closed), org settings are used by the provider test, and the assistant status/JS exposes the effective provider source. Resolution tests cover default/BYO/disabled/global-kill/lock and env precedence.
 - **Organisation AI settings foundation (v2.2, [#152](https://github.com/gjovanovicst/golang-auth-api/issues/152))** — additive migration `20261239` for repository-backed `organization_ai_settings` (enabled/mode/BYO provider fields/write-only encrypted key/tuning/token budgets/warning threshold) and provider/model/source metadata on assistant messages; owner-level `GET/PUT /admin/organizations/{id}/ai-settings`, `POST .../ai-settings/test`, a read-only-plus-edit **Security → AI Operations** GUI page, CSRF/audit/test-skip coverage and owner/super/org-admin role isolation. Provider selection and budget enforcement arrive in the following v2.2 slices.
 
 ## [2.1.0] - 2026-12-28

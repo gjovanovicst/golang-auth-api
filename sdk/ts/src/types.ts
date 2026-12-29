@@ -20,6 +20,41 @@ export interface User {
 	two_fa_method?: string;
 	has_password: boolean;
 	roles?: string[];
+	created_at?: string;
+	updated_at?: string;
+	social_accounts?: SocialAccount[];
+}
+
+export interface ProfileUpdate {
+	name?: string;
+	first_name?: string;
+	last_name?: string;
+	profile_picture?: string;
+	locale?: string;
+}
+
+export interface SocialAccount {
+	id: string;
+	provider: string;
+	provider_user_id: string;
+	email?: string;
+	name?: string;
+	first_name?: string;
+	last_name?: string;
+	profile_picture?: string;
+	username?: string;
+	locale?: string;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface Session {
+	id: string;
+	ip_address: string;
+	user_agent: string;
+	created_at: string;
+	last_active: string;
+	is_current: boolean;
 }
 
 export interface TwoFAChallenge {

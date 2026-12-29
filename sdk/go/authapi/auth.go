@@ -9,18 +9,21 @@ import (
 
 // User is the profile shape returned by GET /profile.
 type User struct {
-	ID             string   `json:"id"`
-	Email          string   `json:"email"`
-	EmailVerified  bool     `json:"email_verified"`
-	Name           string   `json:"name,omitempty"`
-	FirstName      string   `json:"first_name,omitempty"`
-	LastName       string   `json:"last_name,omitempty"`
-	ProfilePicture string   `json:"profile_picture,omitempty"`
-	Locale         string   `json:"locale,omitempty"`
-	TwoFAEnabled   bool     `json:"two_fa_enabled"`
-	TwoFAMethod    string   `json:"two_fa_method,omitempty"`
-	HasPassword    bool     `json:"has_password"`
-	Roles          []string `json:"roles,omitempty"`
+	ID             string          `json:"id"`
+	Email          string          `json:"email"`
+	EmailVerified  bool            `json:"email_verified"`
+	Name           string          `json:"name,omitempty"`
+	FirstName      string          `json:"first_name,omitempty"`
+	LastName       string          `json:"last_name,omitempty"`
+	ProfilePicture string          `json:"profile_picture,omitempty"`
+	Locale         string          `json:"locale,omitempty"`
+	TwoFAEnabled   bool            `json:"two_fa_enabled"`
+	TwoFAMethod    string          `json:"two_fa_method,omitempty"`
+	HasPassword    bool            `json:"has_password"`
+	Roles          []string        `json:"roles,omitempty"`
+	CreatedAt      string          `json:"created_at,omitempty"`
+	UpdatedAt      string          `json:"updated_at,omitempty"`
+	SocialAccounts []SocialAccount `json:"social_accounts,omitempty"`
 }
 
 // TwoFAChallenge is returned by Login when the account has a second factor enabled.

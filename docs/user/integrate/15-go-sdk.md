@@ -56,6 +56,9 @@ rotation, `client.Logout(ctx)` revokes the session and clears the store.
 | `ForgotPassword`, `ResetPassword` | `/forgot-password`, `/reset-password` |
 | `GenerateTOTP`, `VerifyTOTPSetup`, `Enable2FA`, `Disable2FA`, `Verify2FALogin` | `/2fa/...` |
 | `SSOProviders`, `SSOStartURL`, `ExchangeSSO` / `ExchangeSSOWithCookie` | `/auth/sso/...` |
+| `UpdateProfile`, `UpdateEmail`, `UpdatePassword`, `SetPassword`, `DeleteAccount` | `/profile...` |
+| `SocialAccounts`, `UnlinkSocialAccount` | `/profile/social-accounts...` |
+| `Sessions`, `RevokeSession`, `RevokeAllSessions` | `/sessions` |
 
 ## TOTP enrolment
 
@@ -121,6 +124,26 @@ The returned `IDTokenClaims` carry `sub`, `email`, `email_verified`, `name`, `no
 `auth_time`, and the standard `iss`/`aud`/`exp`/`iat`. Only `RS256` is accepted; any other
 `alg` is rejected as malformed. `VerifyOptions.Leeway` overrides the 30-second clock-skew
 allowance.
+
+## Self-service profile, social accounts and sessions
+
+```go
+user, err := client.UpdateProfile(ctx, authapi.ProfileUpdate{Name: "New Name", Locale: "en-US"})
+err = client.UpdateEmail(ctx, "new@example.com", currentPassword)
+err = client.UpdatePassword(ctx, currentPassword, newPassword)
+err = client.SetPassword(ctx, initialPassword) // social-only accounts, 409 if already set
+
+accounts, err := client.SocialAccounts(ctx)
+err = client.UnlinkSocialAccount(ctx, accounts[0].ID)
+sessions, err := client.Sessions(ctx)
+err = client.RevokeSession(ctx, sessions[1].ID) // not the current session
+err = client.RevokeAllSessions(ctx)             // keeps the current session
+```
+
+`DeleteAccount` sends `confirm_deletion: true`, requires the current password for
+password-based accounts, and clears the client's stored tokens only after the API
+confirms deletion. `Client.Refresh`/`Logout` remain the token lifecycle methods; use
+`Logout` to revoke the current session.
 
 ## Enterprise SSO
 

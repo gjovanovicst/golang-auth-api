@@ -128,32 +128,30 @@ in the same MIT-licensed build — there is no paid tier and no feature gating.
 
 ### Tenancy and provisioning
 
-- 📋 **Organisation/team model above tenants** — design the hierarchy and v2.0 compatibility
+- ✅ **Organisation/team model above tenants** — design the hierarchy and v2.0 compatibility
   plan ([#87](https://github.com/gjovanovicst/golang-auth-api/issues/87);
   [design record](docs/design/v2-tenancy.md)); implement organisations, teams and
   org-scoped admin access
-  ([#88](https://github.com/gjovanovicst/golang-auth-api/issues/88)) — **breaking**,
-  implementation blocked on the design.
-- 📋 **SCIM 2.0 Users and Groups provisioning**
-  ([#89](https://github.com/gjovanovicst/golang-auth-api/issues/89)) — blocked on the
-  tenancy model.
+  ([#88](https://github.com/gjovanovicst/golang-auth-api/issues/88)) — **breaking**.
+- ✅ **SCIM 2.0 Users and Groups provisioning**
+  ([#89](https://github.com/gjovanovicst/golang-auth-api/issues/89)).
 
 ### Admin AI assistant
 
-- 📋 **Provider configuration** — OpenAI-compatible (OpenAI, Azure OpenAI, OpenRouter,
+- ✅ **Provider configuration** — OpenAI-compatible (OpenAI, Azure OpenAI, OpenRouter,
   Ollama/LM Studio) and Anthropic; API key encrypted with the webhook keyring; test
   connection; env fallback ([#90](https://github.com/gjovanovicst/golang-auth-api/issues/90)).
-- 📋 **Assistant chat** — streaming panel on every admin page with page context,
+- ✅ **Assistant chat** — streaming panel on every admin page with page context,
   conversations and retention ([#91](https://github.com/gjovanovicst/golang-auth-api/issues/91)).
-- 📋 **Read-only tools** — docs/OpenAPI search and redacted admin-data queries
+- ✅ **Read-only tools** — docs/OpenAPI search and redacted admin-data queries
   ([#92](https://github.com/gjovanovicst/golang-auth-api/issues/92)).
-- 📋 **Confirmed write actions** — create/update/delete through the same validation and
+- ✅ **Confirmed write actions** — create/update/delete through the same validation and
   permissions as the GUI, human confirmation, one `ADMIN_ACTION` per executed mutation;
   secrets stay human-only ([#93](https://github.com/gjovanovicst/golang-auth-api/issues/93)).
-- 📋 **Safety, privacy and cost controls** — prompt-injection defences, redaction, rate and
+- ✅ **Safety, privacy and cost controls** — prompt-injection defences, redaction, rate and
   token limits, kill switch, retention
   ([#94](https://github.com/gjovanovicst/golang-auth-api/issues/94)).
-- 📋 **Tests and docs** ([#95](https://github.com/gjovanovicst/golang-auth-api/issues/95),
+- ✅ **Tests and docs** ([#95](https://github.com/gjovanovicst/golang-auth-api/issues/95),
   [#96](https://github.com/gjovanovicst/golang-auth-api/issues/96)).
 
 The AI assistant is additive and could ship in a minor release; it is grouped into v2.0
@@ -260,5 +258,3 @@ features and are always documented in `CHANGELOG.md`.
   then edited by hand.
 - A change lands only through a PR that passes `Test`, `Build`, `Security Scan`
   and the `changelog` check.
-
-

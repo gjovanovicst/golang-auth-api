@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+_No changes yet._
+
+## [2.3.0] - 2026-12-29
+
 ### Added
 - **SDK parity and compatibility documentation ([#167](https://github.com/gjovanovicst/golang-auth-api/issues/167))** — Go/TypeScript/Python Tier A/B/C/D support matrix, version/target policy, browser/backend boundaries, documented 0.1.0 gaps (magic link, passkey management), verification gates and links from all SDK guides.
 - **SDK browser helpers for social start and passkeys ([#173](https://github.com/gjovanovicst/golang-auth-api/issues/173))** — TypeScript `socialLoginUrl`, conversion/serialization-aware `passkeyLogin`, `passkey2FALogin` and `passkeyRegister`, exported WebAuthn types, mocked-browser tests, docs; Go/Python browser-boundary notes. No private keys or admin credentials in browser helpers.

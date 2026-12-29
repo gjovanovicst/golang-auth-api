@@ -21,6 +21,7 @@ Complete documentation for the Authentication API.
 |----------|-------------|
 | [API Endpoints](api-endpoints.md) | Full endpoint reference and authentication flows |
 | [API Reference (detailed)](API.md) | Complete request/response schemas and examples |
+| [SDK parity and compatibility](user/integrate/18-sdk-compatibility.md) | Go/TypeScript/Python support matrix, versioning and browser boundaries |
 | [Multi-Tenancy](multi-tenancy.md) | Tenant/app management, data isolation, OAuth per-app |
 | [Enterprise SSO (OIDC)](user/deploy/28-enterprise-sso.md) | Organisation OIDC federation, JIT, security and admin API |
 | [Enterprise SSO (SAML)](user/deploy/29-enterprise-sso-saml.md) | SAML IdP metadata, SP endpoints, AuthnRequest/ACS login and JIT |

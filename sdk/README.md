@@ -15,6 +15,9 @@ The server release tags (`vX.Y.Z`) and SDK tags (`sdk/<lang>/vX.Y.Z`) are separa
 release does not implicitly publish a client; a client release declares the server API
 version it targets in its release notes.
 
+The full per-tier support matrix and known 0.1.0 gaps are in
+[SDK parity and compatibility](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/user/integrate/18-sdk-compatibility.md).
+
 ## Versioning policy
 
 - SDK versions follow Semantic Versioning independently of the server.

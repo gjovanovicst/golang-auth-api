@@ -1,0 +1,80 @@
+# SDK parity and compatibility
+
+The Go, TypeScript and Python SDKs are independently versioned clients for the public API.
+This page is the compatibility matrix for the first SDK release line (`0.1.0`), targeting
+Auth API **v2.2.0** (including the v2.1.1 webhook security patch).
+
+## Support matrix
+
+| SDK | Version | Server target | Package | Release tag |
+|---|---|---|---|---|
+| Go | `0.1.0` | v2.2.0 | `github.com/gjovanovicst/golang-auth-api/sdk/go/authapi` | `sdk/go/v0.1.0` |
+| TypeScript | `0.1.0` | v2.2.0 | `@gjovanovicst/auth-api-client` | `sdk/ts/v0.1.0` |
+| Python | `0.1.0` | v2.2.0 | `gj-auth-api-client` (`gj_auth_api`) | `sdk/python/v0.1.0` |
+
+SDK versions are independent of server versions. A server release does not implicitly
+publish a client; each SDK release names the server API it targets. See
+[sdk/README.md](https://github.com/gjovanovicst/golang-auth-api/tree/main/sdk) for the
+release commands and npm/PyPI secret requirements.
+
+## Tier parity
+
+Legend: ✅ implemented and tested; `—` intentionally out of scope for that runtime;
+❌ not covered in 0.1.0 (tracked as a follow-up).
+
+| Tier | Capability | Go | TypeScript | Python |
+|---|---|---:|---:|---:|
+| A | Register/verify/reset, password login/2FA challenge, refresh/logout, profile read | ✅ | ✅ | ✅ |
+| A | TOTP setup/verify/enable/disable and 2FA login | ✅ | ✅ | ✅ |
+| A | OIDC discovery, authorization URL/PKCE, code exchange, userinfo, JWKS, ID-token verification | ✅ | ✅ | ✅ |
+| B | Profile update/email/password/initial-password/delete, social accounts | ✅ | ✅ | ✅ |
+| B | Sessions list/revoke-one/revoke-all | ✅ | ✅ | ✅ |
+| B | Email/SMS/backup-email 2FA, phone, recovery codes, trusted devices | ✅ | ✅ | ✅ |
+| B | Activity list/get/event-types and JSON/CSV export with truncation | ✅ | ✅ | ✅ |
+| B | Enterprise SSO providers, start URL and browser-bound `sso_code` exchange | ✅ | ✅ | ✅ |
+| B | Webhook HMAC-SHA256 sign/verify over the raw body | ✅ | ✅ | ✅ |
+| C | Social login start URL (browser navigation with `app_id`) | — | ✅ | — |
+| C | Passkey login, passkey 2FA and passkey registration ceremonies | — | ✅ | — |
+| C | Magic-link request/verify | ❌ | ❌ | ❌ |
+| C | Passkey list/rename/delete management | ❌ | ❌ | ❌ |
+| D | Admin API, SCIM, organisation AI operations | — | — | — |
+
+Tier C is browser-bound: `navigator.credentials` and browser cookies cannot be replaced by
+a server-side SDK call. The TypeScript helpers convert base64url JSON to `ArrayBuffer`
+inputs and serialize browser credentials back to the API's JSON shape. Go and Python are
+deliberately server-side clients and never accept private keys or browser admin keys.
+
+The magic-link API is email request/verify and exposes no non-secret redirect URL, so
+0.1.0 documents the raw API flow rather than adding a URL helper. Passkey management is a
+plain authenticated API surface and is a candidate for a later SDK minor. Admin,
+SCIM and organisation AI credentials are intentionally excluded from all public browser
+SDKs.
+
+## Versioning and support policy
+
+- SDKs follow Semantic Versioning independently from the server.
+- Additive client coverage is a minor release; fixes are patches.
+- Pre-1.0 SDKs still aim to keep published methods source-compatible. An unavoidable
+  breaking change needs a new pre-1.0 minor (or 1.0) and prominent release notes.
+- An SDK targeting server v2.2.0 works with v2.2.x patch releases and the v2.1.1+
+  security-patched line. It does not rely on private endpoints.
+- Supported SDK line for this release: `0.1.x`; server support policy remains in
+  [SECURITY.md](https://github.com/gjovanovicst/golang-auth-api/blob/main/SECURITY.md).
+- SDK release tags are `sdk/go/v*`, `sdk/ts/v*` and `sdk/python/v*`; server tags are `v*`
+  and never trigger SDK publishing.
+
+## Verification
+
+| Gate | Command |
+|---|---|
+| Go SDK unit tests | `make sdk-check` |
+| TypeScript SDK checks | `make ts-check` |
+| Python SDK unit tests | `make python-sdk-check` |
+| Go/TS method parity manifest | `make sdk-parity` |
+| Shared live contract (Go + TS + Python) | `make contract-fixture && make sdk-contract` |
+| Server docs | `python scripts/build_user_docs.py` + linkcheck |
+
+The CI jobs are `Go SDK`, `TypeScript SDK`, `Python SDK`, `SDK Contract` and the normal
+server `Test`/`Build`/`Security Scan` jobs. The live contract uses one generated fixture
+(see [sdk/contract/README.md](https://github.com/gjovanovicst/golang-auth-api/tree/main/sdk/contract))
+and never needs a hosted IdP, SMTP server or real admin key.

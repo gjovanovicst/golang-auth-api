@@ -84,6 +84,9 @@ curl -s -H "X-Admin-API-Key: $ADMIN_API_KEY" http://localhost:8080/metrics | gre
 | `email_suppressed_sends_total{reason}` | a spike after a bounce wave is expected; a steady rise means the list is too broad |
 | `email_send_failures_total{stage}` | `send` failures = SMTP problem; `template`/`render` = a broken template |
 | `rate_limit_rejections_total{limiter}` | sustained rejections on `api:login` = attack or a limit set too tight for real traffic |
+| `rate_limit_redis_errors_total{limiter}` | Redis errors while checking a limiter; correlate with Redis health |
+| `rate_limit_fallbacks_total{limiter}` | requests checked by per-instance memory under the default `fallback` policy |
+| `rate_limit_fail_closed_rejections_total{limiter}` | `503` rejections while Redis is unavailable under `fail_closed` |
 
 Every label is a fixed, small set (`outcome`, `reason`, `stage`, `limiter`); there are no
 per-application or per-address labels, so the series stay cheap and aggregate cleanly.
@@ -142,8 +145,12 @@ Redis holds sessions, refresh tokens, blacklist entries, 2FA temporary codes and
 rate-limit counters. Consequences:
 
 - Access tokens keep validating (JWT is stateless), but logout and refresh fail.
-- Rate limiting falls back to per-instance in-memory counters, so limits are no longer
-  global.
+- Rate limiting uses `RATE_LIMIT_REDIS_FAILURE_MODE=fallback` by default, so it continues
+  with per-instance in-memory counters and limits are no longer global. Set
+  `RATE_LIMIT_REDIS_FAILURE_MODE=fail_closed` to return `503` on affected limiter checks
+  instead of weakening shared throttling; `fail_closed` is a deliberate availability
+  tradeoff for sensitive auth traffic. Check `rate_limit_redis_errors_total` and
+  `rate_limit_fallbacks_total` while Redis is degraded.
 - `/health` reports `redis: down` and answers `503`.
 
 Restart Redis; users may need to log in again. Do not point the API at a different
@@ -434,8 +441,9 @@ which is easy to mistake for a broken restore.
   hour), so a long outage produces a burst of retries rather than an immediate flood.
 - **Rate limiting**: fixed windows per endpoint and per IP, overridable per application
   (GUI → Applications → Rate Limits); see `SECURITY.md`. When Redis is unavailable the
-  counters fall back to per-instance memory, so effective limits multiply by the instance
-  count.
+  default `RATE_LIMIT_REDIS_FAILURE_MODE=fallback` uses per-instance memory (effective
+  limits multiply by the instance count); `fail_closed` rejects affected checks with
+  `503` instead.
 - **Email**: sending is synchronous per request path that triggers it (registration,
   reset, 2FA). A slow SMTP server slows those endpoints; keep the SMTP timeout short.
 - **DSN/ARF mailbox reader**: one goroutine polls every application with the reader

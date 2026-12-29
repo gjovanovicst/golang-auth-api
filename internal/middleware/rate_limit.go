@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -23,6 +24,38 @@ import (
 type RateLimitOverrideFunc func(appID uuid.UUID, class string) int
 
 var rateLimitOverride RateLimitOverrideFunc
+
+// Redis failure policies for rate limiting. The default preserves the historical
+// per-instance in-memory fallback; fail_closed rejects requests while Redis is
+// unavailable so a Redis outage cannot remove shared throttling.
+const (
+	RateLimitRedisFallback   = "fallback"
+	RateLimitRedisFailClosed = "fail_closed"
+)
+
+var rateLimitRedisFailureMode atomic.Value
+
+// SetRateLimitRedisFailureMode validates and installs the Redis failure policy.
+// Empty input selects the default fallback policy.
+func SetRateLimitRedisFailureMode(mode string) error {
+	switch strings.TrimSpace(strings.ToLower(mode)) {
+	case "", RateLimitRedisFallback:
+		rateLimitRedisFailureMode.Store(RateLimitRedisFallback)
+	case RateLimitRedisFailClosed:
+		rateLimitRedisFailureMode.Store(RateLimitRedisFailClosed)
+	default:
+		return fmt.Errorf("RATE_LIMIT_REDIS_FAILURE_MODE must be %q or %q", RateLimitRedisFallback, RateLimitRedisFailClosed)
+	}
+	return nil
+}
+
+// RateLimitRedisFailureMode returns the active Redis failure policy.
+func RateLimitRedisFailureMode() string {
+	if mode, ok := rateLimitRedisFailureMode.Load().(string); ok && mode != "" {
+		return mode
+	}
+	return RateLimitRedisFallback
+}
 
 // SetRateLimitOverrides installs the per-application resolver. Passing nil disables
 // overrides, which is the behaviour when no resolver is wired.
@@ -240,8 +273,9 @@ func MemClearAttempts(keyPrefix, identifier string) {
 
 // RateLimitMiddleware returns a Gin middleware that enforces the given config.
 //
-// It attempts to use Redis first; on any Redis error it transparently falls
-// back to the process-local in-memory store.
+// It attempts to use Redis first. On a Redis error it either falls back to the
+// process-local in-memory store (fallback) or rejects the request (fail_closed),
+// according to RATE_LIMIT_REDIS_FAILURE_MODE.
 func RateLimitMiddleware(cfg RateLimitConfig) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		cfg := effectiveRateLimitConfig(c, cfg)
@@ -271,18 +305,44 @@ func RateLimitMiddleware(cfg RateLimitConfig) gin.HandlerFunc {
 	}
 }
 
+// handleRedisFailure applies the configured failure policy after a Redis error.
+// It returns true when the request was already handled (fail_closed) and false
+// when the caller should use the in-memory fallback.
+func handleRedisFailure(c *gin.Context, cfg RateLimitConfig, operation string, err error) bool {
+	metrics.RateLimitRedisErrorsTotal.WithLabelValues(cfg.KeyPrefix).Inc()
+	if RateLimitRedisFailureMode() == RateLimitRedisFailClosed {
+		metrics.RateLimitFailClosedRejectionsTotal.WithLabelValues(cfg.KeyPrefix).Inc()
+		log.Printf("[rate-limit] Redis error during %s for limiter %s: %v — fail-closed policy, rejecting request", operation, cfg.KeyPrefix, err)
+		msg := "Rate limiting is temporarily unavailable. Please try again later."
+		if cfg.UseContextKey {
+			c.Set(web.RateLimitErrorKey, msg)
+			c.Next()
+			return true
+		}
+		c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": msg})
+		return true
+	}
+
+	metrics.RateLimitFallbacksTotal.WithLabelValues(cfg.KeyPrefix).Inc()
+	log.Printf("[rate-limit] Redis error during %s for limiter %s: %v — falling back to in-memory", operation, cfg.KeyPrefix, err)
+	return false
+}
+
 // tryRedis performs the full rate-limit check via Redis. Returns true if it
 // was able to complete (whether allowed or rate-limited). Returns false if
 // a Redis error occurred and the caller should fall back to in-memory.
 func tryRedis(c *gin.Context, cfg RateLimitConfig, attemptsKey, lockoutKey string) bool {
+	if redis.Rdb == nil {
+		return handleRedisFailure(c, cfg, "client", fmt.Errorf("Redis client is not configured"))
+	}
+
 	ctx := c.Request.Context()
 
 	// 1. Check hard lockout
 	if cfg.LockoutThreshold > 0 {
 		val, err := redis.Rdb.Get(ctx, lockoutKey).Result()
 		if err != nil && err.Error() != "redis: nil" {
-			log.Printf("[rate-limit] Redis error checking lockout (%s): %v — falling back to in-memory", lockoutKey, err)
-			return false
+			return handleRedisFailure(c, cfg, "lockout", err)
 		}
 		if val == "locked" {
 			rejectRequest(c, cfg, "Too many failed attempts. Please try again later.")
@@ -293,8 +353,7 @@ func tryRedis(c *gin.Context, cfg RateLimitConfig, attemptsKey, lockoutKey strin
 	// 2. Check soft limit (current window)
 	countStr, err := redis.Rdb.Get(ctx, attemptsKey).Result()
 	if err != nil && err.Error() != "redis: nil" {
-		log.Printf("[rate-limit] Redis error getting attempts (%s): %v — falling back to in-memory", attemptsKey, err)
-		return false
+		return handleRedisFailure(c, cfg, "attempts", err)
 	}
 	var currentCount int64
 	if countStr != "" {
@@ -310,8 +369,7 @@ func tryRedis(c *gin.Context, cfg RateLimitConfig, attemptsKey, lockoutKey strin
 	// 3. Increment
 	newCount, err := redis.Rdb.Incr(ctx, attemptsKey).Result()
 	if err != nil {
-		log.Printf("[rate-limit] Redis error incrementing (%s): %v — falling back to in-memory", attemptsKey, err)
-		return false
+		return handleRedisFailure(c, cfg, "increment", err)
 	}
 	// Set TTL on first increment
 	if newCount == 1 {

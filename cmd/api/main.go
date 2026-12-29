@@ -106,6 +106,7 @@ func main() {
 	viper.AutomaticEnv() // Read environment variables
 	viper.SetDefault("PORT", "8080")
 	viper.SetDefault("SHUTDOWN_TIMEOUT_SECONDS", 30)
+	viper.SetDefault("RATE_LIMIT_REDIS_FAILURE_MODE", "fallback")
 	viper.SetDefault("ACCESS_TOKEN_EXPIRATION_MINUTES", 15)
 	viper.SetDefault("REFRESH_TOKEN_EXPIRATION_HOURS", 720)
 	// OIDC provider configuration
@@ -503,6 +504,9 @@ func main() {
 	// Per-application rate limits: resolved from the applications row, cached in Redis and
 	// invalidated when the application is saved.
 	middleware.SetRateLimitOverrides(ratelimit.NewResolver(database.DB))
+	if err := middleware.SetRateLimitRedisFailureMode(viper.GetString("RATE_LIMIT_REDIS_FAILURE_MODE")); err != nil {
+		log.Fatalf("Invalid RATE_LIMIT_REDIS_FAILURE_MODE: %v", err)
+	}
 
 	r.Use(middleware.SecurityHeadersMiddleware())
 

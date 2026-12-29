@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Webhook outbound destination validation** — webhook URLs now require public `http`/`https` targets, reject embedded credentials/localhost/loopback/private/link-local/CGNAT/metadata addresses at registration and delivery, validate every DNS result in `DialContext`, refuse redirects and ignore proxy environment settings. Existing stored endpoints are revalidated and dead-lettered when blocked; explicit self-hosted internal receivers use exact `WEBHOOK_ALLOW_PRIVATE_HOSTS` entries.
+
 ### Added
 - **v2.2 AI operations verification, SDKs and release notes ([#157](https://github.com/gjovanovicst/golang-auth-api/issues/157))** — offline [AI Operations Security Matrix](docs/features/AI_OPERATIONS_SECURITY_MATRIX.md) covering provider settings/roles, resolution/fail-closed, budgets/usage, `reencrypt-ai`, diagnostics and public-chat absence; [AI operations runbook](docs/user/deploy/33-ai-operations-runbook.md); SECURITY/docs/roadmap updates; refreshed OpenAPI/Postman/TypeScript artefacts; Go/TS SDK checks and full security/docs gates; draft [v2.2.0 release notes](docs/releases/v2.2.0.md).
 - **Read-only AI operations diagnostics (v2.2, [#156](https://github.com/gjovanovicst/golang-auth-api/issues/156))** — assistant tools `get_sso_status` (domains/providers/policies without secrets/metadata tokens), `get_scim_status` (token metadata, provisioned counts and recorded failure summaries without hashes/tokens/bodies) and `get_ai_status` (effective provider source/model, budget/warning and current-month safe usage breakdowns). SCIM API errors now record a safe `SCIM_OPERATION_FAILED` audit summary; registry tests cover org scoping and secret redaction.

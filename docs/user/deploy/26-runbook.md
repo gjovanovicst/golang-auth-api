@@ -178,6 +178,12 @@ When the receiver is fixed, replay from the GUI (*Webhooks → Deliveries → Re
 failed*) or `POST /admin/webhooks/{id}/redeliver-failed`. Each replay starts a fresh
 retry budget and writes a `WEBHOOK_REDELIVERED` activity-log entry with the operator.
 
+A delivery error containing `blocked webhook URL` or `webhook target IP is not allowed`
+means the endpoint targets a loopback/private/link-local/CGNAT/metadata address or a
+redirect. Update the endpoint to a public receiver; only allow a trusted internal receiver
+by setting `WEBHOOK_ALLOW_PRIVATE_HOSTS` to its exact host/port and never allowlist cloud
+metadata endpoints. Redirects are always refused.
+
 ### OIDC/JWKS failures
 
 Relying parties fetch `/.well-known/jwks.json`. If signing keys are missing the

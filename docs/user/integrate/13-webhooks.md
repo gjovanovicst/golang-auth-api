@@ -34,6 +34,23 @@ Via the admin API (global, `X-Admin-API-Key`) or the app API (scoped, `X-App-ID`
 
 The same endpoints exist in the admin GUI under *Webhooks*.
 
+## Destination security
+
+Webhook URLs must be public `http`/`https` destinations. The API rejects embedded credentials,
+`localhost`, literal loopback/private/link-local/CGNAT/metadata addresses and non-HTTP
+schemes at registration, and validates again immediately before every delivery. DNS is
+resolved at dial time and every resolved IP is checked before connecting; webhook redirects
+are refused and proxy environment variables are ignored for webhook delivery. Existing
+stored endpoints are revalidated on delivery and dead-lettered if they target a blocked
+destination.
+
+For self-hosted deployments that need an internal receiver, set
+`WEBHOOK_ALLOW_PRIVATE_HOSTS` to a comma-separated list of **exact** trusted hosts or
+`host:port` entries (for example `internal-webhook:8080,127.0.0.1:9000`). Wildcards and CIDRs
+are not accepted. Keep this empty on internet-facing deployments, and never allowlist cloud
+metadata/link-local endpoints. Only issues and rotates these URLs from trusted admin/app
+credentials; `webhooks:write`/`webhooks:read` app keys are sensitive.
+
 ## Secret storage and rotation
 
 Signing secrets are stored encrypted: the database holds AES-256-GCM ciphertext in

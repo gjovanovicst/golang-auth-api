@@ -23,8 +23,12 @@ type WebhookDelivery struct {
 	NextRetryAt  *time.Time `gorm:"index" json:"next_retry_at"`                  // nil = no more retries
 	// DeadLetter marks a delivery that will not be retried again: attempts exhausted,
 	// retries disabled, or the payload could not be signed.
-	DeadLetter bool      `gorm:"column:dead_letter;not null;default:false" json:"dead_letter"`
-	CreatedAt  time.Time `json:"created_at"`
+	DeadLetter bool `gorm:"column:dead_letter;not null;default:false" json:"dead_letter"`
+	// ClaimedBy/ClaimedUntil lease a due retry row to one worker replica. They guard
+	// scheduling of the next attempt, not the HTTP delivery itself.
+	ClaimedBy    string     `gorm:"column:claimed_by;type:varchar(128)" json:"-"`
+	ClaimedUntil *time.Time `gorm:"column:claimed_until;index" json:"-"`
+	CreatedAt    time.Time  `json:"created_at"`
 
 	// Relationship (for preloading, not always needed)
 	Endpoint *WebhookEndpoint `gorm:"foreignKey:EndpointID" json:"endpoint,omitempty"`

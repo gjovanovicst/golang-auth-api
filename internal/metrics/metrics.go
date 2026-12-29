@@ -34,7 +34,20 @@ var (
 	// or scheduled. Sampled by the retry worker at startup and every 30 seconds.
 	WebhookPendingRetries = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "webhook_pending_retries",
-		Help: "Webhook delivery attempts waiting for a retry (next_retry_at IS NOT NULL and success = false).",
+		Help: "Webhook delivery attempts waiting for a retry (next_retry_at IS NOT NULL, success = false, dead_letter = false).",
+	})
+
+	// WebhookRetryClaimsTotal counts due retry rows claimed by workers.
+	WebhookRetryClaimsTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "webhook_retry_claims_total",
+		Help: "Webhook retry rows newly leased by workers.",
+	})
+
+	// WebhookRetryClaimContentionTotal counts worker ticks where due retries existed but
+	// fewer rows were claimed than the due backlog (and the batch limit was not reached).
+	WebhookRetryClaimContentionTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "webhook_retry_claim_contention_total",
+		Help: "Retry worker ticks with unclaimed due rows despite staying below the batch limit.",
 	})
 
 	// WebhookDeadLettersTotal counts deliveries that will not be retried again, by reason.
@@ -79,6 +92,8 @@ var (
 func Register(reg prometheus.Registerer) {
 	reg.MustRegister(
 		WebhookPendingRetries,
+		WebhookRetryClaimsTotal,
+		WebhookRetryClaimContentionTotal,
 		WebhookDeadLettersTotal,
 		WebhookDeliveryAttemptsTotal,
 		WebhookDeliveryLatencySeconds,

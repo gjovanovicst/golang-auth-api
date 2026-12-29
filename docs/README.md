@@ -27,6 +27,7 @@ Complete documentation for the Authentication API.
 | [Enterprise SSO policy](user/deploy/30-enterprise-sso-policy.md) | Org/app `required` policy, password enforcement, break-glass |
 | [SSO admin GUI and IdP setup](user/deploy/31-enterprise-sso-admin-gui-idp-setup.md) | Enterprise SSO GUI, Entra/Okta/Keycloak, support runbook |
 | [Federation operations runbook](user/deploy/32-federation-operations-runbook.md) | IdP/cert/key rotation, outage, break-glass, incident and rollback |
+| [AI operations runbook](user/deploy/33-ai-operations-runbook.md) | Admin AI provider/BYO, budgets, usage, key rotation and rollback |
 | [Activity Logging](activity-logging.md) | Smart logging, anomaly detection, retention policies |
 | [Swagger UI](http://localhost:8080/swagger/index.html) | Interactive API docs (when running) |
 
@@ -70,6 +71,7 @@ Complete documentation for the Authentication API.
 
 ### Security
 - [Federation Security Matrix](features/FEDERATION_SECURITY_MATRIX.md) - OIDC/SAML/SCIM/security test and control matrix
+- [AI Operations Security Matrix](features/AI_OPERATIONS_SECURITY_MATRIX.md) - AI settings, budgets, usage, rotation and diagnostics matrix
 - [Token Blacklisting](features/SECURITY_TOKEN_BLACKLISTING.md) - Token blacklisting system
 - [Security Patches](features/SECURITY_PATCH_SUMMARY.md) - Security patches and updates
 
@@ -100,6 +102,7 @@ Complete documentation for the Authentication API.
 - [Pre-Release Migration Guide](BREAKING_CHANGES.md) - For early fork users upgrading
 - [Changelog](../CHANGELOG.md) - Version history and release notes
 - [v2.1.0 Release Notes](releases/v2.1.0.md) - Enterprise federation release
+- [v2.2.0 Release Notes](releases/v2.2.0.md) - AI operations release
 - [Security Policy](../SECURITY.md) - Vulnerability reporting
 
 ---

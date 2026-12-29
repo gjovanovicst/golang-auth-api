@@ -459,6 +459,8 @@ For Anthropic use `AI_LIVE_PROVIDER=anthropic` and a key. The live smoke is not 
 
 ## Current scope
 
-The assistant has read-only tools (#92), human-confirmed write tools (#93) and the safety/
-privacy/cost controls above (#94). Only the admin GUI can use it; there is no public/end-user
-chat in v2.0. Evaluations and red-team expansion follow in #95–#96.
+The assistant has read-only tools (#92, plus v2.2 operations diagnostics), human-confirmed
+write tools (#93) and the safety/privacy/cost controls above (#94). v2.2 adds per-organisation
+providers, budgets, usage and key rotation; see the
+[AI operations runbook](33-ai-operations-runbook.md). Only the admin GUI can use it; there is
+no public/end-user chat in v2.2. Evaluations and red-team expansion follow in #95–#96.

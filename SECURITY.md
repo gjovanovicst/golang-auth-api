@@ -2,13 +2,13 @@
 
 ## Supported Versions
 
-Security fixes land on `main` and in the current minor release line (`1.3.x`). Older
+Security fixes land on `main` and in the current minor release line (`2.1.x`). Older
 releases do not receive backports.
 
 | Version | Supported |
 |---------|-----------|
-| `main` (next v2.0) | Yes |
-| `1.3.x` | Yes |
+| `main` (next v2.2) | Yes |
+| `2.1.x` | Yes |
 | Older releases | No |
 
 ## Reporting a Vulnerability
@@ -150,6 +150,33 @@ All responses include the following security headers:
   URLs are rejected and cross-host redirects are refused; the provider page displays a data
   egress notice. See [the assistant guide](docs/user/deploy/27-admin-assistant.md) for the
   threat model and new-tool checklist.
+
+### AI Operations (v2.2)
+
+- **Per-organisation provider isolation** — owner-level AI settings use a separate row per
+  organisation; BYO keys are write-only AES-256-GCM ciphertext under the versioned keyring
+  and never returned/logged. `AI_ENABLED`/deployment enabled is the global kill;
+  `AI_ALLOW_ORG_PROVIDER_CONFIG=false` locks BYO. A selected BYO row that is incomplete or
+  invalid fails closed and never falls back to the deployment provider; deployment env
+  overrides do not replace a BYO row. Cross-organisation settings/usage targets return 404.
+- **Budgets and usage privacy** — daily/monthly UTC token budgets, warning thresholds and an
+  org per-admin limit that can only tighten the deployment cap are checked before provider
+  calls. Provider-reported usage is authoritative; omitted usage is conservatively estimated
+  and marked. Usage APIs/GUI return token counts and labels only, never prompts, responses,
+  tool results or message content. An in-flight call may overshoot once before further calls
+  are blocked.
+- **Key rotation** — `reencrypt-ai` migrates deployment and organisation AI keys with
+  dry-run, round-trip verification, idempotency and safe unknown-version failures. The
+  [AI operations runbook](docs/user/deploy/33-ai-operations-runbook.md) covers provider-key
+  and keyring rotation, budget stops, outage, incident and rollback.
+- **Safe diagnostics** — `get_sso_status`, `get_scim_status` and `get_ai_status` are
+  org-scoped allowlist tools that omit provider keys, client secrets, SAML metadata/certs,
+  verification tokens, SCIM token hashes and request bodies. Failed SCIM API calls record a
+  safe `SCIM_OPERATION_FAILED` summary (operation/status/SCIM type/actor only).
+- **Surface** — the assistant remains admin-GUI-only; v2.2 adds no public/end-user chat,
+  public token issuance or public conversation endpoints. The
+  [AI Operations Security Matrix](docs/features/AI_OPERATIONS_SECURITY_MATRIX.md) maps the
+  controls to offline tests.
 
 ### Database Security
 

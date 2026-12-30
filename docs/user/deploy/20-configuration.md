@@ -32,6 +32,7 @@ overridden per application from the admin GUI.
 | `REDIS_PASSWORD` | — | Optional |
 | `REDIS_DB` | `0` | Logical database |
 | `REDIS_NOTIFY_KEYSPACE_EVENTS` | — | Set `Ex` for session-group expiry events |
+| `RATE_LIMIT_REDIS_FAILURE_MODE` | `fallback` | What rate-limit middleware does when Redis errors: `fallback` uses per-instance in-memory counters (limited shared protection); `fail_closed` rejects affected requests with `503` so shared throttling is never silently weakened. Invalid values stop startup. |
 
 The API **fails fast** if PostgreSQL or Redis is unreachable: a broken dependency is not
 allowed to serve half-working authentication. Connection-pool values must be

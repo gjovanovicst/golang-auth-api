@@ -86,6 +86,25 @@ var (
 		Name: "rate_limit_rejections_total",
 		Help: "Requests rejected by rate limiting or lockout, by limiter key prefix.",
 	}, []string{"limiter"})
+
+	// RateLimitRedisErrorsTotal counts Redis errors seen by rate-limit middleware.
+	RateLimitRedisErrorsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "rate_limit_redis_errors_total",
+		Help: "Redis errors encountered by rate-limit middleware, by limiter key prefix.",
+	}, []string{"limiter"})
+
+	// RateLimitFallbacksTotal counts requests that used the process-local fallback store.
+	RateLimitFallbacksTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "rate_limit_fallbacks_total",
+		Help: "Rate-limit checks served by the process-local fallback because Redis errored, by limiter.",
+	}, []string{"limiter"})
+
+	// RateLimitFailClosedRejectionsTotal counts requests rejected while Redis was unavailable
+	// under the fail_closed policy.
+	RateLimitFailClosedRejectionsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "rate_limit_fail_closed_rejections_total",
+		Help: "Requests rejected because Redis was unavailable under the fail_closed policy, by limiter.",
+	}, []string{"limiter"})
 )
 
 // Register adds every collector to the given registry.
@@ -100,5 +119,8 @@ func Register(reg prometheus.Registerer) {
 		EmailSuppressedSendsTotal,
 		EmailSendFailuresTotal,
 		RateLimitRejectionsTotal,
+		RateLimitRedisErrorsTotal,
+		RateLimitFallbacksTotal,
+		RateLimitFailClosedRejectionsTotal,
 	)
 }

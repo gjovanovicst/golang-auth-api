@@ -390,7 +390,13 @@ rotations if you rely on the old key still being published.
 Run this once per quarter against a scratch instance, never production. Prerequisites:
 PostgreSQL client tools matching the server's major version (`pg_dump`, `pg_restore`,
 `psql`) and a Redis the scratch API can reach — the API exits at boot when Redis is down,
-which is easy to mistake for a broken restore.
+which is easy to mistake for a broken restore. Record the dump age and measured duration
+against the [RPO/RTO targets](23-backups.md#recovery-objectives-rpo-rto).
+
+For a repeatable database-only restore plus row-count evidence, run
+`make restore-drill DUMP=backups/auth_db_….dump` (see [Backups](23-backups.md#restore-drill)).
+It creates a disposable scratch DB and drops it automatically; then start the API against
+that database/Redis and do the checks below. The manual commands are:
 
 1. **Take a dump** of production ([Backups](23-backups.md)):
    `pg_dump -Fc -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -f auth_$(date +%F).dump`.

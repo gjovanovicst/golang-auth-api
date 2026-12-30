@@ -51,6 +51,8 @@ YYYYMMDD_HHMMSS_description.md          # Documentation
 - Keep description short but descriptive
 - Always create both forward and rollback files
 - Always create documentation file
+- Every forward `.sql` must have a `_rollback.sql` sibling; `make migration-inventory` enforces this. Irreversible migrations keep a rollback script that refuses to run and document the restore requirement.
+- Follow the [expand/contract policy](../docs/user/deploy/22-migrations.md#expand-contract-policy) for rolling/zero-downtime changes; destructive changes need a verified backup, restore drill and a separate contract release.
 
 ---
 

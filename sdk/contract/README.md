@@ -14,7 +14,9 @@ make sdk-contract
 
 `make contract-fixture` runs the tagged E2E helper `TestContractFixture`. It seeds the
 default tenant/application/RBAC rows, registers a fresh user through the real API, marks
-that fixture user's email verified in PostgreSQL, and writes:
+that fixture user's email verified in PostgreSQL, enables magic-link login for the test app
+and prepares three single-use magic-link tokens in Redis (one each for the Go, TypeScript
+and Python suites). It writes:
 
 ```json
 {
@@ -24,7 +26,8 @@ that fixture user's email verified in PostgreSQL, and writes:
   "password": "Str0ng!Passw0rd",
   "webhook_secret": "whsec_test_secret",
   "webhook_payload": "{\"id\":\"evt_1\",\"type\":\"user.registered\"}",
-  "webhook_signature": "sha256=aadea9440217331e89af319cd26879b445820d279577cff5965d77ca2ec14ab9"
+  "webhook_signature": "sha256=aadea9440217331e89af319cd26879b445820d279577cff5965d77ca2ec14ab9",
+  "magic_link_tokens": ["token-for-go", "token-for-ts", "token-for-python"]
 }
 ```
 
@@ -36,14 +39,15 @@ by default (`../../contract/fixture.json` relative to their package/test directo
 All three language suites execute the same live Tier A/B checks:
 
 - fixture login, profile read, profile update, refresh and logout semantics;
-- session list, social accounts, trusted devices, backup-email status and phone status;
+- session list, social accounts, trusted devices, passkey list, backup-email status and phone status;
 - activity-log list, event types and JSON export;
+- magic-link verify using the suite's own single-use fixture token;
 - wrong-password login mapped to HTTP 401 (Go `authapi.IsStatus`, TypeScript `ApiError.isStatus`, Python `ApiError.is_status`);
 - webhook HMAC vector generated from the shared fixture.
 
 No hosted IdP, SMTP server, admin key or browser is required. Each run registers a fresh
-fixture user, so the live checks are safe to repeat and leave no shared state except that
-user.
+fixture user and prepares fresh single-use magic-link tokens; rerun `make contract-fixture`
+before repeating the live suites after the tokens have been consumed.
 
 ## CI
 

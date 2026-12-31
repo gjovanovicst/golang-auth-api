@@ -117,6 +117,21 @@ class PhoneStatus:
 
 
 @dataclass
+class Passkey:
+    id: str
+    name: str = ""
+    created_at: str = ""
+    last_used_at: str = ""
+    backup_eligible: bool = False
+    backup_state: bool = False
+    transports: list[str] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> Passkey:
+        return _from_dict(cls, payload)
+
+
+@dataclass
 class TrustedDevice:
     id: str
     name: str = ""

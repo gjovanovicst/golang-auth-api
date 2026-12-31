@@ -43,6 +43,12 @@ client.unlink_social_account("social-account-id")
 client.sessions()
 client.revoke_session("session-id")
 client.revoke_all_sessions()
+
+client.request_magic_link("user@example.com")
+client.verify_magic_link(token_from_email)
+client.passkeys()
+client.rename_passkey("passkey-id", "Work laptop")
+client.delete_passkey("passkey-id")
 ```
 
 The convenience objects `ProfileUpdate`, `Tokens`, `User`, `Session`, and

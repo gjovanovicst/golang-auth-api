@@ -32,6 +32,7 @@ import type {
 	LoginResult,
 	OIDCConfiguration,
 	OIDCTokens,
+	Passkey,
 	PhoneStatus,
 	ProfileUpdate,
 	RequestOptions,
@@ -177,6 +178,31 @@ export class AuthClient {
 			{ method: "POST", body: JSON.stringify({ token, new_password: newPassword }) },
 			options,
 		);
+	}
+
+	/** Request a magic-link login email. The API answers success to avoid email enumeration. */
+	async requestMagicLink(email: string, options: RequestOptions = {}): Promise<void> {
+		await this.request<unknown>(
+			"/magic-link/request",
+			{ method: "POST", body: JSON.stringify({ email }) },
+			options,
+		);
+	}
+
+	/** Exchange a magic-link token for tokens and store them. */
+	async verifyMagicLink(token: string, appId?: string, options: RequestOptions = {}): Promise<Tokens> {
+		if (!token) throw new Error("auth client: magic-link token is required");
+		const body: { token: string; app_id?: string } = { token };
+		if (appId) body.app_id = appId;
+		const { data } = await this.request<TokenResponse>(
+			"/magic-link/verify",
+			{ method: "POST", body: JSON.stringify(body) },
+			options,
+		);
+		const tokens = toTokens(data);
+		if (!tokens.accessToken) throw new Error("auth client: magic-link response carried no access token");
+		this.storage.save(tokens);
+		return tokens;
 	}
 
 	/** Log in. A 202 answer means the account has 2FA: use verify2FALogin. */
@@ -596,6 +622,38 @@ export class AuthClient {
 					credential: passkeyAttestationToJSON(credential as PublicKeyCredential),
 				}),
 			},
+			options,
+		);
+	}
+
+	// ---------------------------------------------------------------------
+	// Passkey management (plain authenticated API; ceremonies above are browser-only)
+	// ---------------------------------------------------------------------
+
+	async passkeys(options: RequestOptions = {}): Promise<Passkey[]> {
+		const data = await this.authenticated<{ passkeys?: Passkey[] }>(
+			"/passkeys",
+			{ method: "GET", idempotent: true },
+			options,
+		);
+		return data.passkeys ?? [];
+	}
+
+	async renamePasskey(id: string, name: string, options: RequestOptions = {}): Promise<void> {
+		if (!id) throw new Error("auth client: passkey ID is required");
+		if (!name) throw new Error("auth client: passkey name is required");
+		await this.authenticated<unknown>(
+			`/passkeys/${encodeURIComponent(id)}`,
+			{ method: "PUT", body: JSON.stringify({ name }) },
+			options,
+		);
+	}
+
+	async deletePasskey(id: string, options: RequestOptions = {}): Promise<void> {
+		if (!id) throw new Error("auth client: passkey ID is required");
+		await this.authenticated<unknown>(
+			`/passkeys/${encodeURIComponent(id)}`,
+			{ method: "DELETE" },
 			options,
 		);
 	}

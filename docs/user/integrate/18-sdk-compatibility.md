@@ -12,6 +12,10 @@ Auth API **v2.2.0** (including the v2.1.1 webhook security patch).
 | TypeScript | `0.1.0` | v2.2.0 | `@gjovanovicst/auth-api-client` | `sdk/ts/v0.1.0` |
 | Python | `0.1.0` | v2.2.0 | `gj-auth-api-client` (`gj_auth_api`) | `sdk/python/v0.1.0` |
 
+The `0.2.0` source line adds the Tier C magic-link request/verify and passkey-management
+rows below. Those methods are present on `main` and will be published in the SDK 0.2.0
+packages; the published 0.1.0 packages do not contain them.
+
 SDK versions are independent of server versions. A server release does not implicitly
 publish a client; each SDK release names the server API it targets. See
 [sdk/README.md](https://github.com/gjovanovicst/golang-auth-api/tree/main/sdk) for the
@@ -35,8 +39,8 @@ Legend: ✅ implemented and tested; `—` intentionally out of scope for that ru
 | B | Webhook HMAC-SHA256 sign/verify over the raw body | ✅ | ✅ | ✅ |
 | C | Social login start URL (browser navigation with `app_id`) | — | ✅ | — |
 | C | Passkey login, passkey 2FA and passkey registration ceremonies | — | ✅ | — |
-| C | Magic-link request/verify | ❌ | ❌ | ❌ |
-| C | Passkey list/rename/delete management | ❌ | ❌ | ❌ |
+| C | Magic-link request/verify | ✅ | ✅ | ✅ |
+| C | Passkey list/rename/delete management | ✅ | ✅ | ✅ |
 | D | Admin API, SCIM, organisation AI operations | — | — | — |
 
 Tier C is browser-bound: `navigator.credentials` and browser cookies cannot be replaced by
@@ -45,10 +49,10 @@ inputs and serialize browser credentials back to the API's JSON shape. Go and Py
 deliberately server-side clients and never accept private keys or browser admin keys.
 
 The magic-link API is email request/verify and exposes no non-secret redirect URL, so
-0.1.0 documents the raw API flow rather than adding a URL helper. Passkey management is a
-plain authenticated API surface and is a candidate for a later SDK minor. Admin,
-SCIM and organisation AI credentials are intentionally excluded from all public browser
-SDKs.
+there is no URL helper; the 0.2.0 SDKs add the request/verify methods. Passkey management is
+a plain authenticated API surface available in the 0.2.0 SDKs; only the WebAuthn
+registration/login ceremonies remain browser-only (TypeScript helpers). Admin, SCIM and
+organisation AI credentials remain intentionally excluded from all public browser SDKs.
 
 ## Versioning and support policy
 

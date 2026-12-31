@@ -24,6 +24,7 @@ def test_public_sdk_live_contract():
         client.sessions()
         client.social_accounts()
         client.trusted_devices()
+        client.passkeys()
         client.backup_email_status()
         client.phone_status()
 
@@ -45,3 +46,10 @@ def test_public_sdk_live_contract():
             fixture["webhook_signature"],
         )
         client.logout()
+
+        assert len(fixture["magic_link_tokens"]) >= 3
+        with AuthClient(fixture["base_url"], fixture["app_id"]) as magic_client:
+            magic_tokens = magic_client.verify_magic_link(fixture["magic_link_tokens"][2])
+            assert magic_tokens.access_token
+            magic_client.profile()
+            magic_client.logout()

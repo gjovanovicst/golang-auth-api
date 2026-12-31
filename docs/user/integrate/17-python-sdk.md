@@ -2,9 +2,10 @@
 
 Compatibility and per-tier coverage: [SDK parity and compatibility](18-sdk-compatibility.md).
 
-A synchronous Python 3.10+ client for the public API. It uses `httpx` for HTTP and
-`PyJWT[crypto]` for ID-token verification; admin API keys, SCIM tokens and browser
-WebAuthn/social helpers are intentionally out of scope.
+A Python 3.10+ client for the public API. `AuthClient` is synchronous; the 0.2.0 source
+line adds `gj_auth_api.asyncio.AsyncAuthClient` using `httpx.AsyncClient`. It uses `httpx`
+for HTTP and `PyJWT[crypto]` for ID-token verification; admin API keys, SCIM tokens and
+browser WebAuthn/social helpers are intentionally out of scope.
 
 ```bash
 pip install gj-auth-api-client==0.1.0
@@ -22,10 +23,30 @@ client.login("user@example.com", "Str0ng!Passw0rd")
 user = client.profile()
 ```
 
-Tokens live in a `TokenStore`; the default `MemoryTokenStore` is thread-safe. Supply your
-own to persist across processes. A 401 with a stored refresh token triggers one refresh
-and retry; concurrent calls share the in-flight refresh. `logout()` revokes and clears;
-`delete_account(password)` clears local tokens only after the API confirms deletion.
+Tokens live in a `TokenStore`; the default `MemoryTokenStore` is thread-safe and safe for
+concurrent async use. Supply your own to persist across processes. A 401 with a stored
+refresh token triggers one refresh and retry; concurrent calls share the in-flight refresh.
+`logout()` revokes and clears; `delete_account(password)` clears local tokens only after
+the API confirms deletion.
+
+## Async client
+
+```python
+from gj_auth_api import AsyncAuthClient
+
+async with AsyncAuthClient(
+    "https://auth.example.com",
+    "00000000-0000-0000-0000-000000000001",
+) as client:
+    await client.login("user@example.com", "Str0ng!Passw0rd")
+    user = await client.profile()
+    await client.logout()
+```
+
+`AsyncAuthClient` mirrors the sync client's I/O methods and shares its models, errors,
+token types and OIDC/JWKS helpers. `refresh()` coalesces concurrent callers into one
+in-flight request; a custom `TokenStore` must be safe for concurrent calls. Pure helpers
+(`authorization_url`, `sso_start_url`, `set_tokens`, `clear_tokens`) remain synchronous.
 
 ## Authentication and self-service
 

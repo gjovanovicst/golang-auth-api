@@ -17,9 +17,10 @@ with AuthClient("https://auth.example.com", "00000000-0000-0000-0000-00000000000
     user = client.profile()
 ```
 
-The SDK is synchronous, uses `httpx` and `PyJWT[crypto]`, keeps tokens in a pluggable
-`TokenStore` (in-memory by default), refreshes once on HTTP 401, and never sends admin or
-SCIM keys. SSO exchange is browser-bound; server-side callers can forward the browser
-cookie with `exchange_sso(code, cookie=...)`.
+The SDK is synchronous by default (`AuthClient`) and also provides
+`gj_auth_api.asyncio.AsyncAuthClient` using `httpx.AsyncClient`. Both use `httpx` and
+`PyJWT[crypto]`; tokens live in a pluggable `TokenStore` (in-memory by default), refresh
+once on HTTP 401, and never send admin or SCIM keys. SSO exchange is browser-bound;
+server-side callers can forward the browser cookie with `exchange_sso(code, cookie=...)`.
 
 See the full guide: [Python SDK](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/user/integrate/17-python-sdk.md).

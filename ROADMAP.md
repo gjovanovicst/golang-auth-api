@@ -283,6 +283,28 @@ rate-limit failure policy, migration/recovery drills and repeatable load/failure
   webhook failure injection guidance with budgets.
 - ✅ **Operator docs** — capacity, dashboards/alerts, incident recovery and release checklist.
 
+## v2.5 — SDK 0.2 & Admin Clients
+
+**Planned** — Milestone
+[`v2.5.0 — SDK 0.2 & Admin Clients`](https://github.com/gjovanovicst/golang-auth-api/milestone/10),
+target 2028-03-31. Design record:
+[docs/design/v2.5-sdk-admin-clients.md](docs/design/v2.5-sdk-admin-clients.md)
+(issue [#203](https://github.com/gjovanovicst/golang-auth-api/issues/203)).
+
+v2.5 follows the 0.1.0 SDK line with public SDK 0.2.0 parity, an async Python client, a
+backend-only Go admin/SCIM client and a tokenless npm trusted-publishing migration. Admin
+and SCIM credentials stay out of browser SDKs; Java/.NET remain demand-gated.
+
+- 📋 **Public SDK 0.2 parity** — magic-link request/verify and passkey list/rename/delete
+  in Go, TypeScript and Python with shared contract/parity coverage.
+- 📋 **Async Python client** — additive `gj_auth_api.asyncio` entry point with coordinated
+  refresh and tests.
+- 📋 **Go admin/SCIM client** — backend-only `authadmin` package with a scoped initial
+  admin surface and SCIM Users/Groups/discovery client.
+- 📋 **npm trusted publishing** — OIDC trusted publisher in place of `NPM_TOKEN`.
+- 📋 **Docs and release gates** — SDK guides, compatibility/release policy, security
+  boundaries, contract fixture and SDK v0.2.0 release notes.
+
 ## Patch releases
 
 Security and correctness fixes ship as patch releases from `release/x.y` branches
@@ -298,8 +320,10 @@ features and are always documented in `CHANGELOG.md`.
 - Labels: `area:*` (where), `p0`–`p2` (priority), `triage` → `ready` (groomed),
   `breaking`, `backport/x.y`, `skip-changelog`.
 - **Milestones are releases.** One milestone per version, named `vX.Y.Z — Theme`, with
-  `due_on` set to the planned tag date. There is no open milestone; the next candidate
-  stays in the backlog until it is groomed into its own milestone.
+  `due_on` set to the planned tag date. The open one is
+  [`v2.5.0 — SDK 0.2 & Admin Clients`](https://github.com/gjovanovicst/golang-auth-api/milestone/10)
+  (design-first for SDK parity, async Python, backend admin/SCIM clients and npm OIDC);
+  later candidates stay in the backlog until they are groomed into their own milestone.
 - Every PR closes its issue (`Closes #N`), so the milestone burn-down is the release
   status. A milestone closes only at 100% and after `docs/releases/vX.Y.Z.md` exists.
 - `CHANGELOG.md` entries cite the issue they close. The section is drafted from the

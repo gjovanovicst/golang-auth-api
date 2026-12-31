@@ -1,8 +1,9 @@
 # Auth API TypeScript client
 
-Dependency-free TypeScript/JavaScript client for the public Auth API: authentication,
-OIDC helpers, enterprise SSO, profile/social/session self-service, 2FA/phone/trusted
-devices, activity logs, webhook signature verification and generated API schema types.
+Dependency-free TypeScript/JavaScript client for the public Auth API: authentication
+(including magic-link request/verify and passkey list/rename/delete), OIDC helpers,
+enterprise SSO, profile/social/session self-service, 2FA/phone/trusted devices, activity
+logs, webhook signature verification and generated API schema types.
 
 ```bash
 npm install @gjovanovicst/auth-api-client@0.1.0

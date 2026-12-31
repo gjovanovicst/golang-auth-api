@@ -61,6 +61,8 @@ store is cleared and the original error is thrown.
 | `register`, `verifyEmail`, `resendVerification` | `/register`, `/verify-email`, `/resend-verification` |
 | `login`, `verify2FALogin`, `refresh`, `logout`, `profile` | `/login`, `/2fa/login-verify`, `/refresh-token`, `/logout`, `/profile` |
 | `forgotPassword`, `resetPassword` | `/forgot-password`, `/reset-password` |
+| `requestMagicLink`, `verifyMagicLink` | `/magic-link/request`, `/magic-link/verify` |
+| `passkeys`, `renamePasskey`, `deletePasskey` | `/passkeys`, `/passkeys/{id}` |
 | `generateTotp`, `verifyTotpSetup`, `enableTwoFactor`, `disableTwoFactor` | `/2fa/...` |
 | `generateRecoveryCodes`, `enableEmail2FA`, `enableSMS2FA`, `enableBackupEmail2FA`, `disableBackupEmail2FA` | `/2fa/...` |
 | `addBackupEmail`, `verifyBackupEmail`, `removeBackupEmail`, `backupEmailStatus` | `/2fa/backup-email...` |
@@ -262,13 +264,13 @@ await client.passkeyRegister("Laptop");
 const tokens = await client.passkey2FALogin(tempToken);
 ```
 
-The second argument of each passkey method can be a custom `WebAuthnLike`
+The second argument of each passkey ceremony method can be a custom `WebAuthnLike`
 (`get`/`create`) for tests or a non-browser adapter; in a browser the default is
-`navigator.credentials`. Passkey management (`/passkeys`, rename/delete) and WebAuthn
-ceremonies are browser-only; Go/Python SDKs deliberately do not implement them. The
-magic-link API is email request/verify and exposes no non-secret redirect URL, so there is
-no magic-link URL helper. Admin credentials must never be bundled with these browser
-helpers.
+`navigator.credentials`. Passkey management (`passkeys`, `renamePasskey`, `deletePasskey`)
+is a plain authenticated API surface available in all SDKs; only the WebAuthn ceremonies
+are browser-only. The magic-link API is email request/verify and exposes no non-secret
+redirect URL, so there is no magic-link URL helper. Admin credentials must never be bundled
+with these browser helpers.
 
 ## Errors, retries, timeouts
 

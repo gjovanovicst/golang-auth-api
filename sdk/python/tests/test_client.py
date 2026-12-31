@@ -186,6 +186,62 @@ def test_sso_and_webhook_helpers():
     assert verify_webhook_signature("", PAYLOAD, SIGNATURE) is False
 
 
+def test_magic_link_and_passkeys():
+    seen: dict[str, dict] = {}
+    headers: dict[str, str | None] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        key = f"{request.method} {request.url.path}"
+        headers[key] = request.headers.get("Authorization")
+        if request.content:
+            seen[key] = json.loads(request.content)
+        if key == "POST /magic-link/request":
+            return json_response({"message": "If an account exists with that email, a magic link has been sent."})
+        if key == "POST /magic-link/verify":
+            return json_response({"access_token": "access-magic", "refresh_token": "refresh-magic"})
+        if key == "GET /passkeys":
+            return json_response(
+                {
+                    "passkeys": [
+                        {
+                            "id": "pk-1",
+                            "name": "Laptop",
+                            "created_at": "2026-01-01T00:00:00Z",
+                            "backup_eligible": True,
+                            "backup_state": True,
+                            "transports": ["internal"],
+                        }
+                    ]
+                }
+            )
+        return json_response({"message": "ok"})
+
+    client = make_client(handler)
+    client.request_magic_link("user@example.com")
+    assert seen["POST /magic-link/request"] == {"email": "user@example.com"}
+    assert headers["POST /magic-link/request"] is None
+
+    tokens = client.verify_magic_link("magic-token", app_id="00000000-0000-0000-0000-000000000009")
+    assert tokens.access_token == "access-magic"
+    assert seen["POST /magic-link/verify"] == {"token": "magic-token", "app_id": "00000000-0000-0000-0000-000000000009"}
+    assert client.tokens is not None and client.tokens.refresh_token == "refresh-magic"
+
+    passkeys = client.passkeys()
+    assert len(passkeys) == 1 and passkeys[0].name == "Laptop" and passkeys[0].backup_eligible
+    assert headers["GET /passkeys"] == "Bearer access-magic"
+    client.rename_passkey("pk-1", "Work laptop")
+    assert seen["PUT /passkeys/pk-1"] == {"name": "Work laptop"}
+    client.delete_passkey("pk-1")
+    with pytest.raises(ValueError):
+        client.verify_magic_link("")
+    with pytest.raises(ValueError):
+        client.rename_passkey("", "name")
+    with pytest.raises(ValueError):
+        client.rename_passkey("pk-1", "")
+    with pytest.raises(ValueError):
+        client.delete_passkey("")
+
+
 def test_oidc_id_token_verification():
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(private_key.public_key()))

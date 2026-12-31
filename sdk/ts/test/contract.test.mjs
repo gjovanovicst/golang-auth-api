@@ -27,6 +27,7 @@ test("public SDK live contract", async () => {
 	await client.sessions();
 	await client.socialAccounts();
 	await client.trustedDevices();
+	await client.passkeys();
 	await client.backupEmailStatus();
 	await client.phoneStatus();
 
@@ -47,4 +48,11 @@ test("public SDK live contract", async () => {
 		true,
 	);
 	await client.logout();
+
+	assert.ok(Array.isArray(fixture.magic_link_tokens) && fixture.magic_link_tokens.length >= 3, "fixture needs three magic-link tokens");
+	const magicClient = new AuthClient({ baseUrl: fixture.base_url, appId: fixture.app_id });
+	const magicTokens = await magicClient.verifyMagicLink(fixture.magic_link_tokens[1]);
+	assert.ok(magicTokens.accessToken, "magic-link login returned no access token");
+	await magicClient.profile();
+	await magicClient.logout();
 });

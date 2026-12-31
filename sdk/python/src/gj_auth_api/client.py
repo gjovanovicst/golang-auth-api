@@ -20,6 +20,7 @@ from .models import (
     LoginResult,
     OIDCConfiguration,
     OIDCTokens,
+    Passkey,
     PhoneStatus,
     ProfileUpdate,
     SSOProviderList,
@@ -183,6 +184,22 @@ class AuthClient:
     def reset_password(self, token: str, new_password: str) -> None:
         self._send("POST", "/reset-password", json_body={"token": token, "new_password": new_password})
 
+    def request_magic_link(self, email: str) -> None:
+        self._send("POST", "/magic-link/request", json_body={"email": email})
+
+    def verify_magic_link(self, token: str, app_id: str | None = None) -> Tokens:
+        if not token:
+            raise ValueError("auth client: magic-link token is required")
+        body: dict[str, str] = {"token": token}
+        if app_id:
+            body["app_id"] = app_id
+        response = self._send("POST", "/magic-link/verify", json_body=body)
+        tokens = self._tokens_from(self._parse_json(response))
+        if not tokens.access_token:
+            raise RuntimeError("auth client: magic-link response carried no access token")
+        self._store.save(tokens)
+        return tokens
+
     def login(self, email: str, password: str) -> LoginResult:
         response = self._send("POST", "/login", json_body={"email": email, "password": password})
         payload = self._parse_json(response)
@@ -309,6 +326,23 @@ class AuthClient:
     # ------------------------------------------------------------------
     # TOTP and 2FA settings
     # ------------------------------------------------------------------
+
+    def passkeys(self) -> list[Passkey]:
+        response = self._auth_response("GET", "/passkeys", idempotent=True)
+        payload = self._parse_json(response)
+        return [Passkey.from_dict(item) for item in payload.get("passkeys", []) if isinstance(item, dict)]
+
+    def rename_passkey(self, passkey_id: str, name: str) -> None:
+        if not passkey_id:
+            raise ValueError("auth client: passkey ID is required")
+        if not name:
+            raise ValueError("auth client: passkey name is required")
+        self._auth_response("PUT", f"/passkeys/{passkey_id}", json_body={"name": name})
+
+    def delete_passkey(self, passkey_id: str) -> None:
+        if not passkey_id:
+            raise ValueError("auth client: passkey ID is required")
+        self._auth_response("DELETE", f"/passkeys/{passkey_id}")
 
     def generate_totp(self) -> TOTPSetup:
         payload = self._parse_json(self._auth_response("POST", "/2fa/generate"))

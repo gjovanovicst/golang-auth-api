@@ -59,6 +59,8 @@ rotation, `client.Logout(ctx)` revokes the session and clears the store.
 | `Register`, `VerifyEmail`, `ResendVerification` | `/register`, `/verify-email`, `/resend-verification` |
 | `Login`, `Refresh`, `Logout`, `Profile` | `/login`, `/refresh-token`, `/logout`, `/profile` |
 | `ForgotPassword`, `ResetPassword` | `/forgot-password`, `/reset-password` |
+| `RequestMagicLink`, `VerifyMagicLink` | `/magic-link/request`, `/magic-link/verify` |
+| `Passkeys`, `RenamePasskey`, `DeletePasskey` | `/passkeys`, `/passkeys/{id}` |
 | `GenerateTOTP`, `VerifyTOTPSetup`, `Enable2FA`, `Disable2FA`, `Verify2FALogin` | `/2fa/...` |
 | `GenerateRecoveryCodes`, `EnableEmail2FA`, `EnableSMS2FA`, `EnableBackupEmail2FA`, `DisableBackupEmail2FA` | `/2fa/...` |
 | `AddBackupEmail`, `VerifyBackupEmail`, `RemoveBackupEmail`, `BackupEmailStatus` | `/2fa/backup-email...` |

@@ -68,6 +68,16 @@ export interface PhoneStatus {
 	verified: boolean;
 }
 
+export interface Passkey {
+	id: string;
+	name: string;
+	created_at: string;
+	last_used_at?: string;
+	backup_eligible: boolean;
+	backup_state: boolean;
+	transports: string[];
+}
+
 export interface TrustedDevice {
 	id: string;
 	name: string;

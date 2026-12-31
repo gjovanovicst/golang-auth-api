@@ -31,6 +31,7 @@ export type {
 	LoginResult,
 	OIDCConfiguration,
 	OIDCTokens,
+	Passkey,
 	PhoneStatus,
 	ProfileUpdate,
 	RequestOptions,

@@ -1,6 +1,7 @@
 # Auth API Python client
 
-Python 3.10+ client for the public Auth API: authentication, OIDC relying-party helpers
+Python 3.10+ client for the public Auth API: authentication (including magic-link
+request/verify and passkey list/rename/delete), OIDC relying-party helpers
 and ID-token verification, enterprise SSO, profile/social/session self-service,
 2FA/phone/trusted devices, activity logs and webhook HMAC verification.
 

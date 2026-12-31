@@ -19,9 +19,10 @@ type contractFixture struct {
 	AppID            string `json:"app_id"`
 	Email            string `json:"email"`
 	Password         string `json:"password"`
-	WebhookSecret    string `json:"webhook_secret"`
-	WebhookPayload   string `json:"webhook_payload"`
-	WebhookSignature string `json:"webhook_signature"`
+	WebhookSecret    string   `json:"webhook_secret"`
+	WebhookPayload   string   `json:"webhook_payload"`
+	WebhookSignature string   `json:"webhook_signature"`
+	MagicLinkTokens  []string `json:"magic_link_tokens"`
 }
 
 func loadContractFixture(t *testing.T) contractFixture {
@@ -82,6 +83,9 @@ func TestPublicSDKContract(t *testing.T) {
 	if _, err := client.TrustedDevices(ctx); err != nil {
 		t.Fatalf("trusted devices: %v", err)
 	}
+	if _, err := client.Passkeys(ctx); err != nil {
+		t.Fatalf("passkeys: %v", err)
+	}
 	if _, err := client.BackupEmailStatus(ctx); err != nil {
 		t.Fatalf("backup email status: %v", err)
 	}
@@ -124,5 +128,26 @@ func TestPublicSDKContract(t *testing.T) {
 
 	if err := client.Logout(ctx); err != nil {
 		t.Fatalf("logout: %v", err)
+	}
+
+	if len(fixture.MagicLinkTokens) < 3 {
+		t.Fatalf("contract fixture has %d magic-link tokens, want 3", len(fixture.MagicLinkTokens))
+	}
+	magicClient, err := authapi.New(fixture.BaseURL, fixture.AppID)
+	if err != nil {
+		t.Fatalf("new magic-link client: %v", err)
+	}
+	magicTokens, err := magicClient.VerifyMagicLink(ctx, fixture.MagicLinkTokens[0])
+	if err != nil {
+		t.Fatalf("magic-link verify: %v", err)
+	}
+	if magicTokens == nil || magicTokens.AccessToken == "" {
+		t.Fatalf("magic-link login returned no tokens: %+v", magicTokens)
+	}
+	if _, err := magicClient.Profile(ctx); err != nil {
+		t.Fatalf("profile after magic-link login: %v", err)
+	}
+	if err := magicClient.Logout(ctx); err != nil {
+		t.Fatalf("magic-link logout: %v", err)
 	}
 }

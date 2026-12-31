@@ -41,7 +41,7 @@
   "scripts": {
     "prepack": "npm run build",
     "build": "node scripts/build.mjs",
-    "test": "node test/client.test.mjs && node test/sso_webhook.test.mjs && node test/selfservice.test.mjs && node test/twofa_settings.test.mjs && node test/activity.test.mjs && node test/passkey_browser.test.mjs",
+    "test": "node test/client.test.mjs && node test/sso_webhook.test.mjs && node test/selfservice.test.mjs && node test/twofa_settings.test.mjs && node test/activity.test.mjs && node test/passkey_browser.test.mjs && node test/passkey_magiclink.test.mjs",
     "test:contract": "node test/contract.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "types:generate": "node scripts/generate-types.mjs",

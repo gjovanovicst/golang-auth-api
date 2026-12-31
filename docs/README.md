@@ -29,6 +29,7 @@ Complete documentation for the Authentication API.
 | [SSO admin GUI and IdP setup](user/deploy/31-enterprise-sso-admin-gui-idp-setup.md) | Enterprise SSO GUI, Entra/Okta/Keycloak, support runbook |
 | [Federation operations runbook](user/deploy/32-federation-operations-runbook.md) | IdP/cert/key rotation, outage, break-glass, incident and rollback |
 | [AI operations runbook](user/deploy/33-ai-operations-runbook.md) | Admin AI provider/BYO, budgets, usage, key rotation and rollback |
+| [Reliability verification and failure drills](user/deploy/34-reliability-verification.md) | Fast load smoke, scheduled soak/failure drills, evidence template |
 | [Activity Logging](activity-logging.md) | Smart logging, anomaly detection, retention policies |
 | [Swagger UI](http://localhost:8080/swagger/index.html) | Interactive API docs (when running) |
 

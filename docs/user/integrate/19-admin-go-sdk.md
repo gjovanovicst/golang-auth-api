@@ -6,7 +6,8 @@ is released with `sdk/go/v0.2.0`.
 
 **Never ship this client or an admin API key to browser code.** Admin/SCIM credentials
 must stay on the server; the public TypeScript/Python SDKs and `authapi` deliberately do
-not accept them.
+not accept them. The SCIM 2.0 provisioning client is documented separately in
+[Go SCIM client](20-scim-go-client.md).
 
 ```bash
 go get github.com/gjovanovicst/golang-auth-api/sdk/go/authadmin@v0.2.0

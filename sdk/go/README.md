@@ -18,7 +18,8 @@ The module targets server API v2.2.0 and covers auth (including magic-link reque
 and passkey list/rename/delete), OIDC/ID token verification, enterprise SSO,
 profile/social/session self-service, 2FA/phone/trusted devices, activity logs and webhook
 HMAC helpers. The separate backend-only `sdk/go/authadmin` package covers the admin API
-and SCIM token management; admin keys and SCIM tokens are intentionally out of scope for
-the public `authapi` client and must never be shipped to browsers.
+and SCIM token management; `sdk/go/authadmin/scim` provides the SCIM 2.0 Users/Groups
+client. Admin keys and SCIM tokens are intentionally out of scope for the public `authapi`
+client and must never be shipped to browsers.
 
 See the full guide: [Go SDK](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/user/integrate/15-go-sdk.md).

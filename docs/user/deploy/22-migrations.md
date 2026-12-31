@@ -60,6 +60,44 @@ PGPASSWORD=… psql -h localhost -p 5432 -U postgres -d auth_db \
 5. Record it in `migrations/MIGRATIONS_LOG.md` and, when behaviour changes, in
    `CHANGELOG.md`.
 
+## Expand/contract policy
+
+For a schema change that must be deployable without downtime, use an expand/contract
+sequence rather than changing the schema and code in one release:
+
+1. **Expand** — apply an additive migration (new nullable column, new table, new index)
+   and deploy code that tolerates both the old and new shapes. Do not remove or rename
+   anything yet.
+2. **Backfill** — populate the new shape in an idempotent, batched migration. Keep the old
+   shape authoritative until every replica can read the new one.
+3. **Migrate reads/writes** — deploy code that writes and reads the new shape while still
+   tolerating old rows; verify with contract and smoke tests.
+4. **Contract** — in a later release, after the compatibility window and a verified backup,
+   drop the old column/table/index. Never drop the old shape in the same release as the
+   code that stops using it; rollback then becomes a restore instead of an image rollback.
+
+Rolling deploys must keep at least the previous image and current image compatible at the
+same time. A migration that cannot be reversed must have a rollback script that refuses to
+run rather than silently losing data (see `20261231_org_user_identity`), and the upgrade
+must use a verified pre-migration backup.
+
+### Destructive-change checklist
+
+Before any drop, type narrowing, rewrite or backfill that locks a large table:
+
+- [ ] The previous and next binary both work against the schema at each deploy step.
+- [ ] A fresh pre-migration dump exists and its restore was verified (see [Backups](23-backups.md)).
+- [ ] The rollback script and the forward-fix plan are written and reviewed.
+- [ ] The maintenance window/announcement and stop-the-writer requirement are explicit.
+- [ ] A post-migration check proves row counts and the application's critical paths.
+- [ ] The old shape is removed in a later release, not in the same one as the code change.
+
+Every forward migration must have a `_rollback.sql` sibling. `make migration-inventory`
+enforces that inventory rule in CI; the PostgreSQL migration fixture tests cover the
+critical migration sequences separately. Long-running index creation should use
+`CREATE INDEX CONCURRENTLY` outside an explicit transaction, where the deployment's
+maintenance policy permits it.
+
 ## The multi-tenancy baseline
 
 `20260105_add_multi_tenancy.sql` creates `tenants`, `applications` and

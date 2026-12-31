@@ -90,13 +90,14 @@ _PAGES_BY_NAME: dict[str, "Page"] = {}
 
 
 def resolve_link(url: str) -> str:
-    """Map ``foo.md`` links to generated pages; everything else stays as-is."""
+    """Map ``foo.md`` links to generated pages; preserve anchors on page links."""
     if re.match(r"^(https?:|mailto:|#)", url):
         return url
-    if url.endswith(".md"):
-        page = _PAGES_BY_NAME.get(Path(url).stem)
+    path, sep, fragment = url.partition("#")
+    if path.endswith(".md"):
+        page = _PAGES_BY_NAME.get(Path(path).stem)
         if page is not None:
-            return f"{page.slug}.html"
+            return f"{page.slug}.html" + (sep + fragment if sep else "")
         return REPO_BLOB + url.lstrip("/")
     return url
 

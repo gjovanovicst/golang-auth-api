@@ -1,6 +1,6 @@
 # Auth API Makefile
 
-.PHONY: build run dev test check check-full e2e contract-fixture sdk-contract sdk-check sdk-parity ts-check python-sdk-check reencrypt-webhooks reencrypt-sso reencrypt-ai coverage coverage-check fmt fmt-check vet clean air setup-admin docs-site site-serve
+.PHONY: build run dev test check check-full e2e contract-fixture sdk-contract sdk-check sdk-parity ts-check python-sdk-check reencrypt-webhooks reencrypt-sso reencrypt-ai coverage coverage-check fmt fmt-check vet clean air setup-admin docs-site site-serve restore-drill migration-inventory
 
 # Python interpreter used to build the documentation site.
 # Windows: `make docs-site PYTHON=python`
@@ -115,6 +115,15 @@ coverage-check:
 backup-db:
 	@echo "Creating database backup..."
 	@./scripts/backup_db.sh
+
+# Restore a dump into a disposable scratch database and print drill evidence.
+restore-drill:
+	@if [ -z "$(DUMP)" ]; then echo "Usage: make restore-drill DUMP=backups/auth_db_....dump"; exit 1; fi
+	@./scripts/restore_drill.sh "$(DUMP)"
+
+# Static migration contract: every forward migration must have a rollback sibling.
+migration-inventory:
+	@go test ./internal/database -run TestEveryForwardMigrationHasRollback -count=1
 
 # Run the TOTP test (requires TEST_TOTP_SECRET environment variable)
 test-totp:
@@ -330,6 +339,11 @@ help:
 	@echo "  migrate-test         - Test database connection (Docker)"
 	@echo "  migrate-list         - List available migration files"
 	@echo "  migrate              - Interactive tool (requires local psql)"
+	@echo "  migration-inventory  - Verify every forward migration has a rollback sibling"
+	@echo ""
+	@echo "Recovery commands:"
+	@echo "  restore-drill        - Restore DUMP into a disposable scratch database (DUMP=...)"
+	@echo "  backup-db            - Create a database backup"
 	@echo ""
 	@echo "Migration Tracking (Advanced):"
 	@echo "  migrate-init         - Initialize migration tracking table"

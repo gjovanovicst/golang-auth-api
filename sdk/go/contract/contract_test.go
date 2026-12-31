@@ -15,10 +15,10 @@ import (
 )
 
 type contractFixture struct {
-	BaseURL          string `json:"base_url"`
-	AppID            string `json:"app_id"`
-	Email            string `json:"email"`
-	Password         string `json:"password"`
+	BaseURL          string   `json:"base_url"`
+	AppID            string   `json:"app_id"`
+	Email            string   `json:"email"`
+	Password         string   `json:"password"`
 	WebhookSecret    string   `json:"webhook_secret"`
 	WebhookPayload   string   `json:"webhook_payload"`
 	WebhookSignature string   `json:"webhook_signature"`

@@ -73,8 +73,10 @@ run in reverse order, and the migration fixture/rollback tests are in
    [`docs/BREAKING_CHANGES.md`](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/BREAKING_CHANGES.md)
    for the versions you are crossing.
 2. Take a database dump ([Backups](23-backups.md)).
-3. Note the current version (`docker inspect` image tag, or the binary's release).
-4. Check the environment for variables that were renamed or added (`.env.example` is the
+3. Confirm the last restore drill met the [RPO/RTO targets](23-backups.md#recovery-objectives-rpo-rto),
+   and do a scratch restore if the deployment has not tested one recently.
+4. Note the current version (`docker inspect` image tag, or the binary's release).
+5. Check the environment for variables that were renamed or added (`.env.example` is the
    reference).
 
 ## Upgrade
@@ -145,6 +147,10 @@ The service is stateless apart from PostgreSQL and Redis, so a rolling restart w
 3. Deploy the code that reads the new column only after the migration ran everywhere.
 4. Never run destructive migrations in the same release as the code that stops using the
    old column — ship it one release apart.
+
+Follow the [expand/contract policy](22-migrations.md#expand-contract-policy) for the
+compatibility window and destructive-change checklist; a rollback that spans a destructive
+migration is a restore, not just an image rollback.
 
 ## After the upgrade
 

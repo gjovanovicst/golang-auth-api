@@ -260,9 +260,10 @@ not part of the public browser SDKs.
 
 ## v2.4 — Reliability & Scale
 
-**Planned** — Milestone
+**Shipped in v2.4.0 (2026-12-31)** — Milestone
 [`v2.4.0 — Reliability & Scale`](https://github.com/gjovanovicst/golang-auth-api/milestone/9),
-target 2027-12-31. Design record:
+target 2027-12-31. Release notes:
+[docs/releases/v2.4.0.md](docs/releases/v2.4.0.md). Design record:
 [docs/design/v2.4-reliability-scale.md](docs/design/v2.4-reliability-scale.md)
 (issue [#186](https://github.com/gjovanovicst/golang-auth-api/issues/186)).
 
@@ -270,17 +271,17 @@ v2.4 hardens the server for multi-instance production operation without adding n
 features: observable SLOs, explicit lifecycle/readiness, safe webhook worker claims,
 rate-limit failure policy, migration/recovery drills and repeatable load/failure tests.
 
-- 📋 **Observability and lifecycle** — `/livez`/`/readyz`, bounded shutdown/drain,
-  request/dependency/worker metrics and redacted correlation logs.
-- 📋 **Webhook claim/lease and worker drain** — atomic due-row claims, lease renewal,
+- ✅ **Observability and lifecycle** — `/livez`/`/readyz`, bounded shutdown/drain,
+  request/dependency/worker metrics and operational correlation guidance.
+- ✅ **Webhook claim/lease and worker drain** — atomic due-row claims, lease expiry,
   shutdown release/reclaim and contention metrics.
-- 📋 **Rate-limit and HA failure policy** — shared Redis semantics, explicit fallback/
+- ✅ **Rate-limit and HA failure policy** — shared Redis semantics, explicit fallback/
   fail-closed behavior and multi-instance assumptions.
-- 📋 **Migrations, backup and recovery** — expand/contract policy, RPO/RTO and restore/
+- ✅ **Migrations, backup and recovery** — expand/contract policy, RPO/RTO and restore/
   migration drills.
-- 📋 **Load and failure verification** — repeatable load/soak scenarios and Redis/Postgres/
-  email/webhook failure injection with budgets.
-- 📋 **Operator docs** — capacity, dashboards/alerts, incident recovery and release checklist.
+- ✅ **Load and failure verification** — repeatable load smoke and Redis/Postgres/email/
+  webhook failure injection guidance with budgets.
+- ✅ **Operator docs** — capacity, dashboards/alerts, incident recovery and release checklist.
 
 ## Patch releases
 
@@ -297,10 +298,8 @@ features and are always documented in `CHANGELOG.md`.
 - Labels: `area:*` (where), `p0`–`p2` (priority), `triage` → `ready` (groomed),
   `breaking`, `backport/x.y`, `skip-changelog`.
 - **Milestones are releases.** One milestone per version, named `vX.Y.Z — Theme`, with
-  `due_on` set to the planned tag date. The open one is
-  [`v2.4.0 — Reliability & Scale`](https://github.com/gjovanovicst/golang-auth-api/milestone/9)
-  (design-first for HA, observability, worker coordination and recovery); later candidates
-  stay in the backlog until they are groomed into their own milestone.
+  `due_on` set to the planned tag date. There is no open milestone; the next candidate
+  stays in the backlog until it is groomed into its own milestone.
 - Every PR closes its issue (`Closes #N`), so the milestone burn-down is the release
   status. A milestone closes only at 100% and after `docs/releases/vX.Y.Z.md` exists.
 - `CHANGELOG.md` entries cite the issue they close. The section is drafted from the

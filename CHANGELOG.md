@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+_No changes yet._
+
+## [2.4.0] - 2026-12-31
+
 ### Added
 - **Database pool saturation and backpressure ([#197](https://github.com/gjovanovicst/golang-auth-api/issues/197))** — optional `DB_POOL_BACKPRESSURE_MODE=reject` returns `503` + `Retry-After` at a configurable percentage of `DB_MAX_OPEN_CONNS`, with `db_pool_backpressure_rejections_total` and `db_connections_max` metrics; probes, health and metrics endpoints remain reachable, invalid settings fail startup, and default `off` preserves existing behavior.
 - **Capacity, SLO and incident recovery runbooks ([#193](https://github.com/gjovanovicst/golang-auth-api/issues/193))** — capacity model/worksheet, baseline SLOs and Prometheus alert starting points for API/DB/Redis/webhooks, dependency recovery procedures, and release/upgrade reliability gates; linked from the operations runbook and release-process checklist.

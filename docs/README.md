@@ -107,6 +107,7 @@ Complete documentation for the Authentication API.
 - [v2.1.0 Release Notes](releases/v2.1.0.md) - Enterprise federation release
 - [v2.2.0 Release Notes](releases/v2.2.0.md) - AI operations release
 - [v2.3.0 Release Notes](releases/v2.3.0.md) - SDKs and developer experience release
+- [v2.4.0 Release Notes](releases/v2.4.0.md) - Reliability, scale and recovery release
 - [SDK v0.1.0 Release Notes](releases/sdk-v0.1.0.md) - Go, TypeScript and Python SDK releases
 - [Security Policy](../SECURITY.md) - Vulnerability reporting
 

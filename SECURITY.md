@@ -2,13 +2,13 @@
 
 ## Supported Versions
 
-Security fixes land on `main` and in the current minor release line (`2.3.x`). Older
+Security fixes land on `main` and in the current minor release line (`2.4.x`). Older
 releases do not receive backports.
 
 | Version | Supported |
 |---------|-----------|
-| `main` (next v2.4) | Yes |
-| `2.3.x` | Yes |
+| `main` (next v2.5) | Yes |
+| `2.4.x` | Yes |
 | Older releases | No |
 
 ## Reporting a Vulnerability

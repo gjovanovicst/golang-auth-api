@@ -363,6 +363,7 @@ var (
 	dbOpenConnections   *prometheus.GaugeVec
 	dbInUseConns        *prometheus.GaugeVec
 	dbIdleConns         *prometheus.GaugeVec
+	dbMaxConns          *prometheus.GaugeVec
 	activeSessionsGauge prometheus.Gauge
 	poolMetricsOnce     = &onceFlag{}
 	sessionMetricOnce   = &onceFlag{}
@@ -386,10 +387,15 @@ func (h *Handler) collectDBPoolMetrics() {
 			Name: "db_connections_idle",
 			Help: "Number of idle database connections.",
 		}, []string{})
+		dbMaxConns = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "db_connections_max",
+			Help: "Configured maximum open database connections (0 means unlimited/Go default).",
+		}, []string{})
 		// Ignore registration errors (e.g., already registered from a previous call)
 		_ = registry.Register(dbOpenConnections)
 		_ = registry.Register(dbInUseConns)
 		_ = registry.Register(dbIdleConns)
+		_ = registry.Register(dbMaxConns)
 		poolMetricsOnce.done = true
 	}
 
@@ -401,6 +407,7 @@ func (h *Handler) collectDBPoolMetrics() {
 	dbOpenConnections.WithLabelValues().Set(float64(stats.OpenConnections))
 	dbInUseConns.WithLabelValues().Set(float64(stats.InUse))
 	dbIdleConns.WithLabelValues().Set(float64(stats.Idle))
+	dbMaxConns.WithLabelValues().Set(float64(stats.MaxOpenConnections))
 }
 
 func (h *Handler) collectActiveSessionsMetric() {

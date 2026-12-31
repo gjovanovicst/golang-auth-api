@@ -66,6 +66,7 @@ the next drill. Verify the recovery path, not just the failure:
 | SMTP timeout | point the test app at an unreachable SMTP endpoint | `/health` reports SMTP down; `/readyz` remains governed by DB/Redis; email-triggering requests fail visibly, not silently |
 | Webhook backlog/slow receiver | use a local receiver that delays or returns 5xx; keep the API under load | retries follow endpoint policy; one worker owns a due row at a time; claims release/reclaim; pending gauge and contention metric are observable |
 | Rate-limit degradation | repeat the Redis outage while hitting rate-limited routes | normal `fallback` keeps per-instance protection; `fail_closed` returns `503` and increments the fail-closed metric |
+| DB pool saturation | set `DB_MAX_OPEN_CONNS` and `DB_POOL_BACKPRESSURE_MODE=reject`, then drive concurrent DB-backed requests past the threshold | `503` + `Retry-After` appears, probes/metrics stay reachable, `db_pool_backpressure_rejections_total` rises; recovery ends rejections |
 | Backup/recovery | run the [restore drill](26-runbook.md) against the latest staging dump | scratch restore, row counts, API checks and measured RPO/RTO evidence |
 
 Record each drill in a table (mirroring the restore-drill log in the runbook):

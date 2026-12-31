@@ -28,6 +28,9 @@ overridden per application from the admin GUI.
 | `DB_MAX_IDLE_CONNS` | — (2) | Idle connections kept; starting point: 5 |
 | `DB_CONN_MAX_LIFETIME_MINUTES` | — (no limit) | Recycle a connection after this age; starting point: 30 |
 | `DB_CONN_MAX_IDLE_TIME_MINUTES` | — (no limit) | Close an idle connection after this time; starting point: 10 |
+| `DB_POOL_BACKPRESSURE_MODE` | `off` | `off` keeps the previous behavior (requests wait for a connection). `reject` returns `503` plus `Retry-After` when in-use connections reach the threshold. Requires `DB_MAX_OPEN_CONNS > 0`; probes (`/livez`, `/readyz`), `/health` and `/metrics` are never rejected. Invalid mode/threshold/retry values stop startup. |
+| `DB_POOL_BACKPRESSURE_THRESHOLD_PERCENT` | `80` | Percentage of `DB_MAX_OPEN_CONNS` at which `reject` mode starts shedding new requests (1–100). |
+| `DB_POOL_BACKPRESSURE_RETRY_AFTER_SECONDS` | `5` | `Retry-After` value sent with pool-saturation `503`s. |
 | `REDIS_ADDR` | — | `host:port` |
 | `REDIS_PASSWORD` | — | Optional |
 | `REDIS_DB` | `0` | Logical database |

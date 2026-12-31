@@ -105,6 +105,12 @@ var (
 		Name: "rate_limit_fail_closed_rejections_total",
 		Help: "Requests rejected because Redis was unavailable under the fail_closed policy, by limiter.",
 	}, []string{"limiter"})
+
+	// DBPoolBackpressureRejectionsTotal counts requests rejected by the optional DB pool guard.
+	DBPoolBackpressureRejectionsTotal = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "db_pool_backpressure_rejections_total",
+		Help: "Requests rejected with 503 because the database connection pool reached its configured backpressure threshold.",
+	})
 )
 
 // Register adds every collector to the given registry.
@@ -122,5 +128,6 @@ func Register(reg prometheus.Registerer) {
 		RateLimitRedisErrorsTotal,
 		RateLimitFallbacksTotal,
 		RateLimitFailClosedRejectionsTotal,
+		DBPoolBackpressureRejectionsTotal,
 	)
 }

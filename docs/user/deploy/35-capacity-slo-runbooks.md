@@ -25,6 +25,12 @@ webhook worker. Size those against the same CPU/DB budget; they are not a separa
 The authoritative pool and cache variables are in
 [configuration](20-configuration.md).
 
+When `DB_MAX_OPEN_CONNS` is set, enable the optional saturation guard with
+`DB_POOL_BACKPRESSURE_MODE=reject` (default `off`) so requests above
+`DB_POOL_BACKPRESSURE_THRESHOLD_PERCENT` of the cap receive `503` + `Retry-After` instead of
+queueing. The guard never rejects `/livez`, `/readyz`, `/health` or `/metrics`, and has no
+effect while the pool is unlimited.
+
 ## SLO baseline
 
 These are **starting objectives to agree per deployment**, not a guarantee. Measure them
@@ -36,7 +42,7 @@ from Prometheus and external probes; revise after your own load and failure dril
 | API latency | p95 `http_request_duration_seconds` for normal auth/profile reads | ≤ 1 s | Export/bulk/email-triggering paths may be slower; track separately. |
 | Readiness correctness | `/readyz` returns 200 only with DB, configured Redis and not draining | 99.9% of probes | A `503` for drain or a named dependency is correct, not a 200-only availability metric. |
 | Webhook backlog | `webhook_pending_retries` when receiver is healthy | Drains within two poll intervals (~60 s) | No dead-letter growth without an operator action. |
-| DB pressure | `db_connections_in_use / db_connections_open` | < 80% sustained | Explicit pool-saturation/backpressure behavior is tracked in #197. |
+| DB pressure | `db_connections_in_use / clamp_min(db_connections_max, 1)` when `DB_MAX_OPEN_CONNS` is set, plus `db_pool_backpressure_rejections_total` | < 80% sustained | Backpressure rejections should be rare and explainable; see `DB_POOL_BACKPRESSURE_MODE`. |
 | Redis degradation visibility | `rate_limit_redis_errors_total`, fallback/fail-closed counters | No unexplained errors; policy is explicit | Fallback is per-instance; `fail_closed` returns `503` on affected checks. |
 
 The `webhook_pending_retries` gauge is a count, not an age. Use it with
@@ -53,7 +59,8 @@ bounded (`method`, `path`, `status_code`, `limiter`, `outcome`, `reason`).
 | API high 5xx | `sum(rate(http_requests_total{status_code=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 0.02` for 10m | Serving errors beyond the error budget; inspect DB, Redis and recent deploy. |
 | API latency | `histogram_quantile(0.95, sum by (le, path) (rate(http_request_duration_seconds_bucket[5m]))) > 1` for 10m | Dependency latency, CPU saturation or a slow path. |
 | Instance not ready | External `/readyz` fails for 2m | Dependency outage or a failed drain/restart; check `/livez` and `/readyz`. |
-| DB pool pressure | `db_connections_in_use / clamp_min(db_connections_open, 1) > 0.8` for 10m | Pool saturation or a connection leak; check replicas × pool math. |
+| DB pool pressure | `db_connections_in_use / clamp_min(db_connections_max, 1) > 0.8 and db_connections_max > 0` for 10m | Pool saturation or a connection leak; check replicas × pool math. |
+| DB backpressure rejections | `increase(db_pool_backpressure_rejections_total[5m]) > 0` | The guard is shedding requests; confirm the pool cap, replica count and database health. |
 | Redis rate-limit errors | `rate(rate_limit_redis_errors_total[5m]) > 0` for 5m | Redis is unavailable/unhealthy; check fallback vs fail-closed metrics. |
 | Fail-closed rejections | `increase(rate_limit_fail_closed_rejections_total[5m]) > 0` | Auth traffic is being rejected because Redis is down under `fail_closed`. |
 | Webhook backlog | `webhook_pending_retries > 100` for 10m | Receivers are down/slow or workers need scaling. |
@@ -89,9 +96,14 @@ bounded (`method`, `path`, `status_code`, `limiter`, `outcome`, `reason`).
 ### PostgreSQL outage or pool saturation
 
 - `/readyz` returns 503 and data/health paths show `database: down` during an outage.
-- On a pool saturation alarm, compare `db_connections_in_use` with the configured cap and
-  check that `replicas × DB_MAX_OPEN_CONNS` fits the server budget. Prefer PgBouncer and
-  bounded pool values over racing more replicas.
+- On a pool saturation alarm, compare `db_connections_in_use` with
+  `db_connections_max` / the configured cap, check
+  `db_pool_backpressure_rejections_total`, and verify that
+  `replicas × DB_MAX_OPEN_CONNS` fits the server budget. Prefer PgBouncer and bounded pool
+  values over racing more replicas.
+- With `DB_POOL_BACKPRESSURE_MODE=reject`, saturation returns `503` + `Retry-After` for
+  non-probe routes; if it is `off`, requests wait for a connection and only the client/
+  request timeout applies. Fix capacity or reduce load before disabling the guard.
 - For a failed primary, use the managed failover or restore the backup; confirm
   `schema_migrations` and core row counts before returning traffic.
 - See [Backups](23-backups.md) for RPO/RTO, restore evidence and the scratch restore drill;

@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No changes yet._
-
-## [2.4.0] - 2026-12-31
-
 ### Added
+- **npm OIDC trusted publishing ([#209](https://github.com/gjovanovicst/golang-auth-api/issues/209))** — release workflow uses Node 24/npm-checked trusted publishing, setup-node v6, no `NODE_AUTH_TOKEN`, and explicit provenance; documented npm Trusted Publisher settings and post-first-publish removal/revocation of the legacy `NPM_TOKEN`.
 - **Go SCIM 2.0 client ([#208](https://github.com/gjovanovicst/golang-auth-api/issues/208))** — backend-only `sdk/go/authadmin/scim` client for SCIM discovery, Users/Groups list/search/get/create/replace/patch/delete, SCIM payload/filter/pagination helpers, optional `If-Match`, safe error decoding and token redaction; Bulk is explicitly deferred and documented.
 - **Go backend admin client ([#207](https://github.com/gjovanovicst/golang-auth-api/issues/207))** — backend-only `sdk/go/authadmin` client for organisation CRUD/admin membership, team CRUD/members/role grants, user export/import/memberships/trusted-device revoke, SCIM token lifecycle and webhook endpoint/delivery/redelivery helpers; optional `X-Organization-ID`, secret-safe errors, route-inventory/unit/live-contract tests with a disposable organisation.
 - **Async Python client ([#206](https://github.com/gjovanovicst/golang-auth-api/issues/206))** — additive `gj_auth_api.asyncio.AsyncAuthClient` using `httpx.AsyncClient`, the full I/O method surface, shared models/errors/OIDC helpers, coalesced concurrent refresh and asyncio tests; synchronous `AuthClient` remains unchanged.
 - **SDK 0.2 magic-link and passkey management parity ([#205](https://github.com/gjovanovicst/golang-auth-api/issues/205))** — Go/TypeScript/Python `requestMagicLink`/`verifyMagicLink` and passkey list/rename/delete methods, typed passkey models, unit tests, parity manifest entries, live-contract passkey list + magic-link verify tokens, and SDK guide/matrix updates.
+
+## [2.4.0] - 2026-12-31
+
+### Added
 - **Database pool saturation and backpressure ([#197](https://github.com/gjovanovicst/golang-auth-api/issues/197))** — optional `DB_POOL_BACKPRESSURE_MODE=reject` returns `503` + `Retry-After` at a configurable percentage of `DB_MAX_OPEN_CONNS`, with `db_pool_backpressure_rejections_total` and `db_connections_max` metrics; probes, health and metrics endpoints remain reachable, invalid settings fail startup, and default `off` preserves existing behavior.
 - **Capacity, SLO and incident recovery runbooks ([#193](https://github.com/gjovanovicst/golang-auth-api/issues/193))** — capacity model/worksheet, baseline SLOs and Prometheus alert starting points for API/DB/Redis/webhooks, dependency recovery procedures, and release/upgrade reliability gates; linked from the operations runbook and release-process checklist.
 - **Load smoke and reliability verification guide ([#192](https://github.com/gjovanovicst/golang-auth-api/issues/192))** — `TestLoadSmoke` authenticated burst across profile/activity/session reads with configurable request/worker/p95 budgets, wired into the E2E package/CI job; documented scheduled soak and Redis/PostgreSQL/SMTP/webhook/shutdown failure drills with evidence template and safety rules.

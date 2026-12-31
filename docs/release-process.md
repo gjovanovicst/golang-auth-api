@@ -108,13 +108,16 @@ The Go, TypeScript and Python SDKs version and release independently of the serv
 
 - TypeScript tags are `sdk/ts/vX.Y.Z`; pushing one runs
   `.github/workflows/sdk-release.yml`, which publishes
-  `@gjovanovicst/auth-api-client` with npm provenance. The `NPM_TOKEN` repository secret
-  must be configured first.
+  `@gjovanovicst/auth-api-client` through npm OIDC trusted publishing (Node 24, npm CLI
+  11.5.1+) with automatic provenance. Configure the npm Trusted Publisher in advance:
+  repository `gjovanovicst/golang-auth-api`, workflow `sdk-release.yml`, allowed action
+  `npm publish`; no `NPM_TOKEN` secret is used.
 - Go module tags are `sdk/go/vX.Y.Z`; pushing one makes the nested module available to the
   Go module proxy and runs its verification job.
 - Python tags are `sdk/python/vX.Y.Z`; pushing one runs the Python SDK build and publishes
   `gj-auth-api-client` to PyPI through trusted publishing (environment `pypi`).
 - SDK tags never trigger the server image/archive release workflow.
 
-The current version table, compatibility policy, exact commands, npm fallback and release
-notes are maintained in [sdk/README.md](../sdk/README.md).
+The current version table, compatibility policy, exact commands, npm trusted-publisher
+settings, post-publish token cleanup and release notes are maintained in
+[sdk/README.md](../sdk/README.md).

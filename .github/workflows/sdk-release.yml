@@ -1,12 +1,16 @@
 name: SDK Release
 
 # Independent SDK releases. Tags are separate from server releases:
-#   sdk/ts/vX.Y.Z     -> npm publish with provenance
+#   sdk/ts/vX.Y.Z     -> npm publish via GitHub OIDC trusted publishing (no npm token)
 #   sdk/go/vX.Y.Z     -> Go module verification (pushing the tag publishes the module)
 #   sdk/python/vX.Y.Z -> PyPI publish via trusted publishing
 #
-# The TypeScript publish requires the repository secret NPM_TOKEN before the tag is pushed.
+# npm trusted publishing requires Node 22.14+ (the workflow uses Node 24), npm CLI 11.5.1+,
+# and a Trusted Publisher on npmjs.com for @gjovanovicst/auth-api-client:
+# repository gjovanovicst/golang-auth-api, workflow sdk-release.yml, allowed action npm publish.
 # The Python publish requires a PyPI trusted publisher configured for this workflow/environment.
+# The legacy npm token secret is not used and must be removed/revoked after the first
+# successful OIDC publish.
 
 on:
   push:
@@ -33,12 +37,52 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: "20"
+          node-version: "24"
           registry-url: "https://registry.npmjs.org"
-          cache: npm
-          cache-dependency-path: sdk/ts/package-lock.json
+          package-manager-cache: false
+
+      - name: Remove setup-node auth-token placeholder
+        shell: bash
+        # setup-node's registry-url writes an empty _authToken placeholder when no token
+        # secret is set; npm treats that as configured auth and prevents the OIDC exchange.
+        run: |
+          npmrc="${NPM_CONFIG_USERCONFIG:-$HOME/.npmrc}"
+          if [ -f "$npmrc" ]; then
+            sed -i '/_authToken/d' "$npmrc"
+          fi
+          if [ -f "$npmrc" ] && grep -q '_authToken' "$npmrc"; then
+            echo "::error::npmrc still contains an _authToken line; OIDC cannot run"
+            exit 1
+          fi
+
+      - name: Verify Node and npm versions
+        shell: bash
+        run: |
+          node --version
+          npm --version
+          node - <<'NODE'
+          const {execFileSync} = require("node:child_process");
+          const parse = (value) => value.replace(/^v/, "").split(".").map(Number);
+          const atLeast = (actual, minimum) => {
+            const a = parse(actual), m = parse(minimum);
+            for (let i = 0; i < 3; i++) {
+              if (a[i] !== m[i]) return a[i] > m[i];
+            }
+            return true;
+          };
+          const nodeVersion = process.versions.node;
+          const npmVersion = execFileSync("npm", ["--version"], {encoding: "utf8"}).trim();
+          if (!atLeast(nodeVersion, "22.14.0")) {
+            console.error(`Node ${nodeVersion} is below the trusted-publishing minimum 22.14.0`);
+            process.exit(1);
+          }
+          if (!atLeast(npmVersion, "11.5.1")) {
+            console.error(`npm ${npmVersion} is below the trusted-publishing minimum 11.5.1`);
+            process.exit(1);
+          }
+          NODE
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
@@ -60,10 +104,8 @@ jobs:
       - name: Check package contents
         run: npm pack --dry-run
 
-      - name: Publish to npm with provenance
+      - name: Publish to npm via trusted publishing
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   go-verify:
     name: Verify Go SDK module

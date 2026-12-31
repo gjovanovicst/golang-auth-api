@@ -41,19 +41,39 @@ The full per-tier support matrix and known 0.1.0 gaps are in
    git push origin sdk/ts/v0.1.0 sdk/go/v0.1.0 sdk/python/v0.1.0
    ```
 4. Pushing `sdk/ts/v*` runs `.github/workflows/sdk-release.yml` and publishes the npm
-   package with provenance; `sdk/python/v*` publishes `gj-auth-api-client` to PyPI
-   through trusted publishing (environment `pypi`); `sdk/go/v*` runs its Go verification
-   job and makes the module tag available to the Go module proxy.
+   package through GitHub OIDC trusted publishing with automatic provenance; `sdk/python/v*`
+   publishes `gj-auth-api-client` to PyPI through trusted publishing (environment `pypi`);
+   `sdk/go/v*` runs its Go verification job and makes the module tag available to the Go
+   module proxy.
 5. Verify the npm/PyPI packages and a pinned Go module download; keep the tags immutable.
+   After the first successful OIDC npm publish, remove the `NPM_TOKEN` GitHub secret and
+   revoke the legacy npm token, and consider restricting the package's publishing access to
+   require 2FA and disallow tokens.
 
-### Required npm secret and PyPI publisher
+### Required npm Trusted Publisher and PyPI publisher
 
-The TypeScript publish job uses `NPM_TOKEN` (a granular npm token allowed to publish
-`@gjovanovicst/auth-api-client`) and GitHub OIDC provenance. Configure it as a repository
-secret before pushing the TypeScript tag. If the secret is unavailable, prepare the
-release locally with `cd sdk/ts && npm run check && npm pack` and have a maintainer publish
-with `npm publish --access public` after `npm login`; document that the manual fallback
-does not have provenance.
+The TypeScript publish job uses npm OIDC trusted publishing; the workflow no longer
+reads an `NPM_TOKEN` secret or sets `NODE_AUTH_TOKEN`. Configure the package's Trusted
+Publisher on npmjs.com for `@gjovanovicst/auth-api-client`:
+
+| Field | Value |
+|---|---|
+| Organization or user | `gjovanovicst` |
+| Repository | `golang-auth-api` |
+| Workflow filename | `sdk-release.yml` |
+| Environment name | leave empty |
+| Allowed actions | `npm publish` |
+
+The release job runs on Node 24 with npm CLI 11.5.1+ and `package-manager-cache: false`.
+Because `setup-node` with `registry-url` writes an `_authToken=${NODE_AUTH_TOKEN}`
+placeholder, the workflow removes that line before publishing so npm does not treat an
+unset token as configured auth and can start the OIDC exchange. Provenance is generated
+automatically by trusted publishing (the workflow keeps `--provenance` explicit). No npm
+token is required for release. After the first successful OIDC publish, remove the legacy
+`NPM_TOKEN` repository secret and revoke the old npm token; the migration checklist is
+part of the SDK 0.2.0 release gates. A manual emergency publish would require a temporary
+granular token and should be revoked immediately; it is not the release workflow path and
+does not provide the CI trusted-publishing provenance path.
 
 The Python publish job uses PyPI trusted publishing and therefore requires a trusted
 publisher configured for this repository/workflow/environment `pypi` (or a maintainer can

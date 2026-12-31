@@ -1,6 +1,7 @@
 # Go SDK
 
 Compatibility and per-tier coverage: [SDK parity and compatibility](18-sdk-compatibility.md).
+The separate backend-only admin client is documented in [Go admin client](19-admin-go-sdk.md).
 
 A dependency-free client for the public API. It lives in its own module so importing it
 does not drag the server's dependencies (Gin, GORM, Redis) into your build graph.

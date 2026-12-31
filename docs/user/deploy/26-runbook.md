@@ -9,6 +9,10 @@ Everything below assumes the API runs from the Docker image
 (`ghcr.io/gjovanovicst/golang-auth-api`) with PostgreSQL and Redis reachable through
 the variables in `.env`.
 
+For capacity sizing, SLO/alert targets and the compact dependency recovery matrix, see
+[Capacity, SLOs and incident recovery](35-capacity-slo-runbooks.md). For load and
+failure drills see [Reliability verification](34-reliability-verification.md).
+
 ---
 
 ## 1. Is it up?

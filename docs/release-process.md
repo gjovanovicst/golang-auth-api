@@ -41,6 +41,11 @@ Pushing a `v*` tag runs `.github/workflows/release.yml`:
 - [ ] `cmd/api/main.go` `@version` updated, then `make swag-init` and rebuild the site.
 - [ ] Breaking changes documented in `docs/BREAKING_CHANGES.md` (major only).
 - [ ] Migrations reviewed; a rollback file exists for each destructive change.
+- [ ] Reliability gates reviewed: lifecycle/drain and webhook-claim tests, rate-limit
+      failure policy, migration inventory, E2E load smoke, and recent restore-drill
+      evidence against the [RPO/RTO targets](user/deploy/23-backups.md#recovery-objectives-rpo-rto).
+- [ ] Dashboards/alert coverage and the on-call runbook match the release's failure modes
+      ([capacity/SLO guide](user/deploy/35-capacity-slo-runbooks.md)).
 - [ ] `go build ./...`, `go vet ./...`, `go test ./internal/social/` pass locally.
 
 ### Cut the release

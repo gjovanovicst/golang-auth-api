@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-redis/redis/v8"
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 )
@@ -52,6 +54,7 @@ func TestLoadSmoke(t *testing.T) {
 	waitForReady(t, c)
 
 	email := fmt.Sprintf("load-%s@example.com", uuid.NewString()[:8])
+	t.Cleanup(func() { clearLoadRateLimitKeys(t) })
 	res := c.call(t, http.MethodPost, "/register", map[string]any{
 		"email":    email,
 		"password": testPassword,
@@ -144,4 +147,37 @@ func TestLoadSmoke(t *testing.T) {
 	}
 	t.Logf("load smoke: %d authenticated requests across profile/activity/session endpoints, %d workers, elapsed=%s, p95=%s, budget=%s",
 		total, workers, elapsed, p95, budget)
+}
+
+// clearLoadRateLimitKeys removes the per-IP registration/login counters consumed by this
+// smoke test so the shared E2E database/IP does not starve later lifecycle tests (which
+// legitimately exercise /register and /login).
+func clearLoadRateLimitKeys(t *testing.T) {
+	t.Helper()
+	rdb := redis.NewClient(&redis.Options{
+		Addr:     env("REDIS_ADDR", "localhost:6379"),
+		Password: os.Getenv("REDIS_PASSWORD"),
+		DB:       0,
+	})
+	defer rdb.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	for _, pattern := range []string{"rl:api:register:*", "rl:api:login:*"} {
+		var cursor uint64
+		for {
+			keys, next, err := rdb.Scan(ctx, cursor, pattern, 100).Result()
+			if err != nil {
+				t.Logf("load smoke cleanup: scan %s: %v", pattern, err)
+				return
+			}
+			if len(keys) > 0 {
+				_ = rdb.Del(ctx, keys...).Err()
+			}
+			cursor = next
+			if cursor == 0 {
+				break
+			}
+		}
+	}
 }

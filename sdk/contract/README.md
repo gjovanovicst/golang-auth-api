@@ -52,7 +52,8 @@ before repeating the live suites after the tokens have been consumed.
 ## CI
 
 The `SDK Contract` workflow job starts PostgreSQL, Redis and the API, runs
-`make contract-fixture`, then `make sdk-contract` (Go, TypeScript and Python). The normal
+`make contract-fixture`, then `make sdk-contract` (Go, TypeScript and Python public
+clients plus the backend-only Go admin and SCIM contract suites). The normal
 SDK unit suites stay network-free; this job is the live proof that the clients still match
 the API.
 

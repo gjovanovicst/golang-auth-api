@@ -68,10 +68,11 @@ e2e:
 contract-fixture:
 	CONTRACT_FIXTURE=1 $(GO) test -tags e2e ./test/e2e -run '^TestContractFixture$$' -v -count=1
 
-# Run the Go/TS/Python live contract suites (and the Go admin contract) after contract-fixture.
+# Run the Go/TS/Python live contract suites and backend-only admin/SCIM contracts after contract-fixture.
 sdk-contract:
 	cd sdk/go && $(GO) test -tags contract ./contract -v -count=1
 	cd sdk/go && $(GO) test -tags contract ./authadmin -v -count=1
+	cd sdk/go && $(GO) test -tags contract ./authadmin/scim -v -count=1
 	cd sdk/ts && npm run build && npm run test:contract
 	cd sdk/python && $(PYTHON) -m pytest -q tests/test_contract.py
 

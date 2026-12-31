@@ -12,6 +12,7 @@ _No changes yet._
 ## [2.4.0] - 2026-12-31
 
 ### Added
+- **Go SCIM 2.0 client ([#208](https://github.com/gjovanovicst/golang-auth-api/issues/208))** — backend-only `sdk/go/authadmin/scim` client for SCIM discovery, Users/Groups list/search/get/create/replace/patch/delete, SCIM payload/filter/pagination helpers, optional `If-Match`, safe error decoding and token redaction; Bulk is explicitly deferred and documented.
 - **Go backend admin client ([#207](https://github.com/gjovanovicst/golang-auth-api/issues/207))** — backend-only `sdk/go/authadmin` client for organisation CRUD/admin membership, team CRUD/members/role grants, user export/import/memberships/trusted-device revoke, SCIM token lifecycle and webhook endpoint/delivery/redelivery helpers; optional `X-Organization-ID`, secret-safe errors, route-inventory/unit/live-contract tests with a disposable organisation.
 - **Async Python client ([#206](https://github.com/gjovanovicst/golang-auth-api/issues/206))** — additive `gj_auth_api.asyncio.AsyncAuthClient` using `httpx.AsyncClient`, the full I/O method surface, shared models/errors/OIDC helpers, coalesced concurrent refresh and asyncio tests; synchronous `AuthClient` remains unchanged.
 - **SDK 0.2 magic-link and passkey management parity ([#205](https://github.com/gjovanovicst/golang-auth-api/issues/205))** — Go/TypeScript/Python `requestMagicLink`/`verifyMagicLink` and passkey list/rename/delete methods, typed passkey models, unit tests, parity manifest entries, live-contract passkey list + magic-link verify tokens, and SDK guide/matrix updates.

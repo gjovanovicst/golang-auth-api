@@ -2,7 +2,8 @@
 
 This page defines the fast automated evidence that runs with the normal test suite and
 the scheduled soak/failure drills that require an isolated stack. It complements the
-[operations runbook](26-runbook.md) and the
+[operations runbook](26-runbook.md), the
+[capacity/SLO/incident recovery guide](35-capacity-slo-runbooks.md) and the
 [v2.4 reliability design](../../design/v2.4-reliability-scale.md).
 
 ## Fast CI evidence

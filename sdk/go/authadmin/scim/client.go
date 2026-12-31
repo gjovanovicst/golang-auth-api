@@ -19,7 +19,7 @@ import (
 const (
 	// ContentType is the SCIM 2.0 media type used for requests and responses.
 	ContentType                 = "application/scim+json; charset=utf-8"
-	defaultUserAgent            = "auth-api-go-scim/0.1"
+	defaultUserAgent            = "auth-api-go-scim/0.2"
 	SchemaUser                  = "urn:ietf:params:scim:schemas:core:2.0:User"
 	SchemaGroup                 = "urn:ietf:params:scim:schemas:core:2.0:Group"
 	SchemaList                  = "urn:ietf:params:scim:api:messages:2.0:ListResponse"

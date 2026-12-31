@@ -1,23 +1,23 @@
 # SDK parity and compatibility
 
 The Go, TypeScript and Python SDKs are independently versioned clients for the public API.
-This page is the compatibility matrix for the first SDK release line (`0.1.0`), targeting
-Auth API **v2.2.0** (including the v2.1.1 webhook security patch).
+This page is the compatibility matrix for the SDK 0.2.0 release line, targeting Auth API
+**v2.4.0** (the public surface remains compatible with the v2.1.1+ security-patched line
+and the v2.2.0 target of SDK 0.1.0).
 
 ## Support matrix
 
 | SDK | Version | Server target | Package | Release tag |
 |---|---|---|---|---|
-| Go | `0.1.0` | v2.2.0 | `github.com/gjovanovicst/golang-auth-api/sdk/go/authapi` | `sdk/go/v0.1.0` |
-| TypeScript | `0.1.0` | v2.2.0 | `@gjovanovicst/auth-api-client` | `sdk/ts/v0.1.0` |
-| Python | `0.1.0` | v2.2.0 | `gj-auth-api-client` (`gj_auth_api`) | `sdk/python/v0.1.0` |
+| Go | `0.2.0` | v2.4.0 | `github.com/gjovanovicst/golang-auth-api/sdk/go/authapi`, `.../authadmin`, `.../authadmin/scim` | `sdk/go/v0.2.0` |
+| TypeScript | `0.2.0` | v2.4.0 | `@gjovanovicst/auth-api-client` | `sdk/ts/v0.2.0` |
+| Python | `0.2.0` | v2.4.0 | `gj-auth-api-client` (`gj_auth_api`) | `sdk/python/v0.2.0` |
 
-The `0.2.0` source line adds the Tier C magic-link request/verify and passkey-management
-rows below, the Python async client (`gj_auth_api.asyncio.AsyncAuthClient`), and the
-backend-only Go admin client (`github.com/gjovanovicst/golang-auth-api/sdk/go/authadmin`)
-with its SCIM 2.0 subpackage (`.../sdk/go/authadmin/scim`).
-Those methods are present on `main` and will be published in the SDK 0.2.0 packages; the
-published 0.1.0 packages do not contain them.
+The 0.2.0 line adds the Tier C magic-link request/verify and passkey-management rows, the
+Python async client (`gj_auth_api.asyncio.AsyncAuthClient`), and the backend-only Go admin
+client (`github.com/gjovanovicst/golang-auth-api/sdk/go/authadmin`) with its SCIM 2.0
+subpackage (`.../sdk/go/authadmin/scim`). Existing 0.1.0 calls remain source-compatible;
+the published 0.1.0 packages remain available.
 
 SDK versions are independent of server versions. A server release does not implicitly
 publish a client; each SDK release names the server API it targets. See
@@ -27,7 +27,7 @@ release commands and npm/PyPI secret requirements.
 ## Tier parity
 
 Legend: ✅ implemented and tested; `—` intentionally out of scope for that runtime;
-❌ not covered in 0.1.0 (tracked as a follow-up).
+❌ not covered in this release (tracked as a follow-up).
 
 | Tier | Capability | Go | TypeScript | Python |
 |---|---|---:|---:|---:|
@@ -66,9 +66,10 @@ and [Go SCIM client](20-scim-go-client.md).
 - Additive client coverage is a minor release; fixes are patches.
 - Pre-1.0 SDKs still aim to keep published methods source-compatible. An unavoidable
   breaking change needs a new pre-1.0 minor (or 1.0) and prominent release notes.
-- An SDK targeting server v2.2.0 works with v2.2.x patch releases and the v2.1.1+
-  security-patched line. It does not rely on private endpoints.
-- Supported SDK line for this release: `0.1.x`; server support policy remains in
+- An SDK targeting server v2.4.0 works with v2.4.x patch releases. Its additive 0.1.0
+  surface remains compatible with the v2.2.0 target line and v2.1.1+ security-patched
+  server releases, and it does not rely on private endpoints.
+- Supported SDK line for this release: `0.2.x`; server support policy remains in
   [SECURITY.md](https://github.com/gjovanovicst/golang-auth-api/blob/main/SECURITY.md).
 - SDK release tags are `sdk/go/v*`, `sdk/ts/v*` and `sdk/python/v*`; server tags are `v*`
   and never trigger SDK publishing.

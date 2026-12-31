@@ -2,13 +2,13 @@
 
 Compatibility and per-tier coverage: [SDK parity and compatibility](18-sdk-compatibility.md).
 
-A Python 3.10+ client for the public API. `AuthClient` is synchronous; the 0.2.0 source
-line adds `gj_auth_api.asyncio.AsyncAuthClient` using `httpx.AsyncClient`. It uses `httpx`
-for HTTP and `PyJWT[crypto]` for ID-token verification; admin API keys, SCIM tokens and
-browser WebAuthn/social helpers are intentionally out of scope.
+A Python 3.10+ client for the public API. `AuthClient` is synchronous; the 0.2.0 client
+adds `gj_auth_api.asyncio.AsyncAuthClient` using `httpx.AsyncClient`. It targets server API
+v2.4.0 and uses `httpx` for HTTP and `PyJWT[crypto]` for ID-token verification; admin API
+keys, SCIM tokens and browser WebAuthn/social helpers are intentionally out of scope.
 
 ```bash
-pip install gj-auth-api-client==0.1.0
+pip install gj-auth-api-client==0.2.0
 ```
 
 ```python

@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-const defaultUserAgent = "auth-api-go-admin/0.1"
+const defaultUserAgent = "auth-api-go-admin/0.2"
 
 // Client is a backend-only admin API client. It is safe for concurrent use.
 type Client struct {

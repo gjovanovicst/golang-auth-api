@@ -6,7 +6,7 @@ and ID-token verification, enterprise SSO, profile/social/session self-service,
 2FA/phone/trusted devices, activity logs and webhook HMAC verification.
 
 ```bash
-pip install gj-auth-api-client==0.1.0
+pip install gj-auth-api-client==0.2.0
 ```
 
 ```python
@@ -17,8 +17,8 @@ with AuthClient("https://auth.example.com", "00000000-0000-0000-0000-00000000000
     user = client.profile()
 ```
 
-The SDK is synchronous by default (`AuthClient`) and also provides
-`gj_auth_api.asyncio.AsyncAuthClient` using `httpx.AsyncClient`. Both use `httpx` and
+The 0.2.0 client targets server API v2.4.0. The SDK is synchronous by default (`AuthClient`)
+and also provides `gj_auth_api.asyncio.AsyncAuthClient` using `httpx.AsyncClient`. Both use `httpx` and
 `PyJWT[crypto]`; tokens live in a pluggable `TokenStore` (in-memory by default), refresh
 once on HTTP 401, and never send admin or SCIM keys. SSO exchange is browser-bound;
 server-side callers can forward the browser cookie with `exchange_sso(code, cookie=...)`.

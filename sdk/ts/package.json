@@ -1,6 +1,6 @@
 {
   "name": "@gjovanovicst/auth-api-client",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "description": "TypeScript client for the Auth API: auth flows, SSO, self-service, 2FA, activity logs, webhooks, browser passkey helpers and typed responses.",
   "license": "MIT",

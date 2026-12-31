@@ -285,24 +285,26 @@ rate-limit failure policy, migration/recovery drills and repeatable load/failure
 
 ## v2.5 — SDK 0.2 & Admin Clients
 
-**Planned** — Milestone
+**Release prepared (SDK 0.2.0 tags/publish pending)** — Milestone
 [`v2.5.0 — SDK 0.2 & Admin Clients`](https://github.com/gjovanovicst/golang-auth-api/milestone/10),
 target 2028-03-31. Design record:
 [docs/design/v2.5-sdk-admin-clients.md](docs/design/v2.5-sdk-admin-clients.md)
-(issue [#203](https://github.com/gjovanovicst/golang-auth-api/issues/203)).
+(issue [#203](https://github.com/gjovanovicst/golang-auth-api/issues/203)). Release notes:
+[docs/releases/sdk-v0.2.0.md](docs/releases/sdk-v0.2.0.md).
 
 v2.5 follows the 0.1.0 SDK line with public SDK 0.2.0 parity, an async Python client, a
 backend-only Go admin/SCIM client and a tokenless npm trusted-publishing migration. Admin
 and SCIM credentials stay out of browser SDKs; Java/.NET remain demand-gated.
 
-- 📋 **Public SDK 0.2 parity** — magic-link request/verify and passkey list/rename/delete
+- ✅ **Public SDK 0.2 parity** — magic-link request/verify and passkey list/rename/delete
   in Go, TypeScript and Python with shared contract/parity coverage.
-- 📋 **Async Python client** — additive `gj_auth_api.asyncio` entry point with coordinated
+- ✅ **Async Python client** — additive `gj_auth_api.asyncio` entry point with coordinated
   refresh and tests.
-- 📋 **Go admin/SCIM client** — backend-only `authadmin` package with a scoped initial
+- ✅ **Go admin/SCIM client** — backend-only `authadmin` package with a scoped initial
   admin surface and SCIM Users/Groups/discovery client.
-- 📋 **npm trusted publishing** — OIDC trusted publisher in place of `NPM_TOKEN`.
-- 📋 **Docs and release gates** — SDK guides, compatibility/release policy, security
+- ✅ **npm trusted publishing** — OIDC trusted publisher in place of `NPM_TOKEN`; first
+  0.2.0 publish verification and legacy token cleanup remain release gates.
+- ✅ **Docs and release gates** — SDK guides, compatibility/release policy, security
   boundaries, contract fixture and SDK v0.2.0 release notes.
 
 ## Patch releases

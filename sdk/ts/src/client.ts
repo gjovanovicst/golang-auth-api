@@ -117,7 +117,7 @@ export class AuthClient {
 		this.fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
 		this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 		this.retries = options.retries ?? DEFAULT_RETRIES;
-		this.userAgent = options.userAgent ?? "auth-api-ts-client/0.1";
+		this.userAgent = options.userAgent ?? "auth-api-ts-client/0.2";
 		this.storage = options.storage ?? new MemoryTokenStorage();
 	}
 

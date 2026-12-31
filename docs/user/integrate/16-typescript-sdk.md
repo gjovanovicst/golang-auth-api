@@ -7,7 +7,8 @@ declarations. It uses the platform `fetch` and Web Crypto, so it runs in browser
 Node 20+, Deno and edge runtimes.
 
 The package lives in `sdk/ts` and is published as `@gjovanovicst/auth-api-client` by the
-SDK release workflow (`sdk/ts/vX.Y.Z` tags). For local development:
+SDK release workflow (`sdk/ts/vX.Y.Z` tags). The 0.2.0 client targets server API v2.4.0.
+For local development:
 
 ```bash
 cd sdk/ts
@@ -15,7 +16,7 @@ npm ci
 npm run build          # dist/esm, dist/cjs, dist/types
 
 # in your app after the npm release:
-npm install @gjovanovicst/auth-api-client@0.1.0
+npm install @gjovanovicst/auth-api-client@0.2.0
 
 # or against this checkout:
 npm install ../../path/to/sdk/ts

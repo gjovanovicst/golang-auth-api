@@ -107,6 +107,9 @@ func main() {
 	viper.SetDefault("PORT", "8080")
 	viper.SetDefault("SHUTDOWN_TIMEOUT_SECONDS", 30)
 	viper.SetDefault("RATE_LIMIT_REDIS_FAILURE_MODE", "fallback")
+	viper.SetDefault("DB_POOL_BACKPRESSURE_MODE", "off")
+	viper.SetDefault("DB_POOL_BACKPRESSURE_THRESHOLD_PERCENT", 80)
+	viper.SetDefault("DB_POOL_BACKPRESSURE_RETRY_AFTER_SECONDS", 5)
 	viper.SetDefault("ACCESS_TOKEN_EXPIRATION_MINUTES", 15)
 	viper.SetDefault("REFRESH_TOKEN_EXPIRATION_HOURS", 720)
 	// OIDC provider configuration
@@ -516,6 +519,25 @@ func main() {
 
 	// Instrument all requests with Prometheus metrics
 	r.Use(health.PrometheusMiddleware())
+
+	// Optional database-pool backpressure guard. It is a no-op unless DB_MAX_OPEN_CONNS is
+	// set and the mode is reject; probes and metrics stay reachable while it rejects load.
+	dbBackpressure, err := middleware.ParseDBBackpressureConfig(
+		viper.GetString("DB_POOL_BACKPRESSURE_MODE"),
+		viper.GetInt("DB_POOL_BACKPRESSURE_THRESHOLD_PERCENT"),
+		viper.GetInt("DB_POOL_BACKPRESSURE_RETRY_AFTER_SECONDS"),
+	)
+	if err != nil {
+		log.Fatalf("Invalid DB pool backpressure configuration: %v", err)
+	}
+	sqlDB, sqlDBErr := database.DB.DB()
+	if sqlDBErr != nil {
+		log.Fatalf("Failed to access the database connection pool: %v", sqlDBErr)
+	}
+	r.Use(middleware.DBBackpressureMiddleware(sqlDB, dbBackpressure))
+	if dbBackpressure.Mode == middleware.DBBackpressureReject && sqlDB.Stats().MaxOpenConnections == 0 {
+		log.Printf("[database] DB_POOL_BACKPRESSURE_MODE=reject has no effect while DB_MAX_OPEN_CONNS is unlimited")
+	}
 
 	// Email provider webhooks (bounce/complaint ingestion). These are authenticated by
 	// the provider's own signature or credentials; the application id is in the path, so

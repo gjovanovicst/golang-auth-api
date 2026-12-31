@@ -13,8 +13,9 @@ Auth API **v2.2.0** (including the v2.1.1 webhook security patch).
 | Python | `0.1.0` | v2.2.0 | `gj-auth-api-client` (`gj_auth_api`) | `sdk/python/v0.1.0` |
 
 The `0.2.0` source line adds the Tier C magic-link request/verify and passkey-management
-rows below. Those methods are present on `main` and will be published in the SDK 0.2.0
-packages; the published 0.1.0 packages do not contain them.
+rows below, and the Python async client (`gj_auth_api.asyncio.AsyncAuthClient`). Those
+methods are present on `main` and will be published in the SDK 0.2.0 packages; the
+published 0.1.0 packages do not contain them.
 
 SDK versions are independent of server versions. A server release does not implicitly
 publish a client; each SDK release names the server API it targets. See

@@ -12,6 +12,7 @@ _No changes yet._
 ## [2.4.0] - 2026-12-31
 
 ### Added
+- **Async Python client ([#206](https://github.com/gjovanovicst/golang-auth-api/issues/206))** — additive `gj_auth_api.asyncio.AsyncAuthClient` using `httpx.AsyncClient`, the full I/O method surface, shared models/errors/OIDC helpers, coalesced concurrent refresh and asyncio tests; synchronous `AuthClient` remains unchanged.
 - **SDK 0.2 magic-link and passkey management parity ([#205](https://github.com/gjovanovicst/golang-auth-api/issues/205))** — Go/TypeScript/Python `requestMagicLink`/`verifyMagicLink` and passkey list/rename/delete methods, typed passkey models, unit tests, parity manifest entries, live-contract passkey list + magic-link verify tokens, and SDK guide/matrix updates.
 - **Database pool saturation and backpressure ([#197](https://github.com/gjovanovicst/golang-auth-api/issues/197))** — optional `DB_POOL_BACKPRESSURE_MODE=reject` returns `503` + `Retry-After` at a configurable percentage of `DB_MAX_OPEN_CONNS`, with `db_pool_backpressure_rejections_total` and `db_connections_max` metrics; probes, health and metrics endpoints remain reachable, invalid settings fail startup, and default `off` preserves existing behavior.
 - **Capacity, SLO and incident recovery runbooks ([#193](https://github.com/gjovanovicst/golang-auth-api/issues/193))** — capacity model/worksheet, baseline SLOs and Prometheus alert starting points for API/DB/Redis/webhooks, dependency recovery procedures, and release/upgrade reliability gates; linked from the operations runbook and release-process checklist.

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "gj-auth-api-client"
 version = "0.1.0"
-description = "Python client for the Auth API: auth flows, OIDC, SSO, self-service, 2FA, activity logs and webhooks."
+description = "Python client for the Auth API: sync/async auth flows, OIDC, SSO, self-service, 2FA, activity logs and webhooks."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -27,6 +27,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "pytest>=8",
+  "pytest-asyncio>=0.23",
   "build>=1",
 ]
 

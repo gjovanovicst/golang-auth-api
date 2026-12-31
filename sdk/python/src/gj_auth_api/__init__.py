@@ -1,5 +1,6 @@
 """Python client for the Auth API."""
 
+from .asyncio import AsyncAuthClient
 from .client import AuthClient
 from .errors import ApiError
 from .idtoken import IDTokenClaims, IdTokenError
@@ -41,6 +42,7 @@ __all__ = [
     "ActivityLogExportResult",
     "ActivityLogPage",
     "ApiError",
+    "AsyncAuthClient",
     "AuthClient",
     "AuthorizationRequest",
     "BackupEmailStatus",

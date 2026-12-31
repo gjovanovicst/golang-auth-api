@@ -13,8 +13,9 @@ Auth API **v2.2.0** (including the v2.1.1 webhook security patch).
 | Python | `0.1.0` | v2.2.0 | `gj-auth-api-client` (`gj_auth_api`) | `sdk/python/v0.1.0` |
 
 The `0.2.0` source line adds the Tier C magic-link request/verify and passkey-management
-rows below, and the Python async client (`gj_auth_api.asyncio.AsyncAuthClient`). Those
-methods are present on `main` and will be published in the SDK 0.2.0 packages; the
+rows below, the Python async client (`gj_auth_api.asyncio.AsyncAuthClient`), and the
+backend-only Go admin client (`github.com/gjovanovicst/golang-auth-api/sdk/go/authadmin`).
+Those methods are present on `main` and will be published in the SDK 0.2.0 packages; the
 published 0.1.0 packages do not contain them.
 
 SDK versions are independent of server versions. A server release does not implicitly
@@ -42,7 +43,8 @@ Legend: ✅ implemented and tested; `—` intentionally out of scope for that ru
 | C | Passkey login, passkey 2FA and passkey registration ceremonies | — | ✅ | — |
 | C | Magic-link request/verify | ✅ | ✅ | ✅ |
 | C | Passkey list/rename/delete management | ✅ | ✅ | ✅ |
-| D | Admin API, SCIM, organisation AI operations | — | — | — |
+| D | Admin API/SCIM backend client (`sdk/go/authadmin`) | ✅ (backend-only) | — | — |
+| D | Organisation AI operations | — | — | — |
 
 Tier C is browser-bound: `navigator.credentials` and browser cookies cannot be replaced by
 a server-side SDK call. The TypeScript helpers convert base64url JSON to `ArrayBuffer`
@@ -54,6 +56,7 @@ there is no URL helper; the 0.2.0 SDKs add the request/verify methods. Passkey m
 a plain authenticated API surface available in the 0.2.0 SDKs; only the WebAuthn
 registration/login ceremonies remain browser-only (TypeScript helpers). Admin, SCIM and
 organisation AI credentials remain intentionally excluded from all public browser SDKs.
+The backend-only Go admin/SCIM client is documented in [Go admin client](19-admin-go-sdk.md).
 
 ## Versioning and support policy
 
@@ -76,7 +79,7 @@ organisation AI credentials remain intentionally excluded from all public browse
 | TypeScript SDK checks | `make ts-check` |
 | Python SDK unit tests | `make python-sdk-check` |
 | Go/TS method parity manifest | `make sdk-parity` |
-| Shared live contract (Go + TS + Python) | `make contract-fixture && make sdk-contract` |
+| Shared live contract (Go + TS + Python + Go admin) | `make contract-fixture && make sdk-contract` |
 | Server docs | `python scripts/build_user_docs.py` + linkcheck |
 
 The CI jobs are `Go SDK`, `TypeScript SDK`, `Python SDK`, `SDK Contract` and the normal

@@ -16,7 +16,7 @@
 
 <div class="alert alert-info border-0 small" role="alert">
     <i class="bi bi-info-circle me-1"></i>
-    Configure DNS-verified email domains, OIDC/SAML providers and the local-password SSO policy for the
+    Configure DNS-verified email domains, OIDC/SAML providers, SSO login branding and the local-password SSO policy for the
     active organization. Only organization owners and super-admins can change these settings; changes are
     audited. Client secrets and SAML metadata are write-only and never shown after saving. The admin GUI
     login (password + 2FA) remains a local break-glass path if the IdP or SSO policy locks users out.
@@ -51,6 +51,20 @@
                     <div class="text-center py-4 text-muted small">Loading policy...</div>
                 </div>
             </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mt-3">
+    <div class="card-header bg-body-tertiary">
+        <i class="bi bi-palette me-2"></i>SSO login branding
+    </div>
+    <div class="card-body">
+        <div id="sso-branding-panel"
+             hx-get="/gui/sso/branding"
+             hx-trigger="load"
+             hx-swap="innerHTML">
+            <div class="text-center py-3 text-muted small">Loading branding...</div>
         </div>
     </div>
 </div>

@@ -231,6 +231,7 @@ func MigrateDatabase() {
 		&models.SAMLIdPConfig{},           // App-scoped SAML 2.0 IdP configuration (v2.6)
 		&models.SAMLServiceProvider{},     // App-scoped SAML service-provider registrations (v2.6)
 		&models.AdminExternalIdentity{},   // Admin GUI SSO links to organisation providers (v2.6)
+		&models.OrganizationSSOBranding{}, // Per-organisation SSO login branding (v2.6)
 		&models.TrustedDevice{},           // Trusted device tokens for 2FA bypass
 		&models.SessionGroup{},            // SSO session groups (cross-app shared auth)
 		&models.SessionGroupApp{},         // Join table: app membership in a session group

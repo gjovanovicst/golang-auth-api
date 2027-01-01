@@ -31,6 +31,35 @@ func TestAdminSSOTemplates(t *testing.T) {
 		}
 	}
 
+	brandedLogin := renderTemplateForTest(t, "admin_sso_login", map[string]interface{}{
+		"Theme":    "light",
+		"Email":    "",
+		"Redirect": "/gui/",
+		"Error":    "",
+		"Providers": []map[string]interface{}{
+			{"ID": "provider-1", "Name": "Corp IdP", "Kind": "oidc"},
+		},
+		"Branding": map[string]interface{}{
+			"DisplayName":    "Acme <script>alert(1)</script>",
+			"LogoURL":        "https://cdn.example.test/logo.png",
+			"PrimaryColor":   "#4f46e5",
+			"SecondaryColor": "#0ea5e9",
+		},
+	})
+	for _, want := range []string{
+		"Acme &lt;script&gt;alert(1)&lt;/script&gt;",
+		"https://cdn.example.test/logo.png",
+		"--sso-primary: #4f46e5",
+		"--sso-secondary: #0ea5e9",
+	} {
+		if !strings.Contains(brandedLogin, want) {
+			t.Fatalf("branded admin SSO login page is missing %q", want)
+		}
+	}
+	if strings.Contains(brandedLogin, "<script>alert(1)</script>") {
+		t.Fatal("branded admin SSO login page rendered raw script markup")
+	}
+
 	account := renderTemplateForTest(t, "my_account", map[string]interface{}{
 		"Theme":      "light",
 		"CSRFToken":  "csrf-token",

@@ -1,0 +1,61 @@
+{{define "sso_branding"}}
+{{if .Success}}
+<div class="alert alert-success py-2 small mb-3">{{.Success}}</div>
+{{end}}
+{{if .Error}}
+<div class="alert alert-danger py-2 small mb-3">{{.Error}}</div>
+{{end}}
+
+<form hx-put="/gui/sso/branding"
+      hx-target="#sso-branding-panel"
+      hx-swap="innerHTML">
+    <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label for="ssoBrandingDisplayName" class="form-label small text-muted">Display name</label>
+            <input type="text" class="form-control form-control-sm" id="ssoBrandingDisplayName"
+                   name="display_name" value="{{.Branding.DisplayName}}" maxlength="100"
+                   placeholder="{{.Branding.OrganizationName}}" autocomplete="off">
+            <div class="form-text">Leave empty to show the organisation name ({{.Branding.OrganizationName}}).</div>
+        </div>
+        <div class="col-md-6">
+            <label for="ssoBrandingLogoURL" class="form-label small text-muted">Logo URL</label>
+            <input type="url" class="form-control form-control-sm" id="ssoBrandingLogoURL"
+                   name="logo_url" value="{{.Branding.LogoURL}}" maxlength="2048"
+                   placeholder="https://cdn.example.com/logo.png" autocomplete="off">
+            <div class="form-text">HTTPS public image URL; no HTML or data URLs.</div>
+        </div>
+        <div class="col-md-3">
+            <label for="ssoBrandingPrimary" class="form-label small text-muted">Primary colour</label>
+            <input type="text" class="form-control form-control-sm" id="ssoBrandingPrimary"
+                   name="primary_color" value="{{.Branding.PrimaryColor}}" maxlength="7"
+                   placeholder="#4f46e5" pattern="#[0-9A-Fa-f]{3}([0-9A-Fa-f]{3})?" autocomplete="off">
+        </div>
+        <div class="col-md-3">
+            <label for="ssoBrandingSecondary" class="form-label small text-muted">Secondary colour</label>
+            <input type="text" class="form-control form-control-sm" id="ssoBrandingSecondary"
+                   name="secondary_color" value="{{.Branding.SecondaryColor}}" maxlength="7"
+                   placeholder="#0ea5e9" pattern="#[0-9A-Fa-f]{3}([0-9A-Fa-f]{3})?" autocomplete="off">
+        </div>
+        <div class="col-md-6 d-flex align-items-end justify-content-end gap-2">
+            {{if .Branding.HasBranding}}
+            <button type="button" class="btn btn-outline-danger btn-sm"
+                    hx-delete="/gui/sso/branding"
+                    hx-target="#sso-branding-panel"
+                    hx-swap="innerHTML"
+                    hx-confirm="Remove custom SSO branding? The organisation name and deployment theme will apply.">
+                <i class="bi bi-trash me-1"></i>Remove branding
+            </button>
+            {{end}}
+            <button type="submit" class="btn btn-primary btn-sm">
+                <i class="bi bi-check-lg me-1"></i>Save branding
+            </button>
+        </div>
+    </div>
+</form>
+
+<div class="small text-muted mt-3">
+    Effective display name: <strong>{{.Branding.EffectiveDisplayName}}</strong>.
+    Colours must be <code>#RGB</code> or <code>#RRGGBB</code>; empty values use the deployment theme.
+</div>
+{{end}}

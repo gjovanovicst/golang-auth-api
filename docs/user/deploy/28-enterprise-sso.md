@@ -13,7 +13,8 @@ remains in the v2.1 milestone. The section below describes the available OIDC AP
 2. The organisation configures an upstream OIDC provider (issuer/discovery URL, client id,
    write-only client secret, scopes, allowed verified email domains and optional JIT/team).
 3. The application login page asks the API which providers are enabled and shows a
-   **Sign in with ...** button.
+   **Sign in with ...** button, including the organisation's safe SSO branding when
+   configured. See [SSO login branding](38-sso-login-branding.md).
 4. `/auth/sso/{app_id}/{provider_id}/start` redirects to the IdP with state, nonce and PKCE.
 5. The callback validates the state, exchanges the code, verifies the ID token and resolves
    or JIT-provisions the organisation identity.
@@ -72,7 +73,7 @@ discovery/JWKS validation passes.
 ## Application login flow
 
 ```text
-GET  /auth/sso/{app_id}/providers                  # enabled provider id/name/kind only
+GET  /auth/sso/{app_id}/providers                  # enabled provider id/name/kind + safe org branding
 GET  /auth/sso/{app_id}/{provider_id}/start?redirect_uri=...
 GET  /auth/sso/oidc/callback?state=...&code=...    # IdP redirect; API redirects to frontend
      -> <redirect_uri>?sso_code=<short-lived-code>

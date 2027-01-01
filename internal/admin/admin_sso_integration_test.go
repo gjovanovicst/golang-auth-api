@@ -65,6 +65,7 @@ func setupAdminSSOIntegration(t *testing.T) (*gorm.DB, *GUIHandler, *models.Orga
 		&models.AdminOrgMembership{},
 		&models.OrganizationDomain{},
 		&models.OrganizationSSOProvider{},
+		&models.OrganizationSSOBranding{},
 		&models.AdminExternalIdentity{},
 	); err != nil {
 		t.Fatal(err)

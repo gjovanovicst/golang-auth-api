@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Organization SSO - Auth API Admin</title>
+    <title>{{if .Branding.DisplayName}}{{.Branding.DisplayName}} — {{end}}Organization SSO - Auth API Admin</title>
     <script>
         (function () {
             try {
@@ -37,6 +37,18 @@
             width: 100%;
             max-width: 460px;
         }
+        .login-card .card {
+            border-top: 4px solid var(--sso-primary, var(--bs-primary));
+        }
+        .btn-primary {
+            background-color: var(--sso-primary, var(--bs-primary));
+            border-color: var(--sso-primary, var(--bs-primary));
+        }
+        .brand-logo {
+            max-width: 240px;
+            max-height: 72px;
+            object-fit: contain;
+        }
         .divider {
             display: flex;
             align-items: center;
@@ -50,16 +62,20 @@
         }
         .divider span {
             padding: 0 0.75rem;
-            color: var(--bs-secondary-color);
+            color: var(--sso-secondary, var(--bs-secondary-color));
             font-size: 0.85rem;
         }
     </style>
 </head>
-<body>
+<body style="{{if .Branding.PrimaryColor}}--sso-primary: {{.Branding.PrimaryColor}};{{end}}{{if .Branding.SecondaryColor}}--sso-secondary: {{.Branding.SecondaryColor}};{{end}}">
     <div class="login-card">
         <div class="text-center mb-4">
-            <i class="bi bi-buildings text-primary" style="font-size: 3rem;"></i>
-            <h3 class="mt-2 fw-bold">Auth API</h3>
+            {{if .Branding.LogoURL}}
+            <img src="{{.Branding.LogoURL}}" alt="{{if .Branding.DisplayName}}{{.Branding.DisplayName}}{{else}}Auth API{{end}}" class="brand-logo mb-2" loading="lazy">
+            {{else}}
+            <i class="bi bi-buildings" style="font-size: 3rem; color: var(--sso-primary, var(--bs-primary));"></i>
+            {{end}}
+            <h3 class="mt-2 fw-bold">{{if .Branding.DisplayName}}{{.Branding.DisplayName}}{{else}}Auth API{{end}}</h3>
             <p class="text-muted">Organization SSO</p>
         </div>
 

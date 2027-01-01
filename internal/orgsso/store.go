@@ -7,6 +7,7 @@ import (
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // Store is the persistence seam for organisation SSO configuration. The GORM
@@ -37,6 +38,11 @@ type Store interface {
 	ListPolicies(organizationID uuid.UUID) ([]models.OrganizationSSOPolicy, error)
 	UpsertPolicy(policy *models.OrganizationSSOPolicy) error
 	DeletePolicy(organizationID, policyID uuid.UUID) error
+
+	GetBranding(organizationID uuid.UUID) (*models.OrganizationSSOBranding, error)
+	UpsertBranding(branding *models.OrganizationSSOBranding) error
+	DeleteBranding(organizationID uuid.UUID) error
+	OrganizationName(organizationID uuid.UUID) (string, error)
 
 	TeamBelongsToOrganization(organizationID, teamID uuid.UUID) (bool, error)
 }
@@ -106,18 +112,18 @@ func (s *GormStore) IsVerifiedDomain(organizationID uuid.UUID, domain string) (b
 }
 
 func (s *GormStore) OrganizationIDForVerifiedDomain(domain string) (uuid.UUID, error) {
-	var organizationID uuid.UUID
+	var organizationIDStr string
 	err := s.DB.Model(&models.OrganizationDomain{}).
 		Where("domain = ? AND verified_at IS NOT NULL", domain).
 		Select("organization_id").
-		Scan(&organizationID).Error
+		Scan(&organizationIDStr).Error
 	if err != nil {
 		return uuid.Nil, err
 	}
-	if organizationID == uuid.Nil {
+	if organizationIDStr == "" {
 		return uuid.Nil, gorm.ErrRecordNotFound
 	}
-	return organizationID, nil
+	return uuid.Parse(organizationIDStr)
 }
 
 func (s *GormStore) ListProviders(organizationID uuid.UUID) ([]models.OrganizationSSOProvider, error) {
@@ -255,4 +261,41 @@ func (s *GormStore) TeamBelongsToOrganization(organizationID, teamID uuid.UUID) 
 	err := s.DB.Model(&models.Team{}).
 		Where("id = ? AND organization_id = ?", teamID, organizationID).Count(&count).Error
 	return count > 0, err
+}
+
+func (s *GormStore) GetBranding(organizationID uuid.UUID) (*models.OrganizationSSOBranding, error) {
+	var branding models.OrganizationSSOBranding
+	err := s.DB.Where("organization_id = ?", organizationID).First(&branding).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &branding, nil
+}
+
+func (s *GormStore) UpsertBranding(branding *models.OrganizationSSOBranding) error {
+	return s.DB.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "organization_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"display_name", "logo_url", "primary_color", "secondary_color", "updated_at"}),
+	}).Create(branding).Error
+}
+
+func (s *GormStore) DeleteBranding(organizationID uuid.UUID) error {
+	return s.DB.Where("organization_id = ?", organizationID).
+		Delete(&models.OrganizationSSOBranding{}).Error
+}
+
+func (s *GormStore) OrganizationName(organizationID uuid.UUID) (string, error) {
+	var name string
+	if err := s.DB.Model(&models.Organization{}).
+		Where("id = ?", organizationID).
+		Pluck("name", &name).Error; err != nil {
+		return "", err
+	}
+	if name == "" {
+		return "", gorm.ErrRecordNotFound
+	}
+	return name, nil
 }

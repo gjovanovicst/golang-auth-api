@@ -324,7 +324,9 @@ badge; the active tab is remembered per application, and field names/save behavi
 unchanged.
 
 - **Branding** — logo URL, display name, primary/secondary colour and theme. Exposed
-  publicly via `GET /app-config/:app_id` and applied to the hosted OIDC pages.
+  publicly via `GET /app-config/:app_id` and applied to the hosted OIDC pages. Organisation
+  SSO login surfaces use separate organisation-scoped branding; see
+  [SSO login branding](38-sso-login-branding.md).
 - **Password policy** — minimum/maximum length, character classes, history count, maximum
   age. Enforced on registration, reset and change.
 - **2FA policy** — master switch, required-for-all, allowed methods (TOTP, email, SMS,

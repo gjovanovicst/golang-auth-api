@@ -86,3 +86,19 @@ type OrganizationSSOPolicy struct {
 
 // TableName overrides the default table name.
 func (OrganizationSSOPolicy) TableName() string { return "organization_sso_policies" }
+
+// OrganizationSSOBranding stores optional, non-authoritative branding for an
+// organisation's SSO login surface. Empty fields fall back to the organisation name and
+// deployment theme. Exactly one row may exist per organisation.
+type OrganizationSSOBranding struct {
+	OrganizationID uuid.UUID `gorm:"type:uuid;primaryKey" json:"organization_id"`
+	DisplayName    string    `gorm:"type:varchar(100);not null;default:''" json:"display_name"`
+	LogoURL        string    `gorm:"type:text;not null;default:''" json:"logo_url"`
+	PrimaryColor   string    `gorm:"type:varchar(9);not null;default:''" json:"primary_color"`
+	SecondaryColor string    `gorm:"type:varchar(9);not null;default:''" json:"secondary_color"`
+	CreatedAt      time.Time `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt      time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+// TableName overrides the default table name.
+func (OrganizationSSOBranding) TableName() string { return "organization_sso_branding" }

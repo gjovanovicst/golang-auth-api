@@ -108,6 +108,31 @@ func ssoProviderResponse(provider models.OrganizationSSOProvider, service *orgss
 	return response
 }
 
+func ssoBrandingResponse(organization *models.Organization, branding *models.OrganizationSSOBranding) dto.OrganizationSSOBrandingResponse {
+	response := dto.OrganizationSSOBrandingResponse{
+		OrganizationID:       organization.ID.String(),
+		OrganizationName:     organization.Name,
+		EffectiveDisplayName: organization.Name,
+	}
+	if branding == nil {
+		return response
+	}
+	response.DisplayName = branding.DisplayName
+	response.LogoURL = branding.LogoURL
+	response.PrimaryColor = branding.PrimaryColor
+	response.SecondaryColor = branding.SecondaryColor
+	response.HasBranding = branding.DisplayName != "" || branding.LogoURL != "" ||
+		branding.PrimaryColor != "" || branding.SecondaryColor != ""
+	if branding.DisplayName != "" {
+		response.EffectiveDisplayName = branding.DisplayName
+	}
+	if !branding.UpdatedAt.IsZero() {
+		updatedAt := branding.UpdatedAt
+		response.UpdatedAt = &updatedAt
+	}
+	return response
+}
+
 func oidcInputFromRequest(req dto.CreateOIDCProviderRequest) (orgsso.OIDCProviderInput, error) {
 	var defaultTeam *uuid.UUID
 	if value := strings.TrimSpace(req.DefaultTeamID); value != "" {
@@ -705,4 +730,85 @@ func (h *Handler) TestOrganizationSSOProvider(c *gin.Context) {
 		JWKSURI:               result.JWKSURI,
 		JWKSCount:             result.JWKSCount,
 	})
+}
+
+// GetOrganizationSSOBranding returns stored and effective SSO branding for an organisation.
+// @Summary Get organisation SSO branding
+// @Tags Admin
+// @Produce json
+// @Param id path string true "Organization ID"
+// @Success 200 {object} dto.OrganizationSSOBrandingResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/organizations/{id}/sso-branding [get]
+func (h *Handler) GetOrganizationSSOBranding(c *gin.Context) {
+	organization, ok := h.ssoOrganization(c)
+	if !ok {
+		return
+	}
+	branding, err := h.SSOService.GetBranding(organization.ID)
+	if err != nil {
+		writeSSOError(c, err, "Failed to load SSO branding")
+		return
+	}
+	c.JSON(http.StatusOK, ssoBrandingResponse(organization, branding))
+}
+
+// UpdateOrganizationSSOBranding validates and replaces the organisation's SSO branding.
+// Empty optional fields fall back to the organisation name/deployment theme.
+// @Summary Update organisation SSO branding
+// @Tags Admin
+// @Accept json
+// @Produce json
+// @Param id path string true "Organization ID"
+// @Param request body dto.SetOrganizationSSOBrandingRequest true "SSO branding"
+// @Success 200 {object} dto.OrganizationSSOBrandingResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/organizations/{id}/sso-branding [put]
+func (h *Handler) UpdateOrganizationSSOBranding(c *gin.Context) {
+	organization, ok := h.ssoOrganization(c)
+	if !ok {
+		return
+	}
+	var req dto.SetOrganizationSSOBrandingRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid request body"})
+		return
+	}
+	branding, err := h.SSOService.SetBranding(organization.ID, orgsso.BrandingInput{
+		DisplayName:    req.DisplayName,
+		LogoURL:        req.LogoURL,
+		PrimaryColor:   req.PrimaryColor,
+		SecondaryColor: req.SecondaryColor,
+	})
+	if err != nil {
+		writeSSOError(c, err, "Failed to update SSO branding")
+		return
+	}
+	c.JSON(http.StatusOK, ssoBrandingResponse(organization, branding))
+}
+
+// DeleteOrganizationSSOBranding removes custom SSO branding and restores the fallback.
+// @Summary Delete organisation SSO branding
+// @Tags Admin
+// @Produce json
+// @Param id path string true "Organization ID"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Security AdminApiKey
+// @Router /admin/organizations/{id}/sso-branding [delete]
+func (h *Handler) DeleteOrganizationSSOBranding(c *gin.Context) {
+	organization, ok := h.ssoOrganization(c)
+	if !ok {
+		return
+	}
+	if err := h.SSOService.DeleteBranding(organization.ID); err != nil {
+		writeSSOError(c, err, "Failed to delete SSO branding")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Organization SSO branding deleted"})
 }

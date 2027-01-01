@@ -126,6 +126,43 @@ type OrganizationSSOProviderResponse struct {
 	UpdatedAt              time.Time `json:"updated_at"`
 }
 
+// SetOrganizationSSOBrandingRequest configures the optional branding shown on SSO login
+// surfaces. Empty optional fields fall back to the organisation name and deployment theme.
+type SetOrganizationSSOBrandingRequest struct {
+	DisplayName    string `json:"display_name,omitempty" example:"Acme SSO"`
+	LogoURL        string `json:"logo_url,omitempty" example:"https://cdn.example.com/logo.png"`
+	PrimaryColor   string `json:"primary_color,omitempty" example:"#4f46e5"`
+	SecondaryColor string `json:"secondary_color,omitempty" example:"#0ea5e9"`
+}
+
+// OrganizationSSOBrandingResponse describes stored branding and its effective fallback.
+type OrganizationSSOBrandingResponse struct {
+	OrganizationID       string     `json:"organization_id"`
+	OrganizationName     string     `json:"organization_name"`
+	DisplayName          string     `json:"display_name"`
+	EffectiveDisplayName string     `json:"effective_display_name"`
+	LogoURL              string     `json:"logo_url,omitempty"`
+	PrimaryColor         string     `json:"primary_color,omitempty"`
+	SecondaryColor       string     `json:"secondary_color,omitempty"`
+	HasBranding          bool       `json:"has_branding"`
+	UpdatedAt            *time.Time `json:"updated_at,omitempty"`
+}
+
+// PublicSSOBrandingResponse is the safe branding exposed to the public SSO login surface.
+type PublicSSOBrandingResponse struct {
+	DisplayName    string `json:"display_name"`
+	LogoURL        string `json:"logo_url,omitempty"`
+	PrimaryColor   string `json:"primary_color,omitempty"`
+	SecondaryColor string `json:"secondary_color,omitempty"`
+}
+
+// PublicSSOProvidersResponse is the public provider discovery payload for an application.
+type PublicSSOProvidersResponse struct {
+	Providers   []PublicSSOProviderResponse `json:"providers"`
+	SSORequired bool                        `json:"sso_required"`
+	Branding    PublicSSOBrandingResponse   `json:"branding"`
+}
+
 // PublicSSOProviderResponse is the minimal provider information exposed to an app login
 // page. It intentionally contains no issuer, client id, secret, certificate or domain.
 type PublicSSOProviderResponse struct {

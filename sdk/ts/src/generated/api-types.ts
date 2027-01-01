@@ -692,6 +692,18 @@ export interface OrganizationResponse {
 	"updated_at"?: string;
 }
 
+export interface OrganizationSSOBrandingResponse {
+	"display_name"?: string;
+	"effective_display_name"?: string;
+	"has_branding"?: boolean;
+	"logo_url"?: string;
+	"organization_id"?: string;
+	"organization_name"?: string;
+	"primary_color"?: string;
+	"secondary_color"?: string;
+	"updated_at"?: string;
+}
+
 export interface OrganizationSSOPolicyResponse {
 	"app_id"?: string;
 	"created_at"?: string;
@@ -882,6 +894,25 @@ export interface ProfileExportTwoFA {
 	"trusted_device_count"?: number;
 }
 
+export interface PublicSSOBrandingResponse {
+	"display_name"?: string;
+	"logo_url"?: string;
+	"primary_color"?: string;
+	"secondary_color"?: string;
+}
+
+export interface PublicSSOProviderResponse {
+	"id"?: string;
+	"kind"?: string;
+	"name"?: string;
+}
+
+export interface PublicSSOProvidersResponse {
+	"branding"?: PublicSSOBrandingResponse;
+	"providers"?: PublicSSOProviderResponse[];
+	"sso_required"?: boolean;
+}
+
 export interface RefreshTokenRequest {
 	"refresh_token": string;
 }
@@ -1003,6 +1034,13 @@ export interface SetOrganizationAISettingsRequest {
 	"temperature"?: number;
 	"timeout_seconds"?: number;
 	"warning_threshold_percent"?: number;
+}
+
+export interface SetOrganizationSSOBrandingRequest {
+	"display_name"?: string;
+	"logo_url"?: string;
+	"primary_color"?: string;
+	"secondary_color"?: string;
 }
 
 export interface SetOrganizationSSOPolicyRequest {

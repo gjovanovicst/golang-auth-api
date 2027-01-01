@@ -12,6 +12,7 @@ import (
 	"github.com/crewjam/saml"
 	"github.com/gin-gonic/gin"
 	authlog "github.com/gjovanovicst/auth_api/internal/log"
+	redisstore "github.com/gjovanovicst/auth_api/internal/redis"
 	"github.com/gjovanovicst/auth_api/internal/util"
 	"github.com/gjovanovicst/auth_api/pkg/dto"
 	"github.com/gjovanovicst/auth_api/pkg/models"
@@ -22,6 +23,21 @@ import (
 const samlAuditRecordedKey = "saml_audit_recorded"
 
 var errSAMLLoginTransaction = errors.New("saml login transaction is invalid or expired")
+
+// reasonStateUnavailable is the audit reason for requests refused because the shared Redis
+// state/replay store could not answer.
+const reasonStateUnavailable = "state_store_unavailable"
+
+func isStateUnavailable(err error) bool {
+	return errors.Is(err, redisstore.ErrStateUnavailable)
+}
+
+func samlFailureReason(err error, fallback string) string {
+	if isStateUnavailable(err) {
+		return reasonStateUnavailable
+	}
+	return fallback
+}
 
 type loginSessionProvider struct {
 	handler    *Handler
@@ -36,7 +52,10 @@ func (p *loginSessionProvider) GetSession(w http.ResponseWriter, r *http.Request
 	}
 	if err := p.handler.startSAMLLogin(w, r, p.appID, req); err != nil {
 		if p.ginContext != nil {
-			p.handler.recordSSO(p.ginContext, p.appID, uuid.Nil, false, "login_start", nil)
+			p.handler.recordSSO(p.ginContext, p.appID, uuid.Nil, false, samlFailureReason(err, "login_start"), nil)
+		}
+		if isStateUnavailable(err) {
+			w.Header().Set("Retry-After", redisstore.StateRetryAfterSeconds)
 		}
 		http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
 	}
@@ -74,6 +93,7 @@ func (p *staticSAMLSessionProvider) GetSession(w http.ResponseWriter, _ *http.Re
 // @Param RelayState query string false "SP RelayState"
 // @Success 302 "Redirect to the SAML login page"
 // @Failure 400 {object} dto.ErrorResponse
+// @Failure 503 {string} string "Shared state store unavailable; retry after Retry-After"
 // @Router /saml/idp/{app_id}/sso [get]
 // @Router /saml/idp/{app_id}/sso [post]
 func (h *Handler) SSO(c *gin.Context) {
@@ -104,7 +124,11 @@ func (h *Handler) SSO(c *gin.Context) {
 	idp.SessionProvider = &loginSessionProvider{handler: h, appID: appID, ginContext: c}
 	idp.ReplayCache = h.ReplayCache
 	idp.OnError = func(w http.ResponseWriter, r *http.Request, status int, handlerErr error) {
-		h.recordSSO(c, appID, uuid.Nil, false, "authn_request", map[string]interface{}{"status": status})
+		if isStateUnavailable(handlerErr) {
+			status = http.StatusServiceUnavailable
+			w.Header().Set("Retry-After", redisstore.StateRetryAfterSeconds)
+		}
+		h.recordSSO(c, appID, uuid.Nil, false, samlFailureReason(handlerErr, "authn_request"), map[string]interface{}{"status": status})
 		idp.DefaultOnError(w, r, status, handlerErr)
 	}
 	idp.ServeSSO(c.Writer, c.Request)
@@ -119,6 +143,7 @@ func (h *Handler) SSO(c *gin.Context) {
 // @Param state query string true "Browser-bound SAML login transaction state"
 // @Success 200 {string} string "SAML login page HTML"
 // @Failure 400 {object} dto.ErrorResponse
+// @Failure 503 {string} string "Shared state store unavailable; retry after Retry-After"
 // @Router /saml/idp/{app_id}/login [get]
 func (h *Handler) LoginPage(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("app_id"))
@@ -142,6 +167,7 @@ func (h *Handler) LoginPage(c *gin.Context) {
 	}
 	payload, err := h.State.GetLogin(state)
 	if err != nil {
+		c.Header("Retry-After", redisstore.StateRetryAfterSeconds)
 		h.renderSAMLError(c, http.StatusServiceUnavailable, "Sign-in is unavailable. Return to the application and try again.")
 		return
 	}
@@ -205,6 +231,7 @@ func (h *Handler) LoginPage(c *gin.Context) {
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 401 {object} dto.ErrorResponse
 // @Failure 403 {object} dto.ErrorResponse
+// @Failure 503 {string} string "Shared state store unavailable; retry after Retry-After"
 // @Router /saml/idp/{app_id}/sso/complete [post]
 func (h *Handler) CompleteSSO(c *gin.Context) {
 	appID, err := uuid.Parse(c.Param("app_id"))
@@ -240,7 +267,8 @@ func (h *Handler) CompleteSSO(c *gin.Context) {
 	}
 	payload, err := h.State.ConsumeLogin(req.State)
 	if err != nil {
-		h.failComplete(c, appID, userID, "state_store_unavailable", http.StatusServiceUnavailable, "")
+		c.Header("Retry-After", redisstore.StateRetryAfterSeconds)
+		h.failComplete(c, appID, userID, reasonStateUnavailable, http.StatusServiceUnavailable, "")
 		return
 	}
 	if payload == "" {
@@ -280,7 +308,11 @@ func (h *Handler) CompleteSSO(c *gin.Context) {
 	failed := false
 	idp.OnError = func(w http.ResponseWriter, r *http.Request, status int, handlerErr error) {
 		failed = true
-		h.recordSSO(c, appID, user.ID, false, "assertion_delivery", map[string]interface{}{
+		if isStateUnavailable(handlerErr) {
+			status = http.StatusServiceUnavailable
+			w.Header().Set("Retry-After", redisstore.StateRetryAfterSeconds)
+		}
+		h.recordSSO(c, appID, user.ID, false, samlFailureReason(handlerErr, "assertion_delivery"), map[string]interface{}{
 			"status":       status,
 			"sp_entity_id": transaction.SPEntityID,
 			"request_id":   transaction.RequestID,
@@ -337,6 +369,7 @@ func (h *Handler) CompleteAuditMiddleware() gin.HandlerFunc {
 // @Param SAMLRequest query string false "Compressed SAML LogoutRequest (HTTP-Redirect binding)"
 // @Success 302 "Redirect to the registered SP SLO endpoint"
 // @Failure 400 {object} dto.ErrorResponse
+// @Failure 503 {string} string "Shared state store unavailable; retry after Retry-After"
 // @Router /saml/idp/{app_id}/slo [get]
 // @Router /saml/idp/{app_id}/slo [post]
 func (h *Handler) SLO(c *gin.Context) {
@@ -372,6 +405,12 @@ func (h *Handler) SLO(c *gin.Context) {
 		return
 	}
 	if err := req.Validate(); err != nil {
+		if isStateUnavailable(err) {
+			h.recordSLO(c, appID, uuid.Nil, false, reasonStateUnavailable, nil)
+			c.Header("Retry-After", redisstore.StateRetryAfterSeconds)
+			h.renderSAMLError(c, http.StatusServiceUnavailable, "Single logout is unavailable. Return to the application and try again.")
+			return
+		}
 		h.recordSLO(c, appID, uuid.Nil, false, "logout_request_validation", nil)
 		http.Error(c.Writer, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 		return

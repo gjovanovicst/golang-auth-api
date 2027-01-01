@@ -9536,6 +9536,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       summary: Start organisation SSO login
       tags:
       - SSO
@@ -9591,6 +9597,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       summary: Exchange SSO code for tokens
       tags:
       - SSO
@@ -9618,6 +9630,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       summary: Organisation OIDC callback
       tags:
       - SSO
@@ -9638,6 +9656,12 @@ paths:
           description: Redirect to the frontend with sso_code
         "400":
           description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
           schema:
             additionalProperties:
               type: string
@@ -10983,6 +11007,10 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            type: string
       summary: SAML IdP login page
       tags:
       - SAML IdP
@@ -11035,6 +11063,10 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            type: string
       summary: SP-initiated SAML Single Logout
       tags:
       - SAML IdP
@@ -11062,6 +11094,10 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            type: string
       summary: SP-initiated SAML Single Logout
       tags:
       - SAML IdP
@@ -11094,6 +11130,10 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            type: string
       summary: Start SP-initiated SAML SSO
       tags:
       - SAML IdP
@@ -11125,6 +11165,10 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            type: string
       summary: Start SP-initiated SAML SSO
       tags:
       - SAML IdP
@@ -11166,6 +11210,10 @@ paths:
           description: Forbidden
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            type: string
       security:
       - BearerAuth: []
       summary: Complete SP-initiated SAML SSO

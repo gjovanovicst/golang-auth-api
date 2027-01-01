@@ -1,10 +1,12 @@
 package middleware
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gjovanovicst/auth_api/internal/redis"
 	"github.com/gjovanovicst/auth_api/web"
 )
 
@@ -34,6 +36,13 @@ func GUIAuthMiddleware(sessionValidator web.SessionValidator) gin.HandlerFunc {
 
 		// Validate session
 		account, err := sessionValidator.ValidateSession(sessionID)
+		if errors.Is(err, redis.ErrStateUnavailable) {
+			// The session may well be valid: keep the cookie and let the admin retry.
+			c.Header("Retry-After", redis.StateRetryAfterSeconds)
+			c.String(http.StatusServiceUnavailable, "The admin session store is temporarily unavailable. Please try again.")
+			c.Abort()
+			return
+		}
 		if err != nil {
 			// Clear invalid cookie
 			web.ClearSessionCookie(c)

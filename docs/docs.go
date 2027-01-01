@@ -9992,6 +9992,15 @@ const docTemplate = `{
                                 "type": "string"
                             }
                         }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
                     }
                 }
             }
@@ -10027,6 +10036,15 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -10101,6 +10119,15 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -10185,6 +10212,15 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -12194,6 +12230,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 }
             }
@@ -12270,6 +12312,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 }
             },
@@ -12308,6 +12356,12 @@ const docTemplate = `{
                         "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 }
@@ -12353,6 +12407,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 }
             },
@@ -12394,6 +12454,12 @@ const docTemplate = `{
                         "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 }
@@ -12458,6 +12524,12 @@ const docTemplate = `{
                         "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 }

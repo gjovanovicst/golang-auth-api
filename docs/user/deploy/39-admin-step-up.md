@@ -25,7 +25,9 @@ not use browser step-up.
 
 `GET /gui/step-up` and the enabled second-factor page are authenticated GUI routes. Both
 forms use the normal CSRF token and rate-limit protections. A Redis failure while checking
-or issuing the marker fails closed with a retryable `503`.
+or issuing the marker fails closed with a retryable `503`. The same applies to the admin
+session itself: during a Redis outage GUI requests return `503` and the session cookie is
+kept, so an admin who already stepped up can repeat the action once Redis recovers.
 
 ## Protected actions
 

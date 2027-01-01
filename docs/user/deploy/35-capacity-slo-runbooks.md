@@ -63,6 +63,8 @@ bounded (`method`, `path`, `status_code`, `limiter`, `outcome`, `reason`).
 | DB backpressure rejections | `increase(db_pool_backpressure_rejections_total[5m]) > 0` | The guard is shedding requests; confirm the pool cap, replica count and database health. |
 | Redis rate-limit errors | `rate(rate_limit_redis_errors_total[5m]) > 0` for 5m | Redis is unavailable/unhealthy; check fallback vs fail-closed metrics. |
 | Fail-closed rejections | `increase(rate_limit_fail_closed_rejections_total[5m]) > 0` | Auth traffic is being rejected because Redis is down under `fail_closed`. |
+| SSO/admin state store errors | `sum by (store) (increase(shared_state_errors_total[5m])) > 0` | Redis is failing; SSO/SAML sign-ins and admin GUI requests are refused with `503` until it recovers. |
+| SAML replay | `increase(shared_state_rejections_total{reason="replayed"}[15m]) > 0` | A SAML request or assertion was presented twice; check the SAML audit events. |
 | Webhook backlog | `webhook_pending_retries > 100` for 10m | Receivers are down/slow or workers need scaling. |
 | Webhook dead letters | `increase(webhook_dead_letters_total[15m]) > 0` | An event will not retry; investigate and replay from the GUI if appropriate. |
 | Claim contention | `rate(webhook_retry_claim_contention_total[15m]) > 0` | Due work exceeds the current claim batch/worker capacity. |

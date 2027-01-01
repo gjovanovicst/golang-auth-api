@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	redisstore "github.com/gjovanovicst/auth_api/internal/redis"
 	"github.com/gjovanovicst/auth_api/internal/util"
 	"github.com/gjovanovicst/auth_api/pkg/dto"
 	"github.com/google/uuid"
@@ -128,6 +129,7 @@ func (h *Handler) SAMLMetadata(c *gin.Context) {
 // @Param provider_id path string true "SAML provider ID"
 // @Success 302 "Redirect to the frontend with sso_code"
 // @Failure 400 {object} map[string]string
+// @Failure 503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router /auth/sso/saml/{provider_id}/acs [post]
 func (h *Handler) SAMLACS(c *gin.Context) {
 	providerUUID, parseErr := uuid.Parse(c.Param("provider_id"))
@@ -153,6 +155,10 @@ func (h *Handler) SAMLACS(c *gin.Context) {
 	browserNonce, _ := c.Cookie(orgSSOStateCookieName)
 	result, err := h.Login.CompleteSAML(c.Request.Context(), providerUUID,
 		relayState, browserNonce, c.Request)
+	if IsStateUnavailable(err) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		log.Printf("[sso] SAML ACS rejected: %v", err)
 		clearOrgSSOStateCookie(c)
@@ -171,6 +177,7 @@ func (h *Handler) SAMLACS(c *gin.Context) {
 // @Param redirect_uri query string false "Allow-listed frontend callback URL"
 // @Success 302 "Redirect to the upstream identity provider"
 // @Failure 400 {object} map[string]string
+// @Failure 503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router /auth/sso/{app_id}/{provider_id}/start [get]
 func (h *Handler) Start(c *gin.Context) {
 	appID, appErr := uuid.Parse(c.Param("app_id"))
@@ -184,6 +191,10 @@ func (h *Handler) Start(c *gin.Context) {
 		return
 	}
 	result, err := h.Login.Start(c.Request.Context(), appID, providerID, c.Query("redirect_uri"))
+	if IsStateUnavailable(err) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "SSO login could not be started"})
 		return
@@ -201,6 +212,7 @@ func (h *Handler) Start(c *gin.Context) {
 // @Param code query string true "Authorization code"
 // @Success 302 "Redirect to the frontend with sso_code"
 // @Failure 400 {object} map[string]string
+// @Failure 503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router /auth/sso/oidc/callback [get]
 func (h *Handler) OIDCCallback(c *gin.Context) {
 	state := c.Query("state")
@@ -220,6 +232,10 @@ func (h *Handler) OIDCCallback(c *gin.Context) {
 	}
 	browserNonce, _ := c.Cookie(orgSSOStateCookieName)
 	result, err := h.Login.Complete(c.Request.Context(), state, c.Query("code"), browserNonce)
+	if IsStateUnavailable(err) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		log.Printf("[sso] OIDC callback rejected: %v", err)
 		clearOrgSSOStateCookie(c)
@@ -241,6 +257,7 @@ type ssoExchangeRequest struct {
 // @Param request body map[string]string true "One-time sso_code"
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} map[string]string
+// @Failure 503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router /auth/sso/exchange [post]
 func (h *Handler) Exchange(c *gin.Context) {
 	if h.Login == nil {
@@ -255,6 +272,10 @@ func (h *Handler) Exchange(c *gin.Context) {
 	browserNonce, _ := c.Cookie(orgSSOStateCookieName)
 	result, err := h.Login.Exchange(c.Request.Context(), req.Code, browserNonce,
 		util.GetClientIP(c), c.Request.UserAgent())
+	if IsStateUnavailable(err) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "SSO exchange failed"})
 		return
@@ -264,6 +285,14 @@ func (h *Handler) Exchange(c *gin.Context) {
 		"access_token":  result.AccessToken,
 		"refresh_token": result.RefreshToken,
 	})
+}
+
+// respondStateUnavailable reports a shared-state outage as retryable. The browser-binding
+// cookie is kept: state that was not consumed yet is still valid once Redis answers, and
+// consumed state is refused by the store whatever the cookie says.
+func respondStateUnavailable(c *gin.Context) {
+	c.Header("Retry-After", redisstore.StateRetryAfterSeconds)
+	c.JSON(http.StatusServiceUnavailable, gin.H{"error": "SSO is temporarily unavailable. Please try again."})
 }
 
 func orgSSOStateCookieAttrs() (secure bool, sameSite http.SameSite) {

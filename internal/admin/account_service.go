@@ -6,6 +6,7 @@ import (
 	"encoding/base32"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"math/big"
@@ -148,6 +149,9 @@ func (s *AccountService) ValidateSession(sessionID string) (*models.AdminAccount
 	}
 
 	adminID, err := redis.GetAdminSession(sessionID)
+	if errors.Is(err, redis.ErrStateUnavailable) {
+		return nil, fmt.Errorf("session store: %w", err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("invalid or expired session")
 	}

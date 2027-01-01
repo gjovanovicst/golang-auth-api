@@ -9986,6 +9986,15 @@
                                 "type": "string"
                             }
                         }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
                     }
                 }
             }
@@ -10021,6 +10030,15 @@
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -10095,6 +10113,15 @@
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -10179,6 +10206,15 @@
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -12188,6 +12224,12 @@
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 }
             }
@@ -12264,6 +12306,12 @@
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 }
             },
@@ -12302,6 +12350,12 @@
                         "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 }
@@ -12347,6 +12401,12 @@
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 }
             },
@@ -12388,6 +12448,12 @@
                         "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 }
@@ -12452,6 +12518,12 @@
                         "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Shared state store unavailable; retry after Retry-After",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 }

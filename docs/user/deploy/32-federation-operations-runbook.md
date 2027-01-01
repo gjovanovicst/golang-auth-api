@@ -154,3 +154,44 @@ a verified domain/enabled provider. The public `/auth/sso/{app_id}/providers` an
 - SAML SP-signed AuthnRequests, encrypted assertions, SLO and IdP-initiated login are not
   implemented; do not promise them to IdP owners. For escalation, capture the failing
   flow's request id/time/provider id and the **Test** result (never a token/secret).
+
+## Redis state and replay protection in HA
+
+All API instances must use the **same Redis** (one instance or an HA pair, same `REDIS_DB`).
+The API does not start without Redis, and the state below has no process-local fallback:
+
+| State | Store label | When Redis does not answer |
+|---|---|---|
+| OIDC/SAML login state (app and admin GUI SSO) | `sso_login` | Start and callback return `503`; unconsumed state stays valid until its TTL |
+| One-time `sso_code` | `sso_exchange` | Exchange returns `503` |
+| SAML IdP login transaction | `saml_idp_login` | SSO start, login page and completion return `503` |
+| Assertion, signed AuthnRequest and LogoutRequest IDs | `saml_replay` | The message is refused with `503`; no assertion is accepted or released |
+| Admin GUI session | `admin_session` | GUI returns `503`; the session cookie is kept |
+| Step-up marker and pending 2FA step-up | `admin_step_up`, `admin_step_up_pending` | The sensitive action is refused with `503` |
+
+Every `503` above carries `Retry-After`. Each Redis operation is bounded to about three
+seconds. Repeating the request works when the state had not been consumed yet; if Redis
+failed after the state was consumed (for example during the assertion replay check), the
+user starts sign-in again. An invalid, expired or replayed message still returns `400`.
+
+`RATE_LIMIT_REDIS_FAILURE_MODE=fallback` affects rate-limit counters only. There is no
+setting that makes the state above fall back to memory.
+
+**Requirements**
+
+- Use `maxmemory-policy noeviction`. Evicting a `saml:assertion:*` key would allow a replay.
+- Redis replication is asynchronous, so a failover can lose the last writes. Lost login
+  state only means signing in again, but a lost replay record could allow one replay within
+  the assertion lifetime. Use `min-replicas-to-write` where that matters.
+- Do not flush Redis or restore an old snapshot while assertions may still be valid
+  (about 15 minutes).
+
+**Monitoring.** `shared_state_errors_total{store,operation}` counts refused operations and
+`shared_state_rejections_total{store,reason}` counts missing and replayed state. The log line
+`[shared-state] failing closed: store=... operation=... class=...` and the audit reason
+`state_store_unavailable` contain no nonces, codes, assertion IDs or Redis addresses.
+
+**Rollout and rollback.** There is no migration, no new setting and no change to Redis keys
+or values, so old and new instances can run side by side and a rollback is a redeploy of the
+previous image. Previous versions also refuse these requests during an outage, but organisation
+SSO reports them as `400` and the admin GUI signs the admin out.

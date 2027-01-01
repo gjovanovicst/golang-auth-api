@@ -1,6 +1,6 @@
-# Auth API SDKs v0.2.0
+# Auth API SDKs v0.2.0 — 2027-01-01
 
-**Release candidate — SDK 0.2.0 tags and package publication are pending release approval.**
+**Released: public SDK 0.2.0 parity, async Python, backend admin/SCIM clients and tokenless npm OIDC publishing.**
 
 This additive minor release targets Auth API **v2.4.0** (public API-compatible with the
 v2.2.0 target of SDK 0.1.0). Existing 0.1.x method calls remain source-compatible; no
@@ -8,7 +8,7 @@ server migration is required for the SDKs.
 
 ## Packages
 
-| SDK | Install after release | Tag |
+| SDK | Install | Tag |
 |---|---|---|
 | Go | `go get github.com/gjovanovicst/golang-auth-api/sdk/go/authapi@v0.2.0` | `sdk/go/v0.2.0` |
 | TypeScript | `npm install @gjovanovicst/auth-api-client@0.2.0` | `sdk/ts/v0.2.0` |
@@ -91,15 +91,17 @@ No server deployment or database migration is needed for this SDK release.
 - After tag/publish: inspect the npm/pypi package pages, verify npm provenance, check the
   pinned Go module download, and confirm the release workflows succeeded
 
-## Pending release gates
+## Released verification
 
-1. Confirm the npm Trusted Publisher for `@gjovanovicst/auth-api-client` matches repository
-   `gjovanovicst/golang-auth-api`, workflow `sdk-release.yml`, allowed action
-   `npm publish`; confirm the PyPI trusted publisher for environment `pypi`.
-2. Create and push the three SDK tags from `main` after approval, then verify npm, PyPI and
-   the Go module proxy.
-3. After the first successful TypeScript OIDC publish, remove the legacy `NPM_TOKEN`
-   GitHub secret and revoke the old npm token (and consider restricting package publishing
-   to require 2FA and disallow tokens). This cleanup is tracked across #209/#210.
+1. All three SDK tags (`sdk/go/v0.2.0`, `sdk/ts/v0.2.0`, `sdk/python/v0.2.0`) were pushed from
+   `main`; the Go module proxy reports `v0.2.0`, PyPI reports `gj-auth-api-client==0.2.0`
+   (wheel + sdist), and npm reports `@gjovanovicst/auth-api-client@0.2.0` with an SLSA
+   provenance attestation.
+2. The npm publish ran through OIDC trusted publishing after the workflow was moved to
+   `setup-node@v7` and the `setup-node` auth-token placeholder was removed. The first failed
+   tag was deleted before re-tagging; no 0.2.0 package was published by the failed attempt.
+3. The legacy `NPM_TOKEN` GitHub secret has been removed. The remaining legacy granular npm
+   token still requires a maintainer web/2FA revocation in npm account settings; until that
+   is done this cleanup item stays tracked in #209.
 
 The previous SDK release notes are at [sdk-v0.1.0.md](sdk-v0.1.0.md).

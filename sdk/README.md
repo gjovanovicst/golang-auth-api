@@ -13,8 +13,8 @@ from this repository under independent release tags and a shared compatibility p
 
 The server release tags (`vX.Y.Z`) and SDK tags (`sdk/<lang>/vX.Y.Z`) are separate. A server
 release does not implicitly publish a client; a client release declares the server API
-version it targets in its release notes. The 0.2.0 source versions are prepared on `main`;
-the tags and package publication follow release approval and verification.
+version it targets in its release notes. The 0.2.0 SDK tags and packages are published from
+`main` (2027-01-01).
 
 The full per-tier support matrix and known 0.2.0 deferred surfaces are in
 [SDK parity and compatibility](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/user/integrate/18-sdk-compatibility.md).

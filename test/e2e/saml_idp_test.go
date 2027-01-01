@@ -18,7 +18,9 @@ import (
 	"time"
 
 	"github.com/crewjam/saml"
+	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 )
 
 var e2eSAMLResponsePattern = regexp.MustCompile(`name="SAMLResponse" value="([^"]+)"`)
@@ -37,16 +39,34 @@ func TestSAMLIdPSPInitiatedSSOEndToEnd(t *testing.T) {
 	waitForReady(t, c)
 
 	email := fmt.Sprintf("saml-e2e-%s@example.com", uuid.NewString()[:8])
-	res := c.call(t, http.MethodPost, "/register", map[string]any{
-		"email":    email,
-		"password": testPassword,
-	}, "")
-	c.expect(t, res, http.StatusCreated, "register SAML user")
-	userID := lookupUserID(t, db, email)
-	verifyToken := verificationToken(t, userID)
-	res = c.call(t, http.MethodGet, "/verify-email?token="+url.QueryEscape(verifyToken), nil, "")
-	c.expect(t, res, http.StatusOK, "verify SAML user")
-	res = c.call(t, http.MethodPost, "/login", map[string]any{
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte(testPassword), bcrypt.DefaultCost)
+	if err != nil {
+		t.Fatalf("hash E2E password: %v", err)
+	}
+	user := models.User{
+		ID:             uuid.New(),
+		OrganizationID: uuid.MustParse(defaultOrganizationID),
+		Email:          email,
+		PasswordHash:   string(passwordHash),
+		EmailVerified:  true,
+		IsActive:       true,
+		Name:           "SAML E2E User",
+		FirstName:      "SAML",
+		LastName:       "E2E",
+	}
+	if err := db.Create(&user).Error; err != nil {
+		t.Fatalf("create E2E user: %v", err)
+	}
+	if err := db.Create(&models.UserAppMembership{
+		UserID: user.ID,
+		AppID:  uuid.MustParse(defaultAppID),
+		Source: "admin",
+	}).Error; err != nil {
+		t.Fatalf("create E2E user membership: %v", err)
+	}
+	userID := user.ID.String()
+
+	res := c.call(t, http.MethodPost, "/login", map[string]any{
 		"email":    email,
 		"password": testPassword,
 	}, "")

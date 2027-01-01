@@ -20,6 +20,16 @@ const orgSSOStateCookieName = "org_sso_state_nonce"
 // remains on the authenticated admin API.
 type Handler struct {
 	Login *LoginService
+	// AdminSSO completes admin GUI SSO callbacks that arrive on the shared organisation
+	// provider callback URLs (OIDC redirect URI and SAML ACS). It is optional so the
+	// existing app-user SSO flow remains usable on its own.
+	AdminSSO AdminSSOCallback
+}
+
+// AdminSSOCallback adapts the shared OIDC/SAML callback routes to the admin GUI SSO flow.
+type AdminSSOCallback interface {
+	CompleteAdminOIDC(c *gin.Context, state, code, browserNonce string)
+	CompleteAdminSAML(c *gin.Context, providerID uuid.UUID, relayState, browserNonce string)
 }
 
 // NewHandler constructs the public SSO handler.
@@ -105,10 +115,6 @@ func (h *Handler) SAMLMetadata(c *gin.Context) {
 // @Failure 400 {object} map[string]string
 // @Router /auth/sso/saml/{provider_id}/acs [post]
 func (h *Handler) SAMLACS(c *gin.Context) {
-	if h.Login == nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "SAML is not configured"})
-		return
-	}
 	providerUUID, parseErr := uuid.Parse(c.Param("provider_id"))
 	if parseErr != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid SAML provider ID"})
@@ -119,9 +125,19 @@ func (h *Handler) SAMLACS(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid SAML response"})
 		return
 	}
+	relayState := c.PostForm("RelayState")
+	if h.AdminSSO != nil && IsAdminSSOState(relayState) {
+		browserNonce, _ := c.Cookie(AdminSSOStateCookieName)
+		h.AdminSSO.CompleteAdminSAML(c, providerUUID, relayState, browserNonce)
+		return
+	}
+	if h.Login == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "SAML is not configured"})
+		return
+	}
 	browserNonce, _ := c.Cookie(orgSSOStateCookieName)
 	result, err := h.Login.CompleteSAML(c.Request.Context(), providerUUID,
-		c.PostForm("RelayState"), browserNonce, c.Request)
+		relayState, browserNonce, c.Request)
 	if err != nil {
 		log.Printf("[sso] SAML ACS rejected: %v", err)
 		clearOrgSSOStateCookie(c)
@@ -172,6 +188,12 @@ func (h *Handler) Start(c *gin.Context) {
 // @Failure 400 {object} map[string]string
 // @Router /auth/sso/oidc/callback [get]
 func (h *Handler) OIDCCallback(c *gin.Context) {
+	state := c.Query("state")
+	if h.AdminSSO != nil && IsAdminSSOState(state) {
+		browserNonce, _ := c.Cookie(AdminSSOStateCookieName)
+		h.AdminSSO.CompleteAdminOIDC(c, state, c.Query("code"), browserNonce)
+		return
+	}
 	if h.Login == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "SSO is not configured"})
 		return
@@ -182,7 +204,7 @@ func (h *Handler) OIDCCallback(c *gin.Context) {
 		return
 	}
 	browserNonce, _ := c.Cookie(orgSSOStateCookieName)
-	result, err := h.Login.Complete(c.Request.Context(), c.Query("state"), c.Query("code"), browserNonce)
+	result, err := h.Login.Complete(c.Request.Context(), state, c.Query("code"), browserNonce)
 	if err != nil {
 		log.Printf("[sso] OIDC callback rejected: %v", err)
 		clearOrgSSOStateCookie(c)

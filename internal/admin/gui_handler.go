@@ -78,6 +78,7 @@ type GUIHandler struct {
 	Assistant         *assistant.Service              // Admin-scoped AI chat service
 	SCIMService       *scim.Service                   // Organisation-scoped SCIM token lifecycle
 	SSOService        *orgsso.Service                 // Organisation-scoped enterprise SSO configuration
+	AdminSSOLogin     *orgsso.AdminLoginService       // Organisation IdP protocol flow for admin GUI SSO (v2.6)
 	PasskeyService    *passkeypkg.Service
 	IPRuleRepo        *geoip.IPRuleRepository        // IP rule repository (nil = IP rules disabled)
 	IPRuleEvaluator   *geoip.IPRuleEvaluator         // IP rule evaluator for cache invalidation (nil = disabled)
@@ -106,9 +107,16 @@ func NewGUIHandler(accountService *AccountService, dashboardService *DashboardSe
 // LoginPage renders the login form.
 // GET /gui/login
 func (h *GUIHandler) LoginPage(c *gin.Context) {
+	errorMessage := ""
+	if c.Query("sso_error") != "" {
+		errorMessage = "SSO sign-in could not be completed. Please try again."
+	} else if c.Query("error") == "session_expired" {
+		errorMessage = "Your sign-in session expired. Please try again."
+	}
 	data := web.TemplateData{
 		Theme:    web.GetTheme(c),
 		Redirect: c.Query("redirect"),
+		Error:    errorMessage,
 	}
 	c.HTML(http.StatusOK, "login", data)
 }
@@ -4645,6 +4653,8 @@ func (h *GUIHandler) TwoFAVerifySubmit(c *gin.Context) {
 		web.ClearRateLimitFallback("gui:login", c.ClientIP())
 	}
 
+	h.completeAdminSSOAfter2FA(c, account, tempToken)
+
 	if redirect != "" && redirect != "/gui/login" {
 		c.Redirect(http.StatusFound, redirect)
 		return
@@ -4686,6 +4696,9 @@ type MyAccountData struct {
 	TwoFAEnabled       bool
 	TwoFAMethod        string
 	RecoveryCodesCount int
+	SSOEnabled         bool
+	SSOLinks           []adminSSOLinkView
+	SSOProviders       []adminSSOProviderOption
 }
 
 // MyAccountPage renders the "My Account" page with 2FA settings.
@@ -4720,6 +4733,25 @@ func (h *GUIHandler) MyAccountPage(c *gin.Context) {
 			TwoFAMethod:        account.TwoFAMethod,
 			RecoveryCodesCount: recoveryCount,
 		},
+	}
+	if h.AdminSSOLogin != nil && h.SSOService != nil {
+		links, providers := h.loadAdminSSOAccountData(account)
+		myAccountData := data.Data.(MyAccountData)
+		myAccountData.SSOEnabled = true
+		myAccountData.SSOLinks = links
+		myAccountData.SSOProviders = providers
+		data.Data = myAccountData
+	}
+	switch c.Query("sso_link") {
+	case "linked":
+		data.FlashSuccess = "Organization SSO link created."
+	case "unlinked":
+		data.FlashSuccess = "Organization SSO link removed."
+	case "updated":
+		data.FlashSuccess = "Organization SSO link updated."
+	}
+	if c.Query("sso_error") != "" {
+		data.FlashError = "Organization SSO link could not be completed. Please try again."
 	}
 	c.HTML(http.StatusOK, "my_account", data)
 }

@@ -398,6 +398,8 @@ func main() {
 	guiHandler.WebhookService = webhookService
 	guiHandler.SCIMService = scimService
 	guiHandler.SSOService = orgSSOService
+	guiHandler.AdminSSOLogin = orgsso.NewAdminLoginService(orgSSOService, orgsso.NewRedisStateStore())
+	orgSSOHandler.AdminSSO = guiHandler
 	guiHandler.SAMLService = samlIDPService
 	guiHandler.AISettings = aiSettingsService
 	guiHandler.OrgAISettings = orgAISettingsService
@@ -974,6 +976,11 @@ func main() {
 		gui.GET("/login", guiHandler.LoginPage)
 		gui.POST("/login", middleware.LoginRateLimitMiddleware(), guiHandler.LoginSubmit)
 
+		// Organization SSO login (no auth required; reuses organisation SSO providers)
+		gui.GET("/sso/login", guiHandler.AdminSSOLoginPage)
+		gui.POST("/sso/login", middleware.LoginRateLimitMiddleware(), guiHandler.AdminSSOLoginDiscover)
+		gui.POST("/sso/login/:provider_id", middleware.LoginRateLimitMiddleware(), guiHandler.AdminSSOLoginStart)
+
 		// Passkey login (passwordless via discoverable credentials, no auth required)
 		gui.POST("/passkey-login/begin", middleware.GUIPasskeyLoginRateLimit(), guiHandler.PasskeyLoginBegin)
 		gui.POST("/passkey-login/finish", middleware.GUIPasskeyLoginRateLimit(), guiHandler.PasskeyLoginFinish)
@@ -1284,6 +1291,9 @@ func main() {
 			guiAuth.POST("/my-account/2fa/disable", guiHandler.MyAccount2FADisable)
 			guiAuth.GET("/my-account/2fa/status", guiHandler.MyAccount2FAStatus)
 			guiAuth.POST("/my-account/2fa/regenerate-codes", guiHandler.MyAccount2FARegenerateCodes)
+			guiAuth.POST("/my-account/sso/link", guiHandler.AdminSSOLinkStart)
+			guiAuth.POST("/my-account/sso/links/:id/toggle", guiHandler.AdminSSOLinkToggle)
+			guiAuth.POST("/my-account/sso/links/:id/delete", guiHandler.AdminSSOLinkDelete)
 
 			// Passkey management (admin self-service)
 			guiAuth.GET("/my-account/passkeys/status", guiHandler.MyAccountPasskeyStatus)

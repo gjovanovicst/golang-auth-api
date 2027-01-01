@@ -14,8 +14,10 @@ steps are in [Enterprise SSO admin GUI and IdP setup](31-enterprise-sso-admin-gu
   issue it only to trusted owners or automation. Org admins can still use the normal admin
   GUI but do not get membership-management permission on the GUI's Admin page.
 - Keep at least one working super-admin or org owner with local admin GUI access
-  (password + 2FA). The admin GUI login is deliberately **not** behind organisation SSO
-  policy. Do not disable the local admin login path during an IdP migration.
+  (password + 2FA/passkey). Admin GUI organisation SSO in v2.6 is explicit opt-in for linked
+  admins and is not driven by the app SSO policy; local admin login remains the break-glass
+  path and must not be disabled during an IdP migration. See
+  [Admin GUI SSO](37-admin-gui-sso.md).
 - Provider/policy/domain changes are audited as `ADMIN_ACTION`; SCIM provisioning writes
   its own SCIM actor/source audit details. Review Activity Logs after every rotation or
   incident.
@@ -91,8 +93,9 @@ steps are in [Enterprise SSO admin GUI and IdP setup](31-enterprise-sso-admin-gu
 
 ## SSO outage and break-glass
 
-1. Sign in to the admin GUI with the local admin path (password + 2FA). This is the
-   break-glass path; it does not depend on any organisation IdP or SSO policy.
+1. Sign in to the admin GUI with the local admin path (password + 2FA/passkey). This is the
+   break-glass path; it does not depend on any organisation IdP, app SSO policy or admin SSO
+   link/provider.
 2. Go to **Enterprise SSO → SSO policy** and set the org/app policy to `optional`, or delete
    the policy row. App users with verified domains can then use local password login again.
    Alternatively disable/delete the broken provider; a disabled provider makes `required`

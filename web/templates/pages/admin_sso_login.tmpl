@@ -1,0 +1,126 @@
+{{define "admin_sso_login"}}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="{{if .Theme}}{{.Theme}}{{else}}light{{end}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organization SSO - Auth API Admin</title>
+    <script>
+        (function () {
+            try {
+                var cookies = document.cookie.split(';');
+                for (var i = 0; i < cookies.length; i++) {
+                    var c = cookies[i].trim();
+                    if (c.startsWith('gui_theme=')) {
+                        var t = c.substring('gui_theme='.length);
+                        if (t === 'dark') {
+                            document.documentElement.setAttribute('data-bs-theme', 'dark');
+                        }
+                        break;
+                    }
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1L3 7v8c0 8 5 14 13 16 8-2 13-8 13-16V7Z' fill='%23212529'/%3E%3Crect x='12' y='14' width='8' height='7' rx='1.5' fill='%23fff'/%3E%3Cpath d='M13.5 14v-2.5a2.5 2.5 0 0 1 5 0V14' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/gui/static/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/gui/static/css/bootstrap-icons.min.css">
+    <style>
+        body {
+            background-color: var(--bs-body-bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .login-card {
+            width: 100%;
+            max-width: 460px;
+        }
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 1rem 0;
+        }
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            border-bottom: 1px solid var(--bs-border-color);
+        }
+        .divider span {
+            padding: 0 0.75rem;
+            color: var(--bs-secondary-color);
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <div class="text-center mb-4">
+            <i class="bi bi-buildings text-primary" style="font-size: 3rem;"></i>
+            <h3 class="mt-2 fw-bold">Auth API</h3>
+            <p class="text-muted">Organization SSO</p>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                {{if .Error}}
+                <div class="alert alert-danger py-2" role="alert">
+                    <i class="bi bi-exclamation-triangle me-1"></i>{{.Error}}
+                </div>
+                {{end}}
+
+                <p class="text-muted small mb-3">
+                    Enter the email address associated with a verified organization domain.
+                    Only existing linked admin accounts can sign in; SSO never creates or links an admin automatically.
+                </p>
+
+                <form method="POST" action="/gui/sso/login">
+                    {{if .Redirect}}
+                    <input type="hidden" name="redirect" value="{{.Redirect}}">
+                    {{end}}
+                    <div class="mb-3">
+                        <label for="sso-email" class="form-label">
+                            <i class="bi bi-envelope me-1"></i>Work email
+                        </label>
+                        <input type="email" class="form-control" id="sso-email" name="email"
+                               value="{{.Email}}" placeholder="you@organization.example"
+                               autocomplete="email" autofocus required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search me-1"></i>Find organization SSO
+                    </button>
+                </form>
+
+                {{if .Providers}}
+                <div class="divider"><span>choose a provider</span></div>
+                {{range .Providers}}
+                <form method="POST" action="/gui/sso/login/{{.ID}}" class="mb-2">
+                    {{if $.Redirect}}
+                    <input type="hidden" name="redirect" value="{{$.Redirect}}">
+                    {{end}}
+                    <button type="submit" class="btn btn-outline-secondary w-100 text-start">
+                        <i class="bi bi-box-arrow-in-right me-1"></i>{{.Name}}
+                        <span class="badge text-bg-light ms-1">{{.Kind}}</span>
+                    </button>
+                </form>
+                {{end}}
+                {{end}}
+
+                <div class="divider"><span>or</span></div>
+                <a class="btn btn-link w-100" href="/gui/login{{if .Redirect}}?redirect={{.Redirect | urlquery}}{{end}}">
+                    <i class="bi bi-arrow-left me-1"></i>Back to password sign-in
+                </a>
+            </div>
+        </div>
+
+        <p class="text-center text-muted mt-3 small">
+            Auth API Admin Panel &bull; Organization SSO
+        </p>
+    </div>
+
+    <script src="/gui/static/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+{{end}}

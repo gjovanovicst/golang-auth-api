@@ -99,8 +99,9 @@ frontends, `lax`/`strict` for same-site deployments).
   appropriate claim in the IdP. Linking is by immutable IdP subject, never by email alone,
   and never crosses organisations.
 - External identities are linked without changing the local password. SSO delegates MFA to
-  the IdP; local TOTP/email/SMS 2FA remains for password login. Admin GUI login is not SSO in
-  v2.1 and remains the break-glass path.
+  the IdP; local TOTP/email/SMS 2FA remains for password login. Organisation admins can also
+  sign in through the admin GUI using their organisation IdP in v2.6; local admin GUI login
+  remains the break-glass path. See [Admin GUI SSO](37-admin-gui-sso.md).
 - A callback error is logged server-side without tokens/assertions/secrets and returns a
   generic 400 to the browser. Successful logins write a `LOGIN` activity entry with
   `method=sso` and the provider name.

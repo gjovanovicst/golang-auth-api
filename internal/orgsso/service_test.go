@@ -104,6 +104,15 @@ func (s *memStore) IsVerifiedDomain(org uuid.UUID, domain string) (bool, error) 
 	return false, nil
 }
 
+func (s *memStore) OrganizationIDForVerifiedDomain(domain string) (uuid.UUID, error) {
+	for _, d := range s.domains {
+		if d.Domain == domain && d.VerifiedAt != nil {
+			return d.OrganizationID, nil
+		}
+	}
+	return uuid.Nil, gorm.ErrRecordNotFound
+}
+
 func (s *memStore) ListProviders(org uuid.UUID) ([]models.OrganizationSSOProvider, error) {
 	var out []models.OrganizationSSOProvider
 	for _, p := range s.providers {

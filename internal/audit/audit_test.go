@@ -110,6 +110,30 @@ func TestAdminActionIncludesActiveOrganization(t *testing.T) {
 	}
 }
 
+func TestAdminSSOActionUsesSafeSurface(t *testing.T) {
+	entries := captureEntries(t)
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/auth/sso/oidc/callback", nil)
+
+	AdminSSOAction(c, "admin_sso.login", "alice", map[string]interface{}{"provider_id": "provider-1"})
+
+	if len(*entries) != 1 {
+		t.Fatalf("expected one entry, got %d", len(*entries))
+	}
+	entry := (*entries)[0]
+	if entry.eventType != EventAdminAction || entry.appID.String() != DefaultAppID {
+		t.Fatalf("event/app=(%q,%s)", entry.eventType, entry.appID)
+	}
+	if entry.details["admin"] != "alice" || entry.details["via"] != "gui" ||
+		entry.details["surface"] != "admin-sso" || entry.details["action"] != "admin_sso.login" {
+		t.Fatalf("unexpected details: %v", entry.details)
+	}
+	if entry.details["target"] != "/auth/sso/oidc/callback" {
+		t.Fatalf("target: %v", entry.details["target"])
+	}
+}
+
 func TestAdminMutationMiddlewareAuditsEachArea(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	appID := uuid.New()
@@ -138,6 +162,10 @@ func TestAdminMutationMiddlewareAuditsEachArea(t *testing.T) {
 		{"oidc client create", http.MethodPost, "/gui/oidc-clients/import", "/gui/oidc-clients/import", true, DefaultAppID, "alice", "gui", 200},
 		{"oidc rotate secret", http.MethodPost, "/gui/oidc-clients/c-1/rotate-secret", "/gui/oidc-clients/:id/rotate-secret", true, DefaultAppID, "alice", "gui", 200},
 		{"saml sp create", http.MethodPost, "/gui/saml-idp/service-providers", "/gui/saml-idp/service-providers", true, DefaultAppID, "alice", "gui", 200},
+		{"enterprise sso provider delete", http.MethodDelete, "/gui/sso/providers/provider-1", "/gui/sso/providers/:provider_id", true, DefaultAppID, "alice", "gui", 200},
+		{"admin sso link start", http.MethodPost, "/gui/my-account/sso/link", "/gui/my-account/sso/link", true, DefaultAppID, "alice", "gui", 200},
+		{"admin sso link toggle", http.MethodPost, "/gui/my-account/sso/links/link-1/toggle", "/gui/my-account/sso/links/:id/toggle", true, DefaultAppID, "alice", "gui", 200},
+		{"admin sso link delete", http.MethodPost, "/gui/my-account/sso/links/link-1/delete", "/gui/my-account/sso/links/:id/delete", true, DefaultAppID, "alice", "gui", 200},
 		{"admin api ip rule", http.MethodPost, "/admin/apps/" + appID.String() + "/ip-rules", "/admin/apps/:id/ip-rules", true, appID.String(), "admin-api", "api", 200},
 		{"admin api saml rotate", http.MethodPost, "/admin/apps/" + appID.String() + "/saml-idp/rotate-key", "/admin/apps/:id/saml-idp/rotate-key", true, appID.String(), "admin-api", "api", 200},
 		{"admin api oidc import", http.MethodPost, "/admin/oidc/apps/" + appID.String() + "/clients/import", "/admin/oidc/apps/:id/clients/import", true, appID.String(), "admin-api", "api", 200},

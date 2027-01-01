@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **SAML IdP foundation ([#221](https://github.com/gjovanovicst/golang-auth-api/issues/221))** — app-scoped SAML IdP config, encrypted signing-key rotation, SP metadata import/validation, multiple SP registrations, public IdP metadata endpoint and admin API/GUI.
+- **Admin GUI SSO with organisation IdPs ([#223](https://github.com/gjovanovicst/golang-auth-api/issues/223))** — explicit `admin_external_identities` links keyed by immutable provider subject, verified-domain provider discovery, OIDC/SAML state/nonce/PKCE callbacks, local admin 2FA preservation, super-admin/membership guards, generic failures, link enable/disable/unlink from My Account, Redis-backed SSO 2FA origin tracking, admin SSO audit events, rate limits, tests and operator documentation.
 - **SAML IdP SP-initiated SSO and SLO ([#222](https://github.com/gjovanovicst/golang-auth-api/issues/222))** — registered-SP AuthnRequest validation, browser login/2FA/passkey completion, signed audience/recipient-scoped assertions, Redis request/assertion replay protection, signed SLO responses, generic eligibility errors, SAML_IDP_SSO/SAML_IDP_SLO audit events, test-SP coverage and operator docs.
 
 ## [2.5.0] - 2027-01-01

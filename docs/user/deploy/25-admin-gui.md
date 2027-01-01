@@ -21,7 +21,10 @@ cannot call `/profile`, and an application user cannot log into the GUI.
 
 1. Open `/gui/login`.
 2. Optionally use a passkey, a magic link, or 2FA (TOTP/email) configured in *My Account*.
-3. Sessions expire after `ADMIN_SESSION_EXPIRATION_HOURS` (default 8).
+3. Admins with an explicit link to an enabled organisation IdP can use **Sign in with
+   Organization SSO**; local 2FA is still required when enabled. See
+   [Admin GUI SSO](37-admin-gui-sso.md).
+4. Sessions expire after `ADMIN_SESSION_EXPIRATION_HOURS` (default 8).
 
 The GUI protects state-changing requests with a CSRF token and rate-limits login attempts
 per IP.
@@ -53,7 +56,7 @@ per IP.
 | **AI Provider** | Super-admin-only provider settings (enabled toggle, provider, base URL, model, write-only encrypted API key, Azure API version, token/temperature/timeout, Test connection). Env overrides are shown as badges; the page displays the data-egress notice and key source. See [AI assistant](27-admin-assistant.md). |
 | **AI Assistant** | Global bottom-right **AI** launcher on every authenticated page opens a chat panel (720px default, resizable left edge, Maximize/Restore, Minimize/Close): streaming replies, Stop, New chat, Delete, History (latest 20 conversations, load and continue), unavailable/limit notice, tool-call cards, confirmed write-action cards (Confirm/Cancel; destructive tools require typing `DELETE`) and a usage summary. Conversations are private to the signed-in admin and active organisation; chat content is excluded from `ADMIN_ACTION` audit, while confirmed writes write exactly one `ai:<tool>` entry. The system prompt follows the latest user message's language/script. See [AI assistant](27-admin-assistant.md). |
 | **Monitoring** | Health of PostgreSQL, Redis and SMTP, plus Prometheus metrics |
-| **My Account** | The admin's own password, email, 2FA, passkeys, magic link, backup email, trusted devices |
+| **My Account** | The admin's own password, email, 2FA, passkeys, magic link, backup email, trusted devices and explicit organisation SSO links |
 
 ![Email templates: global defaults with engine, scope and active state](../assets/screens/email-templates-1440.webp)
 
@@ -276,8 +279,12 @@ route is scoped to, otherwise the default application), `via` (`gui`/`api`), `me
 passwords and client secrets cannot appear in the audit trail. The event is classified as
 important so the informational anomaly gate cannot drop it.
 
-Reads, logins and API-key authentication itself are covered by their own events (`LOGIN`,
-activity logs, `[webhook]` lines) rather than `ADMIN_ACTION`.
+Reads, ordinary local logins and API-key authentication itself are covered by their own
+events (`LOGIN`, activity logs, `[webhook]` lines) rather than `ADMIN_ACTION`. Admin GUI SSO
+callbacks are the exception: `admin_sso.login`, `admin_sso.login_failed`,
+`admin_sso.link` and `admin_sso.link_failed` are recorded as `ADMIN_ACTION` entries with
+`surface=admin-sso` because they authenticate or link an admin account. See
+[Admin GUI SSO](37-admin-gui-sso.md).
 
 ### OIDC client metadata and signing-key rotation
 

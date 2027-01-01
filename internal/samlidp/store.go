@@ -1,0 +1,79 @@
+package samlidp
+
+import (
+	"context"
+
+	"github.com/gjovanovicst/auth_api/pkg/models"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+// GORMStore implements Store.
+type GORMStore struct {
+	DB *gorm.DB
+}
+
+// NewGORMStore creates the production SAML IdP store.
+func NewGORMStore(db *gorm.DB) *GORMStore {
+	return &GORMStore{DB: db}
+}
+
+func (s *GORMStore) GetConfig(ctx context.Context, applicationID uuid.UUID) (*models.SAMLIdPConfig, error) {
+	var config models.SAMLIdPConfig
+	err := s.DB.WithContext(ctx).Where("application_id = ?", applicationID).First(&config).Error
+	if err != nil {
+		return nil, err
+	}
+	return &config, nil
+}
+
+func (s *GORMStore) SaveConfig(ctx context.Context, config *models.SAMLIdPConfig) error {
+	return s.DB.WithContext(ctx).Save(config).Error
+}
+
+func (s *GORMStore) ListServiceProviders(
+	ctx context.Context,
+	applicationID uuid.UUID,
+) ([]models.SAMLServiceProvider, error) {
+	var providers []models.SAMLServiceProvider
+	err := s.DB.WithContext(ctx).
+		Where("application_id = ?", applicationID).
+		Order("name ASC, id ASC").
+		Find(&providers).Error
+	return providers, err
+}
+
+func (s *GORMStore) GetServiceProvider(
+	ctx context.Context,
+	applicationID, providerID uuid.UUID,
+) (*models.SAMLServiceProvider, error) {
+	var provider models.SAMLServiceProvider
+	err := s.DB.WithContext(ctx).
+		Where("application_id = ? AND id = ?", applicationID, providerID).
+		First(&provider).Error
+	if err != nil {
+		return nil, err
+	}
+	return &provider, nil
+}
+
+func (s *GORMStore) CreateServiceProvider(ctx context.Context, provider *models.SAMLServiceProvider) error {
+	return s.DB.WithContext(ctx).Create(provider).Error
+}
+
+func (s *GORMStore) SaveServiceProvider(ctx context.Context, provider *models.SAMLServiceProvider) error {
+	return s.DB.WithContext(ctx).Save(provider).Error
+}
+
+func (s *GORMStore) DeleteServiceProvider(ctx context.Context, applicationID, providerID uuid.UUID) error {
+	result := s.DB.WithContext(ctx).
+		Where("application_id = ? AND id = ?", applicationID, providerID).
+		Delete(&models.SAMLServiceProvider{})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}

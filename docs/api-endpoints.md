@@ -1,6 +1,7 @@
 # API Endpoints
 
-All endpoints (except `/swagger/*`, `/admin/*`, and OAuth callbacks) require the `X-App-ID` header.
+All endpoints (except `/swagger/*`, `/admin/*`, OAuth callbacks, and the public SAML IdP
+metadata endpoint) require the `X-App-ID` header.
 
 Interactive documentation is available at [http://localhost:8080/swagger/index.html](http://localhost:8080/swagger/index.html) when the server is running.
 
@@ -73,6 +74,19 @@ For detailed request/response schemas, see [API.md](API.md).
 | `/admin/oidc/apps/:id/clients/:cid` | PUT | Update OIDC client | Admin |
 | `/admin/oidc/apps/:id/clients/:cid` | DELETE | Delete OIDC client | Admin |
 | `/admin/oidc/apps/:id/clients/:cid/rotate-secret` | POST | Rotate client secret | Admin |
+
+### Application SAML IdP
+
+| Endpoint | Method | Description | Auth |
+|----------|--------|-------------|------|
+| `/admin/apps/:id/saml-idp` | GET | Get app SAML IdP configuration and public metadata URLs | Admin |
+| `/admin/apps/:id/saml-idp` | PUT | Enable/disable SAML IdP and set optional entity-ID override | Admin |
+| `/admin/apps/:id/saml-idp/rotate-key` | POST | Rotate app SAML signing key with overlap | Admin |
+| `/admin/apps/:id/saml-idp/service-providers` | GET | List registered SAML service providers | Admin |
+| `/admin/apps/:id/saml-idp/service-providers` | POST | Register a SAML service provider (or import metadata) | Admin |
+| `/admin/apps/:id/saml-idp/service-providers/:provider_id` | GET | Get one SAML service provider | Admin |
+| `/admin/apps/:id/saml-idp/service-providers/:provider_id` | PUT | Update one SAML service provider | Admin |
+| `/admin/apps/:id/saml-idp/service-providers/:provider_id` | DELETE | Delete one SAML service provider | Admin |
 
 ---
 
@@ -257,6 +271,18 @@ For detailed request/response schemas, see [API.md](API.md).
 | Endpoint | Method | Description | Auth |
 |----------|--------|-------------|------|
 | `/app-config/:app_id` | GET | Get public login configuration for an app (branding, 2FA flags, enabled providers) | No |
+
+---
+
+## SAML IdP Metadata
+
+| Endpoint | Method | Description | Auth |
+|----------|--------|-------------|------|
+| `/saml/idp/:app_id/metadata` | GET | Public SAML 2.0 IdP metadata (public certificates and SSO/SLO URLs) | No |
+
+The metadata endpoint requires no `X-App-ID` header. The `/saml/idp/:app_id/sso` and
+`/saml/idp/:app_id/slo` assertion endpoints are delivered in the follow-up v2.6 slice and
+currently return 404.
 
 ---
 

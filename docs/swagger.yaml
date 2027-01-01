@@ -1867,6 +1867,94 @@ definitions:
       updated_at:
         type: string
     type: object
+  dto.SAMLIdPConfigResponse:
+    properties:
+      application_id:
+        type: string
+      certificate_pem:
+        type: string
+      configured:
+        type: boolean
+      current_key_id:
+        type: string
+      enabled:
+        type: boolean
+      entity_id:
+        type: string
+      entity_id_override:
+        type: string
+      metadata_url:
+        type: string
+      previous_certificate_pem:
+        type: string
+      previous_key_id:
+        type: string
+      previous_key_retire_at:
+        type: string
+      slo_url:
+        type: string
+      sso_url:
+        type: string
+    type: object
+  dto.SAMLServiceProviderListResponse:
+    properties:
+      service_providers:
+        items:
+          $ref: '#/definitions/dto.SAMLServiceProviderResponse'
+        type: array
+    type: object
+  dto.SAMLServiceProviderRequest:
+    properties:
+      acs_url:
+        type: string
+      attribute_mapping:
+        additionalProperties:
+          type: string
+        type: object
+      enabled:
+        type: boolean
+      entity_id:
+        type: string
+      metadata_xml:
+        type: string
+      name:
+        type: string
+      name_id_format:
+        type: string
+      slo_url:
+        type: string
+    type: object
+  dto.SAMLServiceProviderResponse:
+    properties:
+      acs_url:
+        type: string
+      application_id:
+        type: string
+      attribute_mapping:
+        additionalProperties:
+          type: string
+        type: object
+      created_at:
+        type: string
+      enabled:
+        type: boolean
+      entity_id:
+        type: string
+      has_metadata:
+        type: boolean
+      id:
+        type: string
+      metadata_xml:
+        type: string
+      name:
+        type: string
+      name_id_format:
+        type: string
+      slo_url:
+        type: string
+      updated_at:
+        type: string
+    type: object
   dto.SendEmailRequest:
     properties:
       to_email:
@@ -2331,6 +2419,13 @@ definitions:
         type: string
     required:
     - name
+    type: object
+  dto.UpdateSAMLIdPConfigRequest:
+    properties:
+      enabled:
+        type: boolean
+      entity_id:
+        type: string
     type: object
   dto.UpdateSAMLProviderRequest:
     properties:
@@ -4429,6 +4524,299 @@ paths:
       summary: Set OAuth configuration
       tags:
       - Admin
+  /admin/apps/{id}/saml-idp:
+    get:
+      description: Returns the app SAML IdP configuration, public certificate metadata
+        and public URLs. Private keys are never returned.
+      parameters:
+      - description: Application ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Optional active organization scope
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SAMLIdPConfigResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Get app SAML IdP configuration
+      tags:
+      - Admin - SAML IdP
+    put:
+      consumes:
+      - application/json
+      description: Enables/disables the app SAML IdP and optionally sets an entity-ID
+        override. Enabling generates the first signing key when needed.
+      parameters:
+      - description: Application ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Optional active organization scope
+        in: header
+        name: X-Organization-ID
+        type: string
+      - description: SAML IdP configuration
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateSAMLIdPConfigRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SAMLIdPConfigResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Update app SAML IdP configuration
+      tags:
+      - Admin - SAML IdP
+  /admin/apps/{id}/saml-idp/rotate-key:
+    post:
+      description: Generates a new signing key/certificate and keeps the previous
+        public certificate in metadata for the overlap window.
+      parameters:
+      - description: Application ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Optional active organization scope
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SAMLIdPConfigResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Rotate app SAML IdP signing key
+      tags:
+      - Admin - SAML IdP
+  /admin/apps/{id}/saml-idp/service-providers:
+    get:
+      parameters:
+      - description: Application ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Optional active organization scope
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SAMLServiceProviderListResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List SAML service providers for an app
+      tags:
+      - Admin - SAML IdP
+    post:
+      consumes:
+      - application/json
+      description: Registers an SP from explicit values or validated SP metadata XML.
+        SP entity IDs are unique per application.
+      parameters:
+      - description: Application ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Optional active organization scope
+        in: header
+        name: X-Organization-ID
+        type: string
+      - description: SAML service provider
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SAMLServiceProviderRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.SAMLServiceProviderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Register a SAML service provider
+      tags:
+      - Admin - SAML IdP
+  /admin/apps/{id}/saml-idp/service-providers/{provider_id}:
+    delete:
+      parameters:
+      - description: Application ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Service provider ID
+        in: path
+        name: provider_id
+        required: true
+        type: string
+      - description: Optional active organization scope
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Delete a SAML service provider
+      tags:
+      - Admin - SAML IdP
+    get:
+      parameters:
+      - description: Application ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Service provider ID
+        in: path
+        name: provider_id
+        required: true
+        type: string
+      - description: Optional active organization scope
+        in: header
+        name: X-Organization-ID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SAMLServiceProviderResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Get a SAML service provider
+      tags:
+      - Admin - SAML IdP
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Application ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Service provider ID
+        in: path
+        name: provider_id
+        required: true
+        type: string
+      - description: Optional active organization scope
+        in: header
+        name: X-Organization-ID
+        type: string
+      - description: SAML service provider
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SAMLServiceProviderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SAMLServiceProviderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Update a SAML service provider
+      tags:
+      - Admin - SAML IdP
   /admin/apps/{id}/send-email:
     post:
       consumes:
@@ -10403,6 +10791,30 @@ paths:
       summary: Reset password
       tags:
       - Auth
+  /saml/idp/{app_id}/metadata:
+    get:
+      description: Returns the public SAML 2.0 identity-provider metadata XML. No
+        authentication or X-App-ID header is required.
+      parameters:
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      produces:
+      - application/samlmetadata+xml
+      responses:
+        "200":
+          description: SAML metadata XML
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Get app SAML IdP metadata
+      tags:
+      - SAML IdP
   /sessions:
     delete:
       description: Revoke all sessions except the current one

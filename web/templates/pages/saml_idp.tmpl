@@ -1,0 +1,193 @@
+{{define "saml_idp"}}
+{{template "base" .}}
+{{end}}
+
+{{define "title"}}SAML IdP{{end}}
+
+{{define "content"}}
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h4 class="mb-0 fw-bold">
+        <i class="bi bi-bank me-2"></i>SAML IdP
+    </h4>
+    <form class="d-flex align-items-center gap-2" method="get" action="/gui/saml-idp">
+        <label for="samlAppFilter" class="form-label mb-0 small text-muted text-nowrap">Application:</label>
+        <select class="form-select form-select-sm" id="samlAppFilter" name="app_id" style="min-width: 260px;" required>
+            <option value="">Select application…</option>
+            {{range .Data.Apps}}
+            <option value="{{.ID}}" {{if eq (printf "%s" .ID) $.Data.AppID}}selected{{end}}>{{.Name}} ({{.TenantName}})</option>
+            {{end}}
+        </select>
+        <button class="btn btn-sm btn-outline-primary" type="submit">Open</button>
+    </form>
+</div>
+
+{{if .Data.Success}}
+<div class="alert alert-success alert-dismissible fade show" role="alert">
+    {{.Data.Success}}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{{end}}
+{{if .Data.Error}}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    {{.Data.Error}}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{{end}}
+
+{{if not .Data.AppID}}
+<div class="card border-0 shadow-sm">
+    <div class="card-body text-muted">
+        Select an application to configure its SAML 2.0 identity-provider settings and service providers.
+    </div>
+</div>
+{{else}}
+{{if .Data.AppName}}
+<p class="text-muted small mb-3">Application: <strong>{{.Data.AppName}}</strong></p>
+{{end}}
+
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <h6 class="fw-semibold mb-2"><i class="bi bi-gear me-2"></i>Identity-provider configuration</h6>
+        <p class="small text-muted mb-3">
+            SAML SPs fetch the public metadata URL. Private signing keys are encrypted at rest and never shown.
+        </p>
+        <div class="row g-2 small mb-3">
+            <div class="col-md-6"><span class="text-muted">Metadata URL:</span> <code>{{.Data.Config.MetadataURL}}</code></div>
+            <div class="col-md-3"><span class="text-muted">SSO URL:</span> <code>{{.Data.Config.SSOURL}}</code></div>
+            <div class="col-md-3"><span class="text-muted">SLO URL:</span> <code>{{.Data.Config.SLOURL}}</code></div>
+            <div class="col-md-6"><span class="text-muted">Entity ID:</span> <code>{{.Data.Config.EntityID}}</code></div>
+            <div class="col-md-6"><span class="text-muted">Key ID:</span> <code>{{.Data.Config.CurrentKeyID}}</code></div>
+            {{if .Data.Config.PreviousKeyID}}
+            <div class="col-md-6"><span class="text-muted">Previous key (overlap):</span> <code>{{.Data.Config.PreviousKeyID}}</code></div>
+            {{end}}
+        </div>
+        <form method="post" action="/gui/saml-idp/config" class="row g-3 align-items-end">
+            <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+            <input type="hidden" name="app_id" value="{{.Data.AppID}}">
+            <div class="col-md-3">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="samlEnabled" name="enabled" {{if .Data.Config.Enabled}}checked{{end}}>
+                    <label class="form-check-label" for="samlEnabled">Enable SAML IdP</label>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small text-muted" for="samlEntityID">Entity ID override (optional)</label>
+                <input class="form-control form-control-sm" id="samlEntityID" name="entity_id" value="{{.Data.Config.EntityIDOverride}}" placeholder="Leave empty to use the metadata URL">
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-sm btn-primary w-100" type="submit">Save configuration</button>
+            </div>
+        </form>
+        {{if .Data.Config.Configured}}
+        <form method="post" action="/gui/saml-idp/rotate-key" class="mt-3">
+            <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+            <input type="hidden" name="app_id" value="{{.Data.AppID}}">
+            <button class="btn btn-sm btn-outline-warning" type="submit"><i class="bi bi-key me-1"></i>Rotate signing key</button>
+            <span class="form-text ms-2">The previous public certificate remains in metadata for the overlap window.</span>
+        </form>
+        {{end}}
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <h6 class="fw-semibold mb-3"><i class="bi bi-diagram-3 me-2"></i>Service providers</h6>
+        {{if .Data.Providers}}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Entity ID</th>
+                    <th>ACS URL</th>
+                    <th>NameID</th>
+                    <th>State</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                {{range .Data.Providers}}
+                <tr>
+                    <td>{{.Name}} {{if .HasMetadata}}<span class="badge text-bg-light border">metadata</span>{{end}}</td>
+                    <td><code class="small">{{.EntityID}}</code></td>
+                    <td><code class="small">{{.ACSURL}}</code></td>
+                    <td>{{.NameIDFormat}}</td>
+                    <td>{{if .Enabled}}<span class="badge text-bg-success">enabled</span>{{else}}<span class="badge text-bg-secondary">disabled</span>{{end}}</td>
+                    <td class="text-end text-nowrap">
+                        <a class="btn btn-sm btn-outline-primary" href="/gui/saml-idp?app_id={{$.Data.AppID}}&sp_id={{.ID}}">Edit</a>
+                        <form method="post" action="/gui/saml-idp/service-providers/{{.ID}}/delete" class="d-inline"
+                              onsubmit="return confirm('Delete this SAML service provider?');">
+                            <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="app_id" value="{{$.Data.AppID}}">
+                            <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {{end}}
+                </tbody>
+            </table>
+        </div>
+        {{else}}
+        <p class="small text-muted mb-0">No SAML service providers registered for this application.</p>
+        {{end}}
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <h6 class="fw-semibold mb-3">
+            <i class="bi bi-plus-circle me-2"></i>{{if .Data.EditingID}}Edit service provider{{else}}Register service provider{{end}}
+        </h6>
+        <form method="post" action="/gui/saml-idp/service-providers" class="row g-3">
+            <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+            <input type="hidden" name="app_id" value="{{.Data.AppID}}">
+            {{if .Data.EditingID}}<input type="hidden" name="sp_id" value="{{.Data.EditingID}}">{{end}}
+            <div class="col-md-4">
+                <label class="form-label small text-muted" for="samlSPName">Name</label>
+                <input class="form-control form-control-sm" id="samlSPName" name="name" value="{{.Data.Form.Name}}" required>
+            </div>
+            <div class="col-md-8">
+                <label class="form-label small text-muted" for="samlSPEntity">SP entity ID</label>
+                <input class="form-control form-control-sm" id="samlSPEntity" name="entity_id" value="{{.Data.Form.EntityID}}">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small text-muted" for="samlSPACS">ACS URL</label>
+                <input class="form-control form-control-sm" id="samlSPACS" name="acs_url" value="{{.Data.Form.ACSURL}}" placeholder="https://sp.example.com/saml/acs">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small text-muted" for="samlSPSLO">SLO URL (optional)</label>
+                <input class="form-control form-control-sm" id="samlSPSLO" name="slo_url" value="{{.Data.Form.SLOURL}}" placeholder="https://sp.example.com/saml/slo">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted" for="samlSPNameID">NameID format</label>
+                <select class="form-select form-select-sm" id="samlSPNameID" name="name_id_format">
+                    <option value="persistent" {{if eq .Data.Form.NameIDFormat "persistent"}}selected{{end}}>persistent</option>
+                    <option value="emailAddress" {{if eq .Data.Form.NameIDFormat "emailAddress"}}selected{{end}}>emailAddress</option>
+                    <option value="transient" {{if eq .Data.Form.NameIDFormat "transient"}}selected{{end}}>transient</option>
+                </select>
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="samlSPEnabled" name="enabled" {{if .Data.Form.Enabled}}checked{{end}}>
+                    <label class="form-check-label" for="samlSPEnabled">Enabled</label>
+                </div>
+            </div>
+            <div class="col-12">
+                <label class="form-label small text-muted" for="samlSPMapping">Attribute mapping (JSON object)</label>
+                <textarea class="form-control form-control-sm font-monospace" id="samlSPMapping" name="attribute_mapping" rows="4">{{.Data.Form.AttributeMapping}}</textarea>
+                <div class="form-text">Supported keys: email, givenName, familyName, name. Values are SAML attribute names.</div>
+            </div>
+            <div class="col-12">
+                <label class="form-label small text-muted" for="samlSPMetadata">SP metadata XML (optional)</label>
+                <textarea class="form-control form-control-sm font-monospace" id="samlSPMetadata" name="metadata_xml" rows="6" placeholder="Paste SP metadata XML to derive/validate entity ID, ACS/SLO URL and signing certificates.">{{.Data.Form.MetadataXML}}</textarea>
+                <div class="form-text">If provided, it must agree with the entity ID/ACS/SLO values above.</div>
+            </div>
+            <div class="col-12">
+                <button class="btn btn-sm btn-primary" type="submit">{{if .Data.EditingID}}Save service provider{{else}}Register service provider{{end}}</button>
+                {{if .Data.EditingID}}<a class="btn btn-sm btn-outline-secondary" href="/gui/saml-idp?app_id={{.Data.AppID}}">Cancel edit</a>{{end}}
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}
+{{end}}

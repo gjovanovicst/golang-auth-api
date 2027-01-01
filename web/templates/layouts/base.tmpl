@@ -254,6 +254,13 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link sidebar-link{{if eq .ActivePage "saml-idp"}} active{{end}}" href="/gui/saml-idp"
+                       data-page="saml-idp"
+                       hx-get="/gui/saml-idp" hx-target="#page-content" hx-select="#page-content" hx-swap="outerHTML show:no-scroll" hx-push-url="true">
+                        <i class="bi bi-bank"></i> SAML IdP
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link sidebar-link{{if eq .ActivePage "session-groups"}} active{{end}}" href="/gui/session-groups"
                        data-page="session-groups"
                        hx-get="/gui/session-groups" hx-target="#page-content" hx-select="#page-content" hx-swap="outerHTML show:no-scroll" hx-push-url="true">
@@ -508,6 +515,7 @@
                 'webhooks': 'Webhooks',
                 'session-groups': 'Session Groups',
                 'enterprise-sso': 'Enterprise SSO',
+                'saml-idp': 'SAML IdP',
                 'ai-operations': 'AI Operations',
                 'monitoring': 'System Health',
                 'settings': 'Settings',

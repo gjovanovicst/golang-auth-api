@@ -35,6 +35,7 @@ import (
 	"github.com/gjovanovicst/auth_api/internal/ratelimit"
 	"github.com/gjovanovicst/auth_api/internal/rbac"
 	"github.com/gjovanovicst/auth_api/internal/redis"
+	"github.com/gjovanovicst/auth_api/internal/samlidp"
 	"github.com/gjovanovicst/auth_api/internal/scim"
 	"github.com/gjovanovicst/auth_api/internal/session"
 	sessiongroup "github.com/gjovanovicst/auth_api/internal/sessiongroup"
@@ -116,6 +117,7 @@ func main() {
 	viper.SetDefault("OIDC_ENABLED", false)
 	viper.SetDefault("OIDC_DEFAULT_APP_ID", "00000000-0000-0000-0000-000000000001")
 	viper.SetDefault("PUBLIC_URL", "http://localhost:8080")
+	viper.SetDefault("SAML_IDP_ALLOW_INSECURE_SP_URLS", false)
 	viper.SetDefault("EMAIL_DSN_POLL_INTERVAL_MINUTES", 5)
 	viper.SetDefault("EMAIL_DSN_MAILBOX", "INBOX")
 	viper.SetDefault("FRONTEND_URL", "http://localhost:5173")
@@ -332,6 +334,9 @@ func main() {
 	adminHandler.SSOService = orgSSOService
 	adminHandler.OrgAISettings = orgAISettingsService
 	adminHandler.Assistant = assistantService
+	samlIDPService := samlidp.NewService(samlidp.NewGORMStore(database.DB), webhookCipher, viper.GetString("PUBLIC_URL"))
+	samlIDPService.AllowInsecureSPURLs = viper.GetBool("SAML_IDP_ALLOW_INSECURE_SP_URLS")
+	samlIDPHandler := samlidp.NewHandler(samlIDPService, adminRepo, adminRepo)
 	userHandler.SSOPolicy = orgSSOService
 	orgSSOLogin := orgsso.NewLoginService(orgSSOService, database.DB, userRepo, socialService, orgsso.NewRedisStateStore())
 	orgSSOHandler := orgsso.NewHandler(orgSSOLogin)
@@ -390,6 +395,7 @@ func main() {
 	guiHandler.WebhookService = webhookService
 	guiHandler.SCIMService = scimService
 	guiHandler.SSOService = orgSSOService
+	guiHandler.SAMLService = samlIDPService
 	guiHandler.AISettings = aiSettingsService
 	guiHandler.OrgAISettings = orgAISettingsService
 	guiHandler.Assistant = assistantService
@@ -658,6 +664,12 @@ func main() {
 		enterpriseSSO.POST("/exchange", middleware.APILoginRateLimit(), orgSSOHandler.Exchange)
 	}
 
+	// Application-scoped SAML 2.0 IdP metadata (public; SAML SPs fetch it without app headers).
+	samlIDPGroup := r.Group("/saml/idp")
+	{
+		samlIDPGroup.GET("/:app_id/metadata", samlIDPHandler.Metadata)
+	}
+
 	// Account linking initiation routes (require JWT authentication)
 	authLink := r.Group("/auth")
 	authLink.Use(middleware.AuthMiddlewareWithAccessCheck(userRepo))
@@ -820,6 +832,14 @@ func main() {
 		adminRoutes.POST("/apps", adminHandler.CreateApp)
 		adminRoutes.GET("/apps/:id", adminHandler.GetAppDetails)
 		adminRoutes.POST("/apps/:id/oauth-config", adminHandler.UpsertOAuthConfig)
+		adminRoutes.GET("/apps/:id/saml-idp", samlIDPHandler.GetConfig)
+		adminRoutes.PUT("/apps/:id/saml-idp", samlIDPHandler.UpdateConfig)
+		adminRoutes.POST("/apps/:id/saml-idp/rotate-key", samlIDPHandler.RotateKey)
+		adminRoutes.GET("/apps/:id/saml-idp/service-providers", samlIDPHandler.ListServiceProviders)
+		adminRoutes.POST("/apps/:id/saml-idp/service-providers", samlIDPHandler.CreateServiceProvider)
+		adminRoutes.GET("/apps/:id/saml-idp/service-providers/:provider_id", samlIDPHandler.GetServiceProvider)
+		adminRoutes.PUT("/apps/:id/saml-idp/service-providers/:provider_id", samlIDPHandler.UpdateServiceProvider)
+		adminRoutes.DELETE("/apps/:id/saml-idp/service-providers/:provider_id", samlIDPHandler.DeleteServiceProvider)
 
 		// Email management API
 		adminRoutes.GET("/email-types", adminHandler.ListEmailTypes)
@@ -1296,6 +1316,13 @@ func main() {
 			guiAuth.GET("/oidc-clients/:id/delete", guiHandler.OIDCClientDeleteConfirm)
 			guiAuth.DELETE("/oidc-clients/:id", guiHandler.OIDCClientDelete)
 			guiAuth.POST("/oidc-clients/:id/rotate-secret", guiHandler.OIDCClientRotateSecret)
+
+			// Application SAML IdP configuration and service-provider registration (v2.6)
+			guiAuth.GET("/saml-idp", guiHandler.SAMLIdPPage)
+			guiAuth.POST("/saml-idp/config", guiHandler.SAMLIdPConfigSave)
+			guiAuth.POST("/saml-idp/rotate-key", guiHandler.SAMLIdPRotateKey)
+			guiAuth.POST("/saml-idp/service-providers", guiHandler.SAMLServiceProviderSave)
+			guiAuth.POST("/saml-idp/service-providers/:sp_id/delete", guiHandler.SAMLServiceProviderDelete)
 
 			// Session Group management
 			guiAuth.GET("/session-groups", guiHandler.SessionGroupPage)

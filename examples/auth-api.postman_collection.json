@@ -6127,6 +6127,255 @@
       ]
     },
     {
+      "name": "Admin - SAML IdP",
+      "item": [
+        {
+          "name": "Get app SAML IdP configuration",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/saml-idp",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "saml-idp"
+              ]
+            }
+          },
+          "description": "Returns the app SAML IdP configuration, public certificate metadata and public URLs. Private keys are never returned.\n\n`GET /admin/apps/{id}/saml-idp`"
+        },
+        {
+          "name": "Update app SAML IdP configuration",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/saml-idp",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "saml-idp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false,\n  \"entity_id\": \"00000000-0000-0000-0000-000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Enables/disables the app SAML IdP and optionally sets an entity-ID override. Enabling generates the first signing key when needed.\n\n`PUT /admin/apps/{id}/saml-idp`"
+        },
+        {
+          "name": "Rotate app SAML IdP signing key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/saml-idp/rotate-key",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "saml-idp",
+                "rotate-key"
+              ]
+            }
+          },
+          "description": "Generates a new signing key/certificate and keeps the previous public certificate in metadata for the overlap window.\n\n`POST /admin/apps/{id}/saml-idp/rotate-key`"
+        },
+        {
+          "name": "List SAML service providers for an app",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/saml-idp/service-providers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "saml-idp",
+                "service-providers"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Register a SAML service provider",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/saml-idp/service-providers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "saml-idp",
+                "service-providers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"acs_url\": \"https://example.com/webhook\",\n  \"attribute_mapping\": {},\n  \"enabled\": false,\n  \"entity_id\": \"00000000-0000-0000-0000-000000000001\",\n  \"metadata_xml\": \"\",\n  \"name\": \"\",\n  \"name_id_format\": \"\",\n  \"slo_url\": \"https://example.com/webhook\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Registers an SP from explicit values or validated SP metadata XML. SP entity IDs are unique per application.\n\n`POST /admin/apps/{id}/saml-idp/service-providers`"
+        },
+        {
+          "name": "Get a SAML service provider",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/saml-idp/service-providers/{{provider_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "saml-idp",
+                "service-providers",
+                "{{provider_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update a SAML service provider",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/saml-idp/service-providers/{{provider_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "saml-idp",
+                "service-providers",
+                "{{provider_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"acs_url\": \"https://example.com/webhook\",\n  \"attribute_mapping\": {},\n  \"enabled\": false,\n  \"entity_id\": \"00000000-0000-0000-0000-000000000001\",\n  \"metadata_xml\": \"\",\n  \"name\": \"\",\n  \"name_id_format\": \"\",\n  \"slo_url\": \"https://example.com/webhook\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete a SAML service provider",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/apps/{{id}}/saml-idp/service-providers/{{provider_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{id}}",
+                "saml-idp",
+                "service-providers",
+                "{{provider_id}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Admin - SCIM",
       "item": [
         {
@@ -6645,6 +6894,36 @@
               ]
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "SAML IdP",
+      "item": [
+        {
+          "name": "Get app SAML IdP metadata",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/saml/idp/{{app_id}}/metadata",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "saml",
+                "idp",
+                "{{app_id}}",
+                "metadata"
+              ]
+            }
+          },
+          "description": "Returns the public SAML 2.0 identity-provider metadata XML. No authentication or X-App-ID header is required.\n\n`GET /saml/idp/{app_id}/metadata`"
         }
       ]
     },

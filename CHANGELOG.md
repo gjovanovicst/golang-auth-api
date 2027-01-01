@@ -7,7 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No changes yet._
+### Added
+- **SAML IdP foundation ([#221](https://github.com/gjovanovicst/golang-auth-api/issues/221))** — app-scoped SAML IdP config, encrypted signing-key rotation, SP metadata import/validation, multiple SP registrations, public IdP metadata endpoint and admin API/GUI; assertion SSO/SLO follows in v2.6.
 
 ## [SDK 0.2.0] - 2027-01-01
 

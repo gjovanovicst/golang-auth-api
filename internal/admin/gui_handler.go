@@ -31,6 +31,7 @@ import (
 	"github.com/gjovanovicst/auth_api/internal/ratelimit"
 	"github.com/gjovanovicst/auth_api/internal/rbac"
 	"github.com/gjovanovicst/auth_api/internal/redis"
+	"github.com/gjovanovicst/auth_api/internal/samlidp"
 	"github.com/gjovanovicst/auth_api/internal/scim"
 	"github.com/gjovanovicst/auth_api/internal/twofa"
 	userimport "github.com/gjovanovicst/auth_api/internal/user"
@@ -84,6 +85,7 @@ type GUIHandler struct {
 	BruteForceService *bruteforce.Service            // Brute-force protection service for account unlock (nil = disabled)
 	WebhookService    *webhook.Service               // Webhook management service (nil = webhooks disabled)
 	OIDCService       *oidcpkg.Service               // OIDC provider service (nil = OIDC disabled)
+	SAMLService       *samlidp.Service               // App-scoped SAML IdP configuration (v2.6)
 	TrustedDeviceRepo *twofa.TrustedDeviceRepository // Trusted device repository (nil = feature disabled)
 	HealthHandler     *healthpkg.Handler             // System health + metrics (nil = monitoring disabled)
 }

@@ -55,6 +55,31 @@ func ConsumeSSOExchangeCode(code string) (string, error) {
 	return popSSOValue("sso:exchange:" + code)
 }
 
+// SetSAMLIdPLoginState stores a browser-bound SAML IdP login transaction.
+func SetSAMLIdPLoginState(nonce, payload string, ttl time.Duration) error {
+	if Rdb == nil {
+		return errors.New("redis is not connected")
+	}
+	return Rdb.Set(ctx, "saml:idp:login:"+nonce, payload, ttl).Err()
+}
+
+// GetSAMLIdPLoginState reads a SAML IdP login transaction without consuming it.
+func GetSAMLIdPLoginState(nonce string) (string, error) {
+	if Rdb == nil {
+		return "", errors.New("redis is not connected")
+	}
+	value, err := Rdb.Get(ctx, "saml:idp:login:"+nonce).Result()
+	if errors.Is(err, goredis.Nil) {
+		return "", nil
+	}
+	return value, err
+}
+
+// ConsumeSAMLIdPLoginState atomically returns and deletes a SAML IdP login transaction.
+func ConsumeSAMLIdPLoginState(nonce string) (string, error) {
+	return popSSOValue("saml:idp:login:" + nonce)
+}
+
 // ClaimSAMLAssertion records a SAML assertion ID for the assertion lifetime. It returns
 // false when the ID was already recorded (replay).
 func ClaimSAMLAssertion(assertionID string, ttl time.Duration) (bool, error) {

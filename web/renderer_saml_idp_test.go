@@ -66,3 +66,36 @@ func TestSAMLIdPTemplate(t *testing.T) {
 		t.Fatal("SAML IdP page rendered private key material")
 	}
 }
+
+func TestSAMLLoginAndErrorTemplates(t *testing.T) {
+	login := renderTemplateForTest(t, "saml_login", map[string]interface{}{
+		"AppID":               "app-1",
+		"AppName":             "Acme",
+		"SPName":              "Example SP",
+		"State":               "state-token",
+		"PasskeyLoginEnabled": true,
+		"Theme":               "light",
+	})
+	for _, want := range []string{
+		"Sign in",
+		"Example SP",
+		"Sign in with a passkey",
+		`id="passwordForm"`,
+		`id="twofaForm"`,
+		"/2fa/login-verify",
+		"state: state",
+		"data-app-id=\"app-1\"",
+	} {
+		if !strings.Contains(login, want) {
+			t.Fatalf("SAML login page is missing %q", want)
+		}
+	}
+	errorPage := renderTemplateForTest(t, "saml_error", map[string]interface{}{
+		"Message": "Sign-in request expired.",
+		"Theme":   "light",
+	})
+	if !strings.Contains(errorPage, "Sign-in request expired.") ||
+		!strings.Contains(errorPage, "Sign-in could not be completed") {
+		t.Fatalf("SAML error page is missing the generic message: %s", errorPage)
+	}
+}

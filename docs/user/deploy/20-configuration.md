@@ -131,8 +131,9 @@ is required for multi-tenant deployments.
 | `SAML_IDP_ALLOW_INSECURE_SP_URLS` | `false` | Development-only exception allowing `http://localhost`/loopback SP entity/ACS/SLO URLs. Keep false in production. |
 
 The app signing key uses the existing `WEBHOOK_SECRET_ENCRYPTION_KEY`/previous-version
-keyring. `PUBLIC_URL` must be externally reachable for metadata and future SSO/SLO URLs.
-See [SAML IdP for applications](36-saml-idp.md).
+keyring. `PUBLIC_URL` must be externally reachable for metadata, SSO and SLO URLs, and
+Redis must be available fail-closed for SAML login/replay state. See
+[SAML IdP for applications](36-saml-idp.md).
 
 ## WebAuthn
 

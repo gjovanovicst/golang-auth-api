@@ -6901,6 +6901,31 @@
       "name": "SAML IdP",
       "item": [
         {
+          "name": "SAML IdP login page",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/saml/idp/{{app_id}}/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "saml",
+                "idp",
+                "{{app_id}}",
+                "login"
+              ]
+            }
+          },
+          "description": "Browser login page that uses the normal Auth API login, 2FA and passkey endpoints and then completes the SAML response with the resulting user access token.\n\n`GET /saml/idp/{app_id}/login`"
+        },
+        {
           "name": "Get app SAML IdP metadata",
           "request": {
             "method": "GET",
@@ -6924,6 +6949,145 @@
             }
           },
           "description": "Returns the public SAML 2.0 identity-provider metadata XML. No authentication or X-App-ID header is required.\n\n`GET /saml/idp/{app_id}/metadata`"
+        },
+        {
+          "name": "SP-initiated SAML Single Logout",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/saml/idp/{{app_id}}/slo",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "saml",
+                "idp",
+                "{{app_id}}",
+                "slo"
+              ]
+            }
+          },
+          "description": "Validates a signed LogoutRequest from a registered SP and returns a signed LogoutResponse. Local Auth API sessions are not modified.\n\n`GET /saml/idp/{app_id}/slo`"
+        },
+        {
+          "name": "SP-initiated SAML Single Logout (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/saml/idp/{{app_id}}/slo",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "saml",
+                "idp",
+                "{{app_id}}",
+                "slo"
+              ]
+            }
+          },
+          "description": "Validates a signed LogoutRequest from a registered SP and returns a signed LogoutResponse. Local Auth API sessions are not modified.\n\n`POST /saml/idp/{app_id}/slo`"
+        },
+        {
+          "name": "Start SP-initiated SAML SSO",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/saml/idp/{{app_id}}/sso",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "saml",
+                "idp",
+                "{{app_id}}",
+                "sso"
+              ]
+            }
+          },
+          "description": "Validates a SAML AuthnRequest against the registered SP and redirects the browser to the app SAML login page. The response is issued only after the normal Auth API login/2FA/passkey flow and a user access token bound to the same app.\n\n`GET /saml/idp/{app_id}/sso`"
+        },
+        {
+          "name": "Start SP-initiated SAML SSO (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/saml/idp/{{app_id}}/sso",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "saml",
+                "idp",
+                "{{app_id}}",
+                "sso"
+              ]
+            }
+          },
+          "description": "Validates a SAML AuthnRequest against the registered SP and redirects the browser to the app SAML login page. The response is issued only after the normal Auth API login/2FA/passkey flow and a user access token bound to the same app.\n\n`POST /saml/idp/{app_id}/sso`"
+        },
+        {
+          "name": "Complete SP-initiated SAML SSO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-App-ID",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/saml/idp/{{app_id}}/sso/complete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "saml",
+                "idp",
+                "{{app_id}}",
+                "sso",
+                "complete"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Validates the browser-bound SAML login transaction and the normal Auth API access token, then returns the signed SAML Response HTML form for the registered SP ACS URL. The token's application must match app_id.\n\n`POST /saml/idp/{app_id}/sso/complete`"
         }
       ]
     },

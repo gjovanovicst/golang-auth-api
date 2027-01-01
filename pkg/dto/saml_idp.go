@@ -44,6 +44,12 @@ type SAMLServiceProviderResponse struct {
 	UpdatedAt        time.Time         `json:"updated_at"`
 }
 
+// SAMLSSOCompleteRequest carries the browser-bound SAML login transaction state to the
+// authenticated completion endpoint.
+type SAMLSSOCompleteRequest struct {
+	State string `json:"state" form:"state" binding:"required"`
+}
+
 // SAMLServiceProviderListResponse lists an application's registered SPs.
 type SAMLServiceProviderListResponse struct {
 	ServiceProviders []SAMLServiceProviderResponse `json:"service_providers"`

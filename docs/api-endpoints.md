@@ -1,7 +1,9 @@
 # API Endpoints
 
-All endpoints (except `/swagger/*`, `/admin/*`, OAuth callbacks, and the public SAML IdP
-metadata endpoint) require the `X-App-ID` header.
+All endpoints (except `/swagger/*`, `/admin/*`, `/gui/*`, OAuth callbacks, enterprise SSO
+callbacks and the public/SP-facing SAML IdP routes under `/saml/idp/{app_id}/`) require the
+`X-App-ID` header. The SAML completion route additionally requires a normal user bearer
+token.
 
 Interactive documentation is available at [http://localhost:8080/swagger/index.html](http://localhost:8080/swagger/index.html) when the server is running.
 
@@ -274,15 +276,20 @@ For detailed request/response schemas, see [API.md](API.md).
 
 ---
 
-## SAML IdP Metadata
+## SAML IdP
 
 | Endpoint | Method | Description | Auth |
 |----------|--------|-------------|------|
 | `/saml/idp/:app_id/metadata` | GET | Public SAML 2.0 IdP metadata (public certificates and SSO/SLO URLs) | No |
+| `/saml/idp/:app_id/sso` | GET/POST | Accept an SP SAML AuthnRequest and start the browser login flow | No |
+| `/saml/idp/:app_id/login` | GET | SAML IdP login page backed by the normal login/2FA/passkey APIs | No (state + cookie) |
+| `/saml/idp/:app_id/sso/complete` | POST | Validate the user access token and login transaction, then return the signed SAML Response form | Bearer user token; token app must match |
+| `/saml/idp/:app_id/slo` | GET/POST | Validate a signed SP LogoutRequest and return a signed LogoutResponse | SP signature |
 
-The metadata endpoint requires no `X-App-ID` header. The `/saml/idp/:app_id/sso` and
-`/saml/idp/:app_id/slo` assertion endpoints are delivered in the follow-up v2.6 slice and
-currently return 404.
+The metadata, SSO, login and SLO routes require no `X-App-ID` header. The completion route
+uses the normal user access token; the SAML login page calls `/login`, `/2fa/*` and
+`/passkey/login/*` with `X-App-ID` before posting the access token to completion. The local
+Auth API session remains authoritative for SLO.
 
 ---
 

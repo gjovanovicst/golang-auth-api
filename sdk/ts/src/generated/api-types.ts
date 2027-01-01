@@ -927,6 +927,10 @@ export interface SAMLIdPConfigResponse {
 	"sso_url"?: string;
 }
 
+export interface SAMLSSOCompleteRequest {
+	"state": string;
+}
+
 export interface SAMLServiceProviderListResponse {
 	"service_providers"?: SAMLServiceProviderResponse[];
 }

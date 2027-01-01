@@ -57,6 +57,21 @@ func (s *GORMStore) GetServiceProvider(
 	return &provider, nil
 }
 
+func (s *GORMStore) GetServiceProviderByEntityID(
+	ctx context.Context,
+	applicationID uuid.UUID,
+	entityID string,
+) (*models.SAMLServiceProvider, error) {
+	var provider models.SAMLServiceProvider
+	err := s.DB.WithContext(ctx).
+		Where("application_id = ? AND entity_id = ?", applicationID, entityID).
+		First(&provider).Error
+	if err != nil {
+		return nil, err
+	}
+	return &provider, nil
+}
+
 func (s *GORMStore) CreateServiceProvider(ctx context.Context, provider *models.SAMLServiceProvider) error {
 	return s.DB.WithContext(ctx).Create(provider).Error
 }

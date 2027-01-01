@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/crewjam/saml"
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/pkg/dto"
 	"github.com/gjovanovicst/auth_api/pkg/models"
@@ -25,11 +26,20 @@ type AppOrgChecker interface {
 	AppBelongsToOrganization(appID, organizationID string) (bool, error)
 }
 
-// Handler serves the admin API and the public SAML IdP metadata endpoint.
+// UserLookup loads the authenticated user needed for SAML attribute and access checks.
+type UserLookup interface {
+	GetUserByID(id string) (*models.User, error)
+}
+
+// Handler serves the admin API, the public SAML IdP endpoints and the service-provider
+// SSO/SLO flow.
 type Handler struct {
-	Service    *Service
-	Apps       AppLookup
-	OrgChecker AppOrgChecker
+	Service     *Service
+	Apps        AppLookup
+	OrgChecker  AppOrgChecker
+	Users       UserLookup
+	State       LoginStateStore
+	ReplayCache saml.AssertionReplayCache
 }
 
 // NewHandler creates the SAML IdP HTTP handler.

@@ -228,6 +228,8 @@ func MigrateDatabase() {
 		&models.WebhookDelivery{},         // Webhook delivery history and retry tracking
 		&models.OIDCClient{},              // OIDC relying-party clients (per-app)
 		&models.OIDCAuthCode{},            // OIDC single-use authorization codes
+		&models.SAMLIdPConfig{},           // App-scoped SAML 2.0 IdP configuration (v2.6)
+		&models.SAMLServiceProvider{},     // App-scoped SAML service-provider registrations (v2.6)
 		&models.TrustedDevice{},           // Trusted device tokens for 2FA bypass
 		&models.SessionGroup{},            // SSO session groups (cross-app shared auth)
 		&models.SessionGroupApp{},         // Join table: app membership in a session group

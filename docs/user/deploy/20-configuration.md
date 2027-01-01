@@ -16,7 +16,7 @@ overridden per application from the admin GUI.
 | `ADMIN_URL` | — | Base URL used in admin-facing links |
 | `TRUSTED_PROXIES` | empty (trust no proxy) | Comma-separated IP addresses/CIDRs of reverse proxies whose `X-Forwarded-For`/`X-Real-IP` headers may be trusted. With an empty value the TCP peer address is used and client-supplied forwarding headers are ignored; rate limits, IP rules and audit entries all use the resolved client IP. Set this only to addresses of your own proxy (e.g. `127.0.0.1` or the proxy's private IP/CIDR). |
 | `FRONTEND_URL` | `http://localhost:5173` | Default frontend used in emails |
-| `PUBLIC_URL` | `http://localhost:8080` | Public base URL (OIDC issuer, links) |
+| `PUBLIC_URL` | `http://localhost:8080` | Public base URL (OIDC issuer, SAML IdP metadata/SSO/SLO URLs, links) |
 
 ## Database and Redis
 
@@ -123,6 +123,16 @@ is required for multi-tenant deployments.
 | `OIDC_ID_TOKEN_EXPIRATION_MINUTES` | `60` | ID token lifetime |
 | `OIDC_AUTH_CODE_EXPIRATION_MINUTES` | `10` | Authorization code lifetime |
 | `OIDC_DEFAULT_APP_ID` | `0000…0001` | Target of `/.well-known/openid-configuration` |
+
+## SAML IdP (applications)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SAML_IDP_ALLOW_INSECURE_SP_URLS` | `false` | Development-only exception allowing `http://localhost`/loopback SP entity/ACS/SLO URLs. Keep false in production. |
+
+The app signing key uses the existing `WEBHOOK_SECRET_ENCRYPTION_KEY`/previous-version
+keyring. `PUBLIC_URL` must be externally reachable for metadata and future SSO/SLO URLs.
+See [SAML IdP for applications](36-saml-idp.md).
 
 ## WebAuthn
 

@@ -6,6 +6,9 @@ AuthnRequest redirect and ACS response validation/JIT are implemented. The owner
 are available. SAML single logout, IdP-initiated login and SCIM completion remain in the
 v2.1 milestone.
 
+For the reverse direction — the Auth API acting as a SAML 2.0 identity provider for
+applications — see [SAML IdP for applications](36-saml-idp.md).
+
 ## Configure via the admin API
 
 Use an admin key scoped to the organisation (global key + `X-Organization-ID`, or an

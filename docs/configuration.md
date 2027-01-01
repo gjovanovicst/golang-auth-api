@@ -209,6 +209,26 @@ RSA key pairs for RS256 ID token signing are generated automatically per-applica
 
 ---
 
+## SAML IdP (Applications)
+
+Each application can act as a SAML 2.0 identity provider. Enable it per app through the
+Admin API/GUI; signing keys are generated automatically and encrypted with the existing
+`WEBHOOK_SECRET_ENCRYPTION_KEY` keyring.
+
+```bash
+# Public base URL used in metadata, SSO and SLO URLs
+PUBLIC_URL=https://auth.example.com
+
+# Development-only: allow http://localhost/loopback SP entity/ACS/SLO URLs.
+# Keep false in production.
+SAML_IDP_ALLOW_INSECURE_SP_URLS=false
+```
+
+See [SAML IdP for applications](user/deploy/36-saml-idp.md) for the admin routes, SP
+metadata import, public metadata endpoint and key rotation.
+
+---
+
 ## GeoIP / IP Access Rules
 
 IP-based access rules (CIDR blocks, country allow/block lists) require a MaxMind GeoLite2 database file.

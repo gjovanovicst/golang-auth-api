@@ -55,6 +55,7 @@ If the admin account has two-factor authentication enabled, a 2FA verification s
 | **Email Types** | Configure email type settings |
 | **Webhooks** | Register and manage webhook endpoints per application, view delivery history |
 | **OIDC Clients** | Register and manage relying-party OIDC clients, rotate client secrets |
+| **SAML IdP** | Enable app SAML IdP, register service providers/import metadata, view public metadata URLs and rotate signing keys |
 | **IP Rules** | Define per-application CIDR/country allow-lists and block-lists, test IP access |
 | **Monitoring** | Live health check (database, Redis, SMTP) and Prometheus metrics summary |
 | **Settings** | View and override system settings |

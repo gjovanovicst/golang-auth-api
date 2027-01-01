@@ -201,6 +201,19 @@ OIDC_AUTH_CODE_EXPIRATION_MINUTES=5    # Authorization code lifetime (default: 5
 
 > RSA key pairs for RS256 ID token signing are auto-generated per application and stored in the database.
 
+## SAML IdP (Applications)
+
+```bash
+# Public base URL used in metadata, SSO and SLO URLs
+PUBLIC_URL=https://auth.example.com
+
+# Development-only: allow http://localhost/loopback SP entity/ACS/SLO URLs
+SAML_IDP_ALLOW_INSECURE_SP_URLS=false
+```
+
+App SAML signing keys are encrypted with `WEBHOOK_SECRET_ENCRYPTION_KEY`. See
+[SAML IdP for applications](../user/deploy/36-saml-idp.md).
+
 ## GeoIP Configuration
 
 ```bash

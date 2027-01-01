@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gjovanovicst/auth_api/internal/orgsso"
 	"github.com/gjovanovicst/auth_api/pkg/dto"
+	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/gjovanovicst/auth_api/web"
 	"github.com/google/uuid"
 )
@@ -537,4 +538,62 @@ func (h *GUIHandler) SSOPolicyDelete(c *gin.Context) {
 		return
 	}
 	h.renderSSOPolicy(c, "SSO policy deleted.", "")
+}
+
+// SSOBrandingPanel renders the organisation SSO branding form and current fallback.
+// GET /gui/sso/branding
+func (h *GUIHandler) SSOBrandingPanel(c *gin.Context) {
+	h.renderSSOBranding(c, "", "")
+}
+
+func (h *GUIHandler) renderSSOBranding(c *gin.Context, success, errMsg string) {
+	if !h.ssoGUIAllowed(c) {
+		h.ssoGUIRenderForbidden(c)
+		return
+	}
+	organizationID := h.ssoOrganizationID(c)
+	branding, err := h.SSOService.GetBranding(organizationID)
+	if err != nil {
+		errMsg = "Failed to load SSO branding."
+	}
+	organization := &models.Organization{ID: organizationID, Name: activeOrganizationName(c)}
+	c.HTML(http.StatusOK, "sso_branding", gin.H{
+		"Branding":  ssoBrandingResponse(organization, branding),
+		"Success":   success,
+		"Error":     errMsg,
+		"CSRFToken": getCSRFToken(c),
+	})
+}
+
+// SSOBrandingSave validates and stores the organisation's SSO branding.
+// PUT /gui/sso/branding
+func (h *GUIHandler) SSOBrandingSave(c *gin.Context) {
+	if !h.ssoGUIAllowed(c) {
+		h.ssoGUIRenderForbidden(c)
+		return
+	}
+	if _, err := h.SSOService.SetBranding(h.ssoOrganizationID(c), orgsso.BrandingInput{
+		DisplayName:    c.PostForm("display_name"),
+		LogoURL:        c.PostForm("logo_url"),
+		PrimaryColor:   c.PostForm("primary_color"),
+		SecondaryColor: c.PostForm("secondary_color"),
+	}); err != nil {
+		h.renderSSOBranding(c, "", ssoGUIError(err, "Failed to save SSO branding."))
+		return
+	}
+	h.renderSSOBranding(c, "SSO branding saved.", "")
+}
+
+// SSOBrandingDelete removes custom SSO branding and restores the fallback.
+// DELETE /gui/sso/branding
+func (h *GUIHandler) SSOBrandingDelete(c *gin.Context) {
+	if !h.ssoGUIAllowed(c) {
+		h.ssoGUIRenderForbidden(c)
+		return
+	}
+	if err := h.SSOService.DeleteBranding(h.ssoOrganizationID(c)); err != nil {
+		h.renderSSOBranding(c, "", ssoGUIError(err, "Failed to remove SSO branding."))
+		return
+	}
+	h.renderSSOBranding(c, "SSO branding removed. The organisation name and deployment theme apply.", "")
 }

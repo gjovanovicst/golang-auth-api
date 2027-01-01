@@ -28,6 +28,9 @@ federation are unchanged.
 2. Enter the admin's email address. The page discovers providers only for the organisation
    that owns the **verified** email domain. Unknown or unverified domains receive a generic
    "no providers" response, and providers from other organisations are never enumerated.
+   The discovery page then displays the organisation's validated SSO branding (display
+   name, logo and colours) with a safe fallback to the organisation name and deployment
+   theme; see [SSO login branding](38-sso-login-branding.md).
 3. Choose an enabled provider. The API creates a single-use, browser-bound transaction in
    the shared state store and redirects to the IdP with OIDC state/nonce/PKCE or SAML
    RelayState/AuthnRequest.

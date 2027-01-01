@@ -139,6 +139,19 @@ func (s *LoginService) Providers(appID uuid.UUID) ([]models.OrganizationSSOProvi
 	return enabled, nil
 }
 
+// BrandingForApp returns the effective organisation branding for an application's SSO
+// login surface, including the organisation-name fallback.
+func (s *LoginService) BrandingForApp(appID uuid.UUID) (Branding, error) {
+	if s.Users == nil || s.Config == nil {
+		return Branding{}, errors.New("SSO branding is not configured")
+	}
+	organizationID, err := s.Users.GetOrganizationIDForApp(appID.String())
+	if err != nil {
+		return Branding{}, invalidf("application not found")
+	}
+	return s.Config.ResolveBranding(organizationID)
+}
+
 // Start validates the app/provider, creates PKCE/state/login transaction and returns the
 // IdP authorization URL.
 func (s *LoginService) Start(ctx context.Context, appID, providerID uuid.UUID, redirectURI string) (*StartResult, error) {

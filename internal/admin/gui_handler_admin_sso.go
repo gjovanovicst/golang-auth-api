@@ -61,6 +61,7 @@ func (h *GUIHandler) renderAdminSSOLogin(
 	redirect string,
 	errorMessage string,
 	providers []models.OrganizationSSOProvider,
+	branding orgsso.Branding,
 ) {
 	c.Header("Cache-Control", "no-store")
 	c.HTML(status, "admin_sso_login", gin.H{
@@ -69,6 +70,7 @@ func (h *GUIHandler) renderAdminSSOLogin(
 		"Redirect":  redirect,
 		"Error":     errorMessage,
 		"Providers": providers,
+		"Branding":  branding,
 	})
 }
 
@@ -83,7 +85,7 @@ func (h *GUIHandler) AdminSSOLoginPage(c *gin.Context) {
 	if c.Query("sso_error") != "" {
 		errorMessage = "SSO sign-in could not be completed. Please try again."
 	}
-	h.renderAdminSSOLogin(c, http.StatusOK, "", safeAdminRedirect(c.Query("redirect")), errorMessage, nil)
+	h.renderAdminSSOLogin(c, http.StatusOK, "", safeAdminRedirect(c.Query("redirect")), errorMessage, nil, orgsso.Branding{})
 }
 
 // AdminSSOLoginDiscover resolves enabled providers for a verified email domain.
@@ -96,26 +98,32 @@ func (h *GUIHandler) AdminSSOLoginDiscover(c *gin.Context) {
 	redirect := safeAdminRedirect(c.PostForm("redirect"))
 	if _, exists := c.Get(web.RateLimitErrorKey); exists {
 		h.renderAdminSSOLogin(c, http.StatusTooManyRequests, "", redirect,
-			"Too many sign-in attempts. Please wait and try again.", nil)
+			"Too many sign-in attempts. Please wait and try again.", nil, orgsso.Branding{})
 		return
 	}
 	email := strings.TrimSpace(c.PostForm("email"))
 	if email == "" {
-		h.renderAdminSSOLogin(c, http.StatusBadRequest, email, redirect, "Email address is required.", nil)
+		h.renderAdminSSOLogin(c, http.StatusBadRequest, email, redirect, "Email address is required.", nil, orgsso.Branding{})
 		return
 	}
 	providers, err := h.AdminSSOLogin.DiscoverProviders(email)
 	if err != nil {
 		h.renderAdminSSOLogin(c, http.StatusInternalServerError, email, redirect,
-			"SSO sign-in is unavailable. Please try again.", nil)
+			"SSO sign-in is unavailable. Please try again.", nil, orgsso.Branding{})
 		return
 	}
 	if len(providers) == 0 {
 		h.renderAdminSSOLogin(c, http.StatusBadRequest, email, redirect,
-			"No organization SSO providers are available for that email address.", nil)
+			"No organization SSO providers are available for that email address.", nil, orgsso.Branding{})
 		return
 	}
-	h.renderAdminSSOLogin(c, http.StatusOK, email, redirect, "", providers)
+	branding := orgsso.Branding{}
+	if h.AdminSSOLogin.Config != nil {
+		if resolved, resolveErr := h.AdminSSOLogin.Config.ResolveBranding(providers[0].OrganizationID); resolveErr == nil {
+			branding = resolved
+		}
+	}
+	h.renderAdminSSOLogin(c, http.StatusOK, email, redirect, "", providers, branding)
 }
 
 // AdminSSOLoginStart begins an OIDC or SAML login transaction for the selected provider.
@@ -128,12 +136,12 @@ func (h *GUIHandler) AdminSSOLoginStart(c *gin.Context) {
 	redirect := safeAdminRedirect(c.PostForm("redirect"))
 	if _, exists := c.Get(web.RateLimitErrorKey); exists {
 		h.renderAdminSSOLogin(c, http.StatusTooManyRequests, "", redirect,
-			"Too many sign-in attempts. Please wait and try again.", nil)
+			"Too many sign-in attempts. Please wait and try again.", nil, orgsso.Branding{})
 		return
 	}
 	providerID, err := uuid.Parse(c.Param("provider_id"))
 	if err != nil {
-		h.renderAdminSSOLogin(c, http.StatusBadRequest, "", redirect, "SSO sign-in could not be started.", nil)
+		h.renderAdminSSOLogin(c, http.StatusBadRequest, "", redirect, "SSO sign-in could not be started.", nil, orgsso.Branding{})
 		return
 	}
 	result, err := h.AdminSSOLogin.Start(c.Request.Context(), providerID, orgsso.AdminSSOPurposeLogin, "", redirect)
@@ -142,7 +150,7 @@ func (h *GUIHandler) AdminSSOLoginStart(c *gin.Context) {
 			"provider_id": providerID.String(),
 			"reason":      "start_rejected",
 		})
-		h.renderAdminSSOLogin(c, http.StatusBadRequest, "", redirect, "SSO sign-in could not be started.", nil)
+		h.renderAdminSSOLogin(c, http.StatusBadRequest, "", redirect, "SSO sign-in could not be started.", nil, orgsso.Branding{})
 		return
 	}
 	orgsso.SetAdminSSOStateCookie(c, result.StateNonce)

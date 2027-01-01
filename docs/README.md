@@ -31,6 +31,9 @@ Complete documentation for the Authentication API.
 | [AI operations runbook](user/deploy/33-ai-operations-runbook.md) | Admin AI provider/BYO, budgets, usage, key rotation and rollback |
 | [Reliability verification and failure drills](user/deploy/34-reliability-verification.md) | Fast load smoke, scheduled soak/failure drills, evidence template |
 | [Capacity, SLOs and incident recovery](user/deploy/35-capacity-slo-runbooks.md) | Capacity sizing, SLO/alert targets and dependency incident runbooks |
+| [SAML IdP for applications](user/deploy/36-saml-idp.md) | App-scoped SAML 2.0 IdP metadata, SP registration, SSO/SLO |
+| [Admin GUI SSO](user/deploy/37-admin-gui-sso.md) | Organisation IdP sign-in for explicitly linked admins |
+| [SSO login branding](user/deploy/38-sso-login-branding.md) | Organisation-scoped SSO display name, logo and colours |
 | [Activity Logging](activity-logging.md) | Smart logging, anomaly detection, retention policies |
 | [Swagger UI](http://localhost:8080/swagger/index.html) | Interactive API docs (when running) |
 

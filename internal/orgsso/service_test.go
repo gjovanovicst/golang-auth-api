@@ -21,6 +21,8 @@ type memStore struct {
 	domains   map[uuid.UUID]*models.OrganizationDomain
 	providers map[uuid.UUID]*models.OrganizationSSOProvider
 	policies  map[uuid.UUID]*models.OrganizationSSOPolicy
+	brandings map[uuid.UUID]*models.OrganizationSSOBranding
+	orgNames  map[uuid.UUID]string
 	appOrgs   map[uuid.UUID]uuid.UUID
 	teamOrgs  map[uuid.UUID]uuid.UUID
 }
@@ -30,6 +32,8 @@ func newMemStore() *memStore {
 		domains:   map[uuid.UUID]*models.OrganizationDomain{},
 		providers: map[uuid.UUID]*models.OrganizationSSOProvider{},
 		policies:  map[uuid.UUID]*models.OrganizationSSOPolicy{},
+		brandings: map[uuid.UUID]*models.OrganizationSSOBranding{},
+		orgNames:  map[uuid.UUID]string{},
 		appOrgs:   map[uuid.UUID]uuid.UUID{},
 		teamOrgs:  map[uuid.UUID]uuid.UUID{},
 	}
@@ -111,6 +115,34 @@ func (s *memStore) OrganizationIDForVerifiedDomain(domain string) (uuid.UUID, er
 		}
 	}
 	return uuid.Nil, gorm.ErrRecordNotFound
+}
+
+func (s *memStore) GetBranding(org uuid.UUID) (*models.OrganizationSSOBranding, error) {
+	branding := s.brandings[org]
+	if branding == nil {
+		return nil, nil
+	}
+	copied := *branding
+	return &copied, nil
+}
+
+func (s *memStore) UpsertBranding(branding *models.OrganizationSSOBranding) error {
+	copied := *branding
+	s.brandings[branding.OrganizationID] = &copied
+	return nil
+}
+
+func (s *memStore) DeleteBranding(org uuid.UUID) error {
+	delete(s.brandings, org)
+	return nil
+}
+
+func (s *memStore) OrganizationName(org uuid.UUID) (string, error) {
+	name, ok := s.orgNames[org]
+	if !ok {
+		return "", gorm.ErrRecordNotFound
+	}
+	return name, nil
 }
 
 func (s *memStore) ListProviders(org uuid.UUID) ([]models.OrganizationSSOProvider, error) {

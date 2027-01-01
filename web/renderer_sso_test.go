@@ -106,4 +106,25 @@ func TestEnterpriseSSOTemplates(t *testing.T) {
 			t.Fatalf("SAML edit form missing %q", want)
 		}
 	}
+
+	branding := renderTemplateForTest(t, "sso_branding", map[string]interface{}{
+		"CSRFToken": "csrf",
+		"Branding": map[string]interface{}{
+			"OrganizationName":     "Acme",
+			"DisplayName":          "Acme SSO",
+			"EffectiveDisplayName": "Acme SSO",
+			"LogoURL":              "https://cdn.example.test/logo.png",
+			"PrimaryColor":         "#4f46e5",
+			"SecondaryColor":       "#0ea5e9",
+			"HasBranding":          true,
+		},
+	})
+	for _, want := range []string{
+		"Acme SSO", "https://cdn.example.test/logo.png", "#4f46e5", "#0ea5e9",
+		`hx-put="/gui/sso/branding"`, `hx-delete="/gui/sso/branding"`, "Save branding", "Effective display name",
+	} {
+		if !strings.Contains(branding, want) {
+			t.Fatalf("branding panel missing %q", want)
+		}
+	}
 }

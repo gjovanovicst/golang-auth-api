@@ -21,7 +21,10 @@ it; organization admins use the scoped admin API and receive `403` on the GUI pa
    OIDC discovery/JWKS checks or SAML metadata/certificate validation. **Edit** keeps the
    client secret / stored IdP metadata when the secret or metadata field is left empty;
    secrets and metadata are never displayed back. The **Enabled** checkbox is explicit.
-4. **SSO policy** — set the organization default and optional per-application overrides to
+4. **SSO login branding** — optionally set a display name, public HTTPS logo URL and
+   primary/secondary hex colours for SSO login surfaces, with organisation-name and
+   deployment-theme fallbacks. See [SSO login branding](38-sso-login-branding.md).
+5. **SSO policy** — set the organization default and optional per-application overrides to
    `optional` or `required`. The GUI refuses `required` until at least one domain is verified
    and one provider is enabled. Delete a row to fall back to the less-specific policy.
 

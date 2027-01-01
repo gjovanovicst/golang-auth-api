@@ -39,11 +39,12 @@ func NewHandler(login *LoginService) *Handler {
 
 // Providers lists enabled providers for the app's organisation. It deliberately returns only
 // id/name/kind so the login page learns nothing about issuer/client/secret configuration.
+// The resolved organisation branding is included for safe SSO login rendering.
 // @Summary List enabled SSO providers for an application
 // @Tags SSO
 // @Produce json
 // @Param app_id path string true "Application ID"
-// @Success 200 {object} map[string]interface{}
+// @Success 200 {object} dto.PublicSSOProvidersResponse
 // @Failure 404 {object} map[string]string
 // @Router /auth/sso/{app_id}/providers [get]
 func (h *Handler) Providers(c *gin.Context) {
@@ -72,7 +73,21 @@ func (h *Handler) Providers(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "SSO policy is not available"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"providers": response, "sso_required": ssoRequired})
+	branding, err := h.Login.BrandingForApp(appID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "SSO branding is not available"})
+		return
+	}
+	c.JSON(http.StatusOK, dto.PublicSSOProvidersResponse{
+		Providers:   response,
+		SSORequired: ssoRequired,
+		Branding: dto.PublicSSOBrandingResponse{
+			DisplayName:    branding.DisplayName,
+			LogoURL:        branding.LogoURL,
+			PrimaryColor:   branding.PrimaryColor,
+			SecondaryColor: branding.SecondaryColor,
+		},
+	})
 }
 
 // SAMLMetadata returns the provider-specific SP metadata document for an IdP setup.

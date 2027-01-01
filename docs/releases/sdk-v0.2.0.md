@@ -3,8 +3,9 @@
 **Released: public SDK 0.2.0 parity, async Python, backend admin/SCIM clients and tokenless npm OIDC publishing.**
 
 This additive minor release targets Auth API **v2.4.0** (public API-compatible with the
-v2.2.0 target of SDK 0.1.0). Existing 0.1.x method calls remain source-compatible; no
-server migration is required for the SDKs.
+v2.2.0 target of SDK 0.1.0). The accompanying server release **v2.5.0** contains no server
+API, configuration or schema changes from v2.4.0. Existing 0.1.x method calls remain
+source-compatible; no server migration is required for the SDKs.
 
 ## Packages
 
@@ -16,7 +17,8 @@ server migration is required for the SDKs.
 
 The Go module tag also exposes the backend-only `sdk/go/authadmin` and
 `sdk/go/authadmin/scim` packages. Server tags (`v*`) and SDK tags (`sdk/<lang>/v*`) remain
-independent; this release does not publish a server version.
+independent; the accompanying server release is v2.5.0, while this SDK release does not
+itself publish server artifacts.
 
 ## Highlights
 

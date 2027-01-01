@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **SAML IdP foundation ([#221](https://github.com/gjovanovicst/golang-auth-api/issues/221))** — app-scoped SAML IdP config, encrypted signing-key rotation, SP metadata import/validation, multiple SP registrations, public IdP metadata endpoint and admin API/GUI.
 - **SAML IdP SP-initiated SSO and SLO ([#222](https://github.com/gjovanovicst/golang-auth-api/issues/222))** — registered-SP AuthnRequest validation, browser login/2FA/passkey completion, signed audience/recipient-scoped assertions, Redis request/assertion replay protection, signed SLO responses, generic eligibility errors, SAML_IDP_SSO/SAML_IDP_SLO audit events, test-SP coverage and operator docs.
 
+## [2.5.0] - 2027-01-01
+
+### Added
+- **SDK 0.2.0 and backend admin clients ([milestone v2.5.0](https://github.com/gjovanovicst/golang-auth-api/milestone/10))** — Go, TypeScript and Python SDK 0.2.0 with magic-link/passkey parity and async Python, backend-only Go admin and SCIM clients, npm OIDC trusted publishing, compatibility documentation and release/contract gates. This server release aligns the Auth API version with the SDK line; server code, HTTP API and schema are unchanged from 2.4.0. SDK packages remain independently tagged under `sdk/<lang>/v0.2.0`; see [SDK 0.2.0 release notes](docs/releases/sdk-v0.2.0.md).
+
 ## [SDK 0.2.0] - 2027-01-01
 
 ### Added

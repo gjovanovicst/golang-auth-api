@@ -118,6 +118,8 @@ var skippedMutations = map[string]bool{
 	"POST /admin/apps/:id/email-test":                true,
 	"POST /admin/apps/:id/send-email":                true,
 	"POST /admin/email-servers/:id/test":             true,
+	"POST /gui/step-up":                              true,
+	"POST /gui/step-up/2fa":                          true,
 }
 
 // RecordAIAction writes exactly one ADMIN_ACTION for a human-confirmed assistant mutation.
@@ -168,6 +170,9 @@ func AdminMutationMiddleware() gin.HandlerFunc {
 
 		c.Next()
 
+		if _, skipped := c.Get(web.AdminStepUpFailureKey); skipped {
+			return
+		}
 		status := c.Writer.Status()
 		if status < 200 || status >= 400 {
 			return

@@ -134,6 +134,24 @@ func TestAdminSSOActionUsesSafeSurface(t *testing.T) {
 	}
 }
 
+func TestAdminMutationMiddlewareSkipsStepUpRejectedRequest(t *testing.T) {
+	entries := captureEntries(t)
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set(web.GUIAdminUsernameKey, "alice")
+		c.Set(web.AdminStepUpFailureKey, true)
+		c.Next()
+	}, AdminMutationMiddleware())
+	router.POST("/gui/protected", func(c *gin.Context) {
+		c.Redirect(http.StatusFound, "/gui/step-up")
+	})
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/gui/protected", nil))
+	if len(*entries) != 0 {
+		t.Fatalf("step-up rejection should use its own audit entry, got %+v", *entries)
+	}
+}
+
 func TestAdminMutationMiddlewareAuditsEachArea(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	appID := uuid.New()
@@ -166,6 +184,8 @@ func TestAdminMutationMiddlewareAuditsEachArea(t *testing.T) {
 		{"admin sso link start", http.MethodPost, "/gui/my-account/sso/link", "/gui/my-account/sso/link", true, DefaultAppID, "alice", "gui", 200},
 		{"admin sso link toggle", http.MethodPost, "/gui/my-account/sso/links/link-1/toggle", "/gui/my-account/sso/links/:id/toggle", true, DefaultAppID, "alice", "gui", 200},
 		{"admin sso link delete", http.MethodPost, "/gui/my-account/sso/links/link-1/delete", "/gui/my-account/sso/links/:id/delete", true, DefaultAppID, "alice", "gui", 200},
+		{"step-up password route skipped", http.MethodPost, "/gui/step-up", "/gui/step-up", false, "", "", "", 200},
+		{"step-up 2fa route skipped", http.MethodPost, "/gui/step-up/2fa", "/gui/step-up/2fa", false, "", "", "", 200},
 		{"admin api ip rule", http.MethodPost, "/admin/apps/" + appID.String() + "/ip-rules", "/admin/apps/:id/ip-rules", true, appID.String(), "admin-api", "api", 200},
 		{"admin api saml rotate", http.MethodPost, "/admin/apps/" + appID.String() + "/saml-idp/rotate-key", "/admin/apps/:id/saml-idp/rotate-key", true, appID.String(), "admin-api", "api", 200},
 		{"admin api oidc import", http.MethodPost, "/admin/oidc/apps/" + appID.String() + "/clients/import", "/admin/oidc/apps/:id/clients/import", true, appID.String(), "admin-api", "api", 200},

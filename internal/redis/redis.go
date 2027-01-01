@@ -2,6 +2,7 @@ package redis
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -523,6 +524,71 @@ func GetAdminSession(sessionID string) (string, error) {
 // DeleteAdminSession removes an admin session from Redis
 func DeleteAdminSession(sessionID string) error {
 	key := fmt.Sprintf("admin:session:%s", sessionID)
+	return Rdb.Del(ctx, key).Err()
+}
+
+// SetAdminStepUp stores a short-lived step-up marker tied to one admin session.
+func SetAdminStepUp(sessionID, adminID string, expiration time.Duration) error {
+	if Rdb == nil {
+		return errors.New("redis is not initialized")
+	}
+	key := fmt.Sprintf("admin:step_up:%s", sessionID)
+	return Rdb.Set(ctx, key, adminID, expiration).Err()
+}
+
+// GetAdminStepUp retrieves the step-up marker for a session. A missing/expired marker
+// returns an empty string and nil error; Redis failures are returned to the caller.
+func GetAdminStepUp(sessionID string) (string, error) {
+	if Rdb == nil {
+		return "", errors.New("redis is not initialized")
+	}
+	key := fmt.Sprintf("admin:step_up:%s", sessionID)
+	value, err := Rdb.Get(ctx, key).Result()
+	if err == redis.Nil {
+		return "", nil
+	}
+	return value, err
+}
+
+// DeleteAdminStepUp removes the step-up marker for a session.
+func DeleteAdminStepUp(sessionID string) error {
+	if Rdb == nil {
+		return errors.New("redis is not initialized")
+	}
+	key := fmt.Sprintf("admin:step_up:%s", sessionID)
+	return Rdb.Del(ctx, key).Err()
+}
+
+// SetAdminStepUpPending stores a temporary password-verified admin re-authentication
+// transaction that is awaiting the enabled second factor.
+func SetAdminStepUpPending(token, payload string, expiration time.Duration) error {
+	if Rdb == nil {
+		return errors.New("redis is not initialized")
+	}
+	key := fmt.Sprintf("admin:step_up_pending:%s", token)
+	return Rdb.Set(ctx, key, payload, expiration).Err()
+}
+
+// GetAdminStepUpPending retrieves a pending step-up payload. Missing/expired tokens return
+// an empty string and nil error.
+func GetAdminStepUpPending(token string) (string, error) {
+	if Rdb == nil {
+		return "", errors.New("redis is not initialized")
+	}
+	key := fmt.Sprintf("admin:step_up_pending:%s", token)
+	value, err := Rdb.Get(ctx, key).Result()
+	if err == redis.Nil {
+		return "", nil
+	}
+	return value, err
+}
+
+// DeleteAdminStepUpPending removes a pending step-up transaction.
+func DeleteAdminStepUpPending(token string) error {
+	if Rdb == nil {
+		return errors.New("redis is not initialized")
+	}
+	key := fmt.Sprintf("admin:step_up_pending:%s", token)
 	return Rdb.Del(ctx, key).Err()
 }
 

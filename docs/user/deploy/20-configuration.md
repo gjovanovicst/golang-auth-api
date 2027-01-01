@@ -12,6 +12,7 @@ overridden per application from the admin GUI.
 | `SHUTDOWN_TIMEOUT_SECONDS` | `30` | Graceful shutdown budget for draining in-flight HTTP requests and the webhook worker; `/readyz` flips to 503 when draining starts. |
 | `ADMIN_API_KEY` | — | Key for `X-Admin-API-Key` (`/admin/*`) |
 | `ADMIN_SESSION_EXPIRATION_HOURS` | `8` | Admin GUI session lifetime |
+| `ADMIN_STEP_UP_ENABLED` | `true` | Require recent local re-authentication (password plus enabled 2FA) for sensitive admin GUI actions; set `false` for rollback. |
 | `ADMIN_EMAIL` | — | Recipient for system notifications (API key expiry) |
 | `ADMIN_URL` | — | Base URL used in admin-facing links |
 | `TRUSTED_PROXIES` | empty (trust no proxy) | Comma-separated IP addresses/CIDRs of reverse proxies whose `X-Forwarded-For`/`X-Real-IP` headers may be trusted. With an empty value the TCP peer address is used and client-supplied forwarding headers are ignored; rate limits, IP rules and audit entries all use the resolved client IP. Set this only to addresses of your own proxy (e.g. `127.0.0.1` or the proxy's private IP/CIDR). |

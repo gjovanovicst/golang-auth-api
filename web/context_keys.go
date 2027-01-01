@@ -75,6 +75,11 @@ const (
 	// when a request is rate-limited. The value is the error message string.
 	RateLimitErrorKey = "rate_limit_error"
 
+	// AdminStepUpFailureKey marks a request rejected by step-up enforcement so the generic
+	// admin mutation audit does not record the failed mutation a second time. The step-up
+	// middleware/flow writes its own dedicated audit entry.
+	AdminStepUpFailureKey = "admin_step_up_failure"
+
 	// AuthTypeKey is the Gin context key set by API key middleware to indicate
 	// how the request was authenticated. Handlers can use this to adjust behavior
 	// based on access type (e.g., hide sensitive fields for app-level access).

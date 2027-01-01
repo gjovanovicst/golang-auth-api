@@ -3393,6 +3393,91 @@
           }
         },
         {
+          "name": "Get organisation SSO branding",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}/sso-branding",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}",
+                "sso-branding"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update organisation SSO branding",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}/sso-branding",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}",
+                "sso-branding"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"display_name\": \"\",\n  \"logo_url\": \"https://example.com/webhook\",\n  \"primary_color\": \"\",\n  \"secondary_color\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete organisation SSO branding",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/organizations/{{id}}/sso-branding",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "organizations",
+                "{{id}}",
+                "sso-branding"
+              ]
+            }
+          }
+        },
+        {
           "name": "List organisation SSO policies",
           "request": {
             "method": "GET",

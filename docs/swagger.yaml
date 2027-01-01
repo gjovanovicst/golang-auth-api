@@ -1460,6 +1460,27 @@ definitions:
       updated_at:
         type: string
     type: object
+  dto.OrganizationSSOBrandingResponse:
+    properties:
+      display_name:
+        type: string
+      effective_display_name:
+        type: string
+      has_branding:
+        type: boolean
+      logo_url:
+        type: string
+      organization_id:
+        type: string
+      organization_name:
+        type: string
+      primary_color:
+        type: string
+      secondary_color:
+        type: string
+      updated_at:
+        type: string
+    type: object
   dto.OrganizationSSOPolicyResponse:
     properties:
       app_id:
@@ -1805,6 +1826,37 @@ definitions:
       trusted_device_count:
         type: integer
     type: object
+  dto.PublicSSOBrandingResponse:
+    properties:
+      display_name:
+        type: string
+      logo_url:
+        type: string
+      primary_color:
+        type: string
+      secondary_color:
+        type: string
+    type: object
+  dto.PublicSSOProviderResponse:
+    properties:
+      id:
+        type: string
+      kind:
+        type: string
+      name:
+        type: string
+    type: object
+  dto.PublicSSOProvidersResponse:
+    properties:
+      branding:
+        $ref: '#/definitions/dto.PublicSSOBrandingResponse'
+      providers:
+        items:
+          $ref: '#/definitions/dto.PublicSSOProviderResponse'
+        type: array
+      sso_required:
+        type: boolean
+    type: object
   dto.RefreshTokenRequest:
     properties:
       refresh_token:
@@ -2039,6 +2091,21 @@ definitions:
         type: integer
       warning_threshold_percent:
         type: integer
+    type: object
+  dto.SetOrganizationSSOBrandingRequest:
+    properties:
+      display_name:
+        example: Acme SSO
+        type: string
+      logo_url:
+        example: https://cdn.example.com/logo.png
+        type: string
+      primary_color:
+        example: '#4f46e5'
+        type: string
+      secondary_color:
+        example: '#0ea5e9'
+        type: string
     type: object
   dto.SetOrganizationSSOPolicyRequest:
     properties:
@@ -6511,6 +6578,98 @@ paths:
       summary: Verify organisation domain
       tags:
       - Admin
+  /admin/organizations/{id}/sso-branding:
+    delete:
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Delete organisation SSO branding
+      tags:
+      - Admin
+    get:
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OrganizationSSOBrandingResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Get organisation SSO branding
+      tags:
+      - Admin
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: SSO branding
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SetOrganizationSSOBrandingRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OrganizationSSOBrandingResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Update organisation SSO branding
+      tags:
+      - Admin
   /admin/organizations/{id}/sso-policies:
     get:
       parameters:
@@ -9394,8 +9553,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/dto.PublicSSOProvidersResponse'
         "404":
           description: Not Found
           schema:

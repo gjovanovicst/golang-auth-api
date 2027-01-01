@@ -3,7 +3,8 @@
 The Go, TypeScript and Python SDKs are independently versioned clients for the public API.
 This page is the compatibility matrix for the SDK 0.2.0 release line, targeting Auth API
 **v2.4.0** (the public surface remains compatible with the v2.1.1+ security-patched line
-and the v2.2.0 target of SDK 0.1.0).
+and the v2.2.0 target of SDK 0.1.0). The v2.5.0 server release keeps the v2.4.0 API and
+schema and is compatible with the 0.2.0 line.
 
 ## Support matrix
 
@@ -66,9 +67,10 @@ and [Go SCIM client](20-scim-go-client.md).
 - Additive client coverage is a minor release; fixes are patches.
 - Pre-1.0 SDKs still aim to keep published methods source-compatible. An unavoidable
   breaking change needs a new pre-1.0 minor (or 1.0) and prominent release notes.
-- An SDK targeting server v2.4.0 works with v2.4.x patch releases. Its additive 0.1.0
-  surface remains compatible with the v2.2.0 target line and v2.1.1+ security-patched
-  server releases, and it does not rely on private endpoints.
+- An SDK targeting server v2.4.0 works with v2.4.x patch releases and the API-compatible
+  v2.5.0 server release. Its additive 0.1.0 surface remains compatible with the v2.2.0
+  target line and v2.1.1+ security-patched server releases, and it does not rely on private
+  endpoints.
 - Supported SDK line for this release: `0.2.x`; server support policy remains in
   [SECURITY.md](https://github.com/gjovanovicst/golang-auth-api/blob/main/SECURITY.md).
 - SDK release tags are `sdk/go/v*`, `sdk/ts/v*` and `sdk/python/v*`; server tags are `v*`

@@ -52,7 +52,7 @@ import (
 )
 
 // @title           Authentication and Authorization API
-// @version         2.4.0
+// @version         2.5.0
 // @description     This is a sample authentication and authorization API built with Go and Gin.
 // @termsOfService  http://swagger.io/terms/
 

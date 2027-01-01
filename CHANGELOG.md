@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 _No changes yet._
 
+## [2.5.0] - 2027-01-01
+
+### Added
+- **SDK 0.2.0 and backend admin clients ([milestone v2.5.0](https://github.com/gjovanovicst/golang-auth-api/milestone/10))** — Go, TypeScript and Python SDK 0.2.0 with magic-link/passkey parity and async Python, backend-only Go admin and SCIM clients, npm OIDC trusted publishing, compatibility documentation and release/contract gates. This server release aligns the Auth API version with the SDK line; server code, HTTP API and schema are unchanged from 2.4.0. SDK packages remain independently tagged under `sdk/<lang>/v0.2.0`; see [SDK 0.2.0 release notes](docs/releases/sdk-v0.2.0.md).
+
 ## [SDK 0.2.0] - 2027-01-01
 
 ### Added

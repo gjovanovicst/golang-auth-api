@@ -53,7 +53,7 @@ independent; this release does not publish a server version.
 ### Release and contract gates
 
 - npm publishing moves to GitHub OIDC trusted publishing (Node 24, npm CLI 11.5.1+,
-  setup-node v6, no `NODE_AUTH_TOKEN`/`NPM_TOKEN` in the workflow), retaining provenance and
+  setup-node v7, no `NODE_AUTH_TOKEN`/`NPM_TOKEN` in the workflow), retaining provenance and
   tag/version checks.
 - Shared SDK contract, admin and SCIM suites run in the `SDK Contract` CI job; SDK 0.2
   versions are aligned across package metadata and User-Agent strings.

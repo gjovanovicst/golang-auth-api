@@ -91,6 +91,17 @@ func (f *samlSecurityFixture) start(t *testing.T) *StartResult {
 
 func (f *samlSecurityFixture) response(t *testing.T, start *StartResult) saml.IdpAuthnRequestForm {
 	t.Helper()
+	return f.responseWith(t, start, func(*saml.Assertion) {})
+}
+
+// responseWith lets the trusted IdP sign an assertion that change has modified, so only the
+// check under test can reject it.
+func (f *samlSecurityFixture) responseWith(
+	t *testing.T,
+	start *StartResult,
+	change func(*saml.Assertion),
+) saml.IdpAuthnRequestForm {
+	t.Helper()
 	idpRequestHTTP, err := http.NewRequest(http.MethodGet, start.AuthorizationURL, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -109,6 +120,7 @@ func (f *samlSecurityFixture) response(t *testing.T, start *StartResult) saml.Id
 	}); err != nil {
 		t.Fatal(err)
 	}
+	change(idpRequest.Assertion)
 	if err := idpRequest.MakeAssertionEl(); err != nil {
 		t.Fatal(err)
 	}
@@ -214,5 +226,45 @@ func TestSAMLAssertionReplayCacheRejectsReuse(t *testing.T) {
 	secondRequest := f.acsRequest(t, form)
 	if _, err := sp.ParseResponse(secondRequest, []string{transaction.RequestID}); err == nil {
 		t.Fatal("replayed SAML assertion was accepted by the replay cache")
+	}
+}
+
+func TestSAMLRejectsSignedAssertionWithWrongBinding(t *testing.T) {
+	confirmation := func(a *saml.Assertion) *saml.SubjectConfirmationData {
+		return a.Subject.SubjectConfirmations[0].SubjectConfirmationData
+	}
+	for name, change := range map[string]func(*saml.Assertion){
+		"audience": func(a *saml.Assertion) {
+			a.Conditions.AudienceRestrictions[0].Audience.Value = "https://other-sp.example.test"
+		},
+		"recipient": func(a *saml.Assertion) { confirmation(a).Recipient = "https://other-sp.example.test/acs" },
+		"issuer":    func(a *saml.Assertion) { a.Issuer.Value = "https://other-idp.example.test" },
+		"request":   func(a *saml.Assertion) { confirmation(a).InResponseTo = "id-of-another-login" },
+		"expired": func(a *saml.Assertion) {
+			a.Conditions.NotOnOrAfter = time.Now().Add(-10 * time.Minute)
+			confirmation(a).NotOnOrAfter = time.Now().Add(-10 * time.Minute)
+		},
+		"not yet valid": func(a *saml.Assertion) { a.Conditions.NotBefore = time.Now().Add(10 * time.Minute) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newSAMLSecurityFixture(t)
+			start := f.start(t)
+			form := f.responseWith(t, start, change)
+			if _, err := f.login.CompleteSAML(context.Background(), f.provider.ID, form.RelayState, start.StateNonce, f.acsRequest(t, form)); err == nil {
+				t.Fatal("assertion was accepted")
+			}
+		})
+	}
+}
+
+// The IdP and the API can see different client addresses (proxy, NAT, IPv4 and IPv6).
+func TestSAMLAcceptsAssertionWithAnotherClientAddress(t *testing.T) {
+	f := newSAMLSecurityFixture(t)
+	start := f.start(t)
+	form := f.responseWith(t, start, func(a *saml.Assertion) {
+		a.Subject.SubjectConfirmations[0].SubjectConfirmationData.Address = "2001:db8::1"
+	})
+	if _, err := f.login.CompleteSAML(context.Background(), f.provider.ID, form.RelayState, start.StateNonce, f.acsRequest(t, form)); err != nil {
+		t.Fatalf("valid assertion was refused: %v", err)
 	}
 }

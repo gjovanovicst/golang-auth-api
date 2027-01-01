@@ -92,3 +92,28 @@ func (s *GORMStore) DeleteServiceProvider(ctx context.Context, applicationID, pr
 	}
 	return nil
 }
+
+// ListSigningKeys returns every configuration that holds an encrypted signing key.
+func (s *GORMStore) ListSigningKeys(ctx context.Context) ([]models.SAMLIdPConfig, error) {
+	var configs []models.SAMLIdPConfig
+	err := s.DB.WithContext(ctx).
+		Where("signing_key_enc IS NOT NULL AND length(signing_key_enc) > 0").
+		Order("application_id ASC").
+		Find(&configs).Error
+	return configs, err
+}
+
+// UpdateSigningKeyEncryption implements SigningKeyStore. The key ID and version conditions
+// keep a concurrent signing-key rotation from being overwritten with the old key.
+func (s *GORMStore) UpdateSigningKeyEncryption(
+	ctx context.Context,
+	config models.SAMLIdPConfig,
+	ciphertext []byte,
+	version int16,
+) (bool, error) {
+	result := s.DB.WithContext(ctx).Model(&models.SAMLIdPConfig{}).
+		Where("application_id = ? AND current_key_id = ? AND signing_key_key_version = ?",
+			config.ApplicationID, config.CurrentKeyID, config.SigningKeyKeyVersion).
+		Updates(map[string]interface{}{"signing_key_enc": ciphertext, "signing_key_key_version": version})
+	return result.RowsAffected > 0, result.Error
+}

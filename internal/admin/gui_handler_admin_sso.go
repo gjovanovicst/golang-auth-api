@@ -158,7 +158,7 @@ func (h *GUIHandler) AdminSSOLoginStart(c *gin.Context) {
 		return
 	}
 	orgsso.SetAdminSSOStateCookie(c, result.StateNonce)
-	c.Redirect(http.StatusFound, result.AuthorizationURL)
+	web.ContinueTo(c, result.AuthorizationURL)
 }
 
 // AdminSSOLinkStart begins an authenticated explicit link flow for the current admin.
@@ -195,7 +195,7 @@ func (h *GUIHandler) AdminSSOLinkStart(c *gin.Context) {
 		return
 	}
 	orgsso.SetAdminSSOStateCookie(c, result.StateNonce)
-	c.Redirect(http.StatusFound, result.AuthorizationURL)
+	web.ContinueTo(c, result.AuthorizationURL)
 }
 
 // AdminSSOLinkToggle enables or disables one of the current admin's SSO links.
@@ -306,15 +306,17 @@ func (h *GUIHandler) handleAdminSSOIdentity(
 
 func (h *GUIHandler) failAdminSSOCallback(c *gin.Context, purpose, actor, reason string) {
 	action := "admin_sso.login_failed"
-	redirect := "/gui/login?sso_error=1"
 	if purpose == orgsso.AdminSSOPurposeLink {
 		action = "admin_sso.link_failed"
-		redirect = "/gui/my-account?sso_error=1"
 	}
 	audit.AdminSSOAction(c, action, actor, map[string]interface{}{
 		"reason": reason,
 	})
-	c.Redirect(http.StatusFound, redirect)
+	if purpose == orgsso.AdminSSOPurposeLink {
+		web.ContinueTo(c, "/gui/my-account?sso_error=1")
+		return
+	}
+	c.Redirect(http.StatusFound, "/gui/login?sso_error=1")
 }
 
 // failAdminSSOUnavailable refuses an admin SSO request because the shared Redis store could
@@ -373,7 +375,7 @@ func (h *GUIHandler) completeAdminSSOLink(c *gin.Context, identity *orgsso.Admin
 		"provider_id":     provider.ID.String(),
 		"organization_id": provider.OrganizationID.String(),
 	})
-	c.Redirect(http.StatusFound, "/gui/my-account?sso_link=linked")
+	web.ContinueTo(c, "/gui/my-account?sso_link=linked")
 }
 
 func (h *GUIHandler) completeAdminSSOLogin(c *gin.Context, identity *orgsso.AdminIdentity) {
@@ -447,7 +449,7 @@ func (h *GUIHandler) completeAdminSSOLogin(c *gin.Context, identity *orgsso.Admi
 		"organization_id": provider.OrganizationID.String(),
 		"two_fa":          false,
 	})
-	c.Redirect(http.StatusFound, redirect)
+	web.ContinueTo(c, redirect)
 }
 
 func (h *GUIHandler) completeAdminSSOAfter2FA(c *gin.Context, account *models.AdminAccount, tempToken string) (bool, error) {

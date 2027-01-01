@@ -102,6 +102,9 @@ Recent advisories are listed on the repository's
   maps the offline OIDC/SAML/SCIM tests to each control; the
   [Federation Operations Runbook](docs/user/deploy/32-federation-operations-runbook.md) covers
   IdP/certificate/key rotation, domain transfer, outage, incident response and rollback.
+- **v2.6 enterprise identity** — the
+  [Enterprise Identity Security Matrix](docs/features/ENTERPRISE_IDENTITY_SECURITY_MATRIX.md) covers the
+  SAML IdP for applications, admin GUI SSO, step-up authentication and shared SSO state.
 
 ### HTTP Security Headers
 

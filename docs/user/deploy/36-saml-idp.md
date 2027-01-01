@@ -141,6 +141,21 @@ rotation), are never returned by the admin API or GUI and are never written to l
 metadata. Retired certificates are not advertised after the overlap and an SP that trusts
 only the retired certificate rejects assertions signed by it.
 
+**Rotate the signing key**
+
+1. Start the rotation in **SAML IdP** or with `POST /admin/apps/{app_id}/saml-idp/rotate-key`.
+   New assertions use the new key at once.
+2. Have every SP reload the metadata right away. An SP that reads metadata only by hand refuses
+   sign-in until it has the new certificate, so plan the change with its owner.
+3. Complete one login per SP. The old certificate leaves the metadata after 24 hours.
+
+If the key may be compromised, also tell each SP to remove the old certificate immediately.
+
+**Rotate the encryption key.** Signing keys are encrypted with `WEBHOOK_SECRET_ENCRYPTION_KEY`. With
+both the new and the previous key configured, run `go run ./cmd/reencrypt-sso -dry-run` and then
+`make reencrypt-sso`. SPs are not affected. Without this step the IdP stops working when the previous
+key is removed. See the [operations runbook](26-runbook.md#rotating-webhook_secret_encryption_key).
+
 ## Security and rollback
 
 - Only admin API keys with the appropriate `apps` read/write scope (or the static admin key)
@@ -151,6 +166,8 @@ only the retired certificate rejects assertions signed by it.
 - Private signing keys are encrypted at rest and metadata exposes only public certificates.
   The shared Redis store is fail-closed for login transactions, request replay and assertion
   ID consumption; Redis loss rejects rather than falling back to process-local state.
+- SPs may use the HTTP-POST binding without an entry in `CORS_ALLOWED_ORIGINS`.
+- Assertions carry no client IP address, because it is unreliable behind proxies.
 - The migration is additive. To roll back the feature, disable the app SAML IdP and apply
   `20261241_add_saml_idp_foundation_rollback.sql` only after deciding that the new rows are
   no longer needed. No existing application, OIDC, SSO, SCIM or credential row is changed.

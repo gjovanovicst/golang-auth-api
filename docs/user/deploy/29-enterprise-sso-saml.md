@@ -77,6 +77,10 @@ OIDC; access/refresh tokens never appear in the ACS/frontend redirect.
   verified domain (and the provider's allowed list), existing identities are linked by
   subject without changing their password, and JIT creates an org user + app membership +
   optional default team when enabled. Linking never crosses organisations.
+- The IdP's browser `POST` to the ACS URL needs no entry in `CORS_ALLOWED_ORIGINS` (versions 2.1 to
+  2.5 reject it with `403` without one).
+- A client IP address in the assertion is not compared with the connection, because it is
+  unreliable behind proxies and with IPv4/IPv6.
 - `allow_idp_initiated` is false; unsolicited responses are refused.
 - A callback failure returns a generic 400 (no assertion/token details) and clears the state
   cookie; successful logins issue normal tokens through `/auth/sso/exchange` and are audited
@@ -88,8 +92,8 @@ OIDC; access/refresh tokens never appear in the ACS/frontend redirect.
   must send a signed assertion/response to the ACS.
 - SP-signed AuthnRequests / SP certificates are not advertised; unsigned HTTP-Redirect
   AuthnRequests are used.
-- SAML single logout (SLO), IdP-initiated login, SAML attribute mapping beyond the fixed
-  email/name attribute names and nameID fallback, and the admin SAML GUI are not implemented.
+- Logout towards the upstream IdP (SLO), IdP-initiated login and SAML attribute mapping beyond the
+  fixed email/name attribute names and nameID fallback are not implemented.
 - SAML IdP metadata has no SP attribute-mapping GUI; configure the IdP to emit the email in
   `email`, `mail`, the WS-Federation email claim, the `urn:oid:0.9.2342.19200300.100.1.3`
   attribute, or as an email-format NameID.

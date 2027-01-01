@@ -1,5 +1,5 @@
-// Command reencrypt-sso re-encrypts stored OIDC provider client secrets with the current
-// encryption key after a key rotation.
+// Command reencrypt-sso re-encrypts stored OIDC provider client secrets and application SAML
+// IdP signing keys with the current encryption key after a key rotation.
 //
 // It reads the same environment as the API:
 //
@@ -8,10 +8,11 @@
 //	WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS   the old key, used only to read old rows
 //	WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS_VERSION
 //
-// Run with -dry-run first: it reports how many provider secrets would move without writing.
+// Run with -dry-run first: it reports how many secrets and keys would move without writing.
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"log"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/gjovanovicst/auth_api/internal/database"
 	"github.com/gjovanovicst/auth_api/internal/orgsso"
+	"github.com/gjovanovicst/auth_api/internal/samlidp"
 	"github.com/gjovanovicst/auth_api/internal/webhook"
 	"github.com/joho/godotenv"
 	"gorm.io/gorm/logger"
@@ -68,19 +70,26 @@ func main() {
 		fail("re-encryption failed: %v", err)
 	}
 
+	samlResult, err := samlidp.ReencryptSigningKeys(
+		context.Background(), samlidp.NewGORMStore(database.DB), cipher, *dryRun)
+	if err != nil {
+		fail("SAML IdP signing-key re-encryption failed: %v", err)
+	}
+
 	mode := "applied"
-	if result.DryRun {
+	if *dryRun {
 		mode = "dry run"
 	}
 	fmt.Printf("OIDC secret rotation (%s, current key version %d)\n", mode, cipher.CurrentVersion())
 	fmt.Printf("  migrated:         %d\n", result.Migrated)
 	fmt.Printf("  already current:  %d\n", result.AlreadyCurrent)
 
-	if result.DryRun && result.Migrated > 0 {
+	fmt.Printf("SAML IdP signing-key rotation (%s, current key version %d)\n", mode, cipher.CurrentVersion())
+	fmt.Printf("  migrated:         %d\n", samlResult.Migrated)
+	fmt.Printf("  already current:  %d\n", samlResult.AlreadyCurrent)
+
+	if *dryRun && result.Migrated+samlResult.Migrated > 0 {
 		fmt.Println("\nRe-run without -dry-run to write the new ciphertext.")
-	}
-	if result.Migrated == 0 && result.AlreadyCurrent == 0 {
-		fmt.Println("\nNo encrypted OIDC provider secrets found; nothing to do.")
 	}
 }
 

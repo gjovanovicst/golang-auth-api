@@ -101,6 +101,25 @@ func (s *memoryStore) DeleteServiceProvider(_ context.Context, appID, providerID
 	return gorm.ErrRecordNotFound
 }
 
+func (s *memoryStore) ListSigningKeys(context.Context) ([]models.SAMLIdPConfig, error) {
+	var configs []models.SAMLIdPConfig
+	for _, config := range s.configs {
+		configs = append(configs, *config)
+	}
+	return configs, nil
+}
+
+func (s *memoryStore) UpdateSigningKeyEncryption(
+	_ context.Context, config models.SAMLIdPConfig, ciphertext []byte, version int16,
+) (bool, error) {
+	stored := s.configs[config.ApplicationID]
+	if stored == nil || stored.CurrentKeyID != config.CurrentKeyID || stored.SigningKeyKeyVersion != config.SigningKeyKeyVersion {
+		return false, nil
+	}
+	stored.SigningKeyEnc, stored.SigningKeyKeyVersion = ciphertext, version
+	return true, nil
+}
+
 func newTestService(t *testing.T) (*Service, *memoryStore, time.Time) {
 	t.Helper()
 	cipher, err := webhook.NewCipher(base64.StdEncoding.EncodeToString([]byte("01234567890123456789012345678901")))

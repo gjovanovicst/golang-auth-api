@@ -292,7 +292,11 @@ func (h *Handler) CompleteSSO(c *gin.Context) {
 	}
 	idp, err := h.Service.IdentityProvider(c.Request.Context(), appID)
 	if err != nil {
-		h.failComplete(c, appID, userID, "idp_unavailable", http.StatusServiceUnavailable, transaction.SPEntityID)
+		status := http.StatusServiceUnavailable
+		if errors.Is(err, ErrNotEnabled) {
+			status = http.StatusBadRequest
+		}
+		h.failComplete(c, appID, userID, "idp_unavailable", status, transaction.SPEntityID)
 		return
 	}
 	idp.ServiceProviderProvider = serviceProviderProvider{service: h.Service, applicationID: appID}
@@ -509,7 +513,9 @@ func (h *Handler) syntheticSSORequest(c *gin.Context, appID uuid.UUID, transacti
 	if err != nil {
 		return nil, err
 	}
-	req.RemoteAddr = c.Request.RemoteAddr
+	// RemoteAddr stays empty, so the assertion carries no client address. Behind a proxy it
+	// would be the proxy's address, and over IPv4/IPv6 the SP may see another one; an SP that
+	// compares the address would then refuse a valid assertion.
 	req.Header.Set("User-Agent", c.Request.UserAgent())
 	return req, nil
 }

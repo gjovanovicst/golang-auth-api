@@ -2,10 +2,12 @@ package admin
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -180,8 +182,8 @@ func TestAdminSSOLinkAndLoginLifecycle(t *testing.T) {
 	}
 
 	recorder := link("subject-1")
-	if recorder.Code != http.StatusFound || recorder.Header().Get("Location") != "/gui/my-account?sso_link=linked" {
-		t.Fatalf("link callback: status=%d location=%q", recorder.Code, recorder.Header().Get("Location"))
+	if adminSSOTarget(recorder) != "/gui/my-account?sso_link=linked" {
+		t.Fatalf("link callback: status=%d location=%q", recorder.Code, adminSSOTarget(recorder))
 	}
 	created, err := handler.Repo.GetAdminExternalIdentityByProviderSubject(provider.ID, "subject-1")
 	if err != nil || created == nil || !created.Enabled || created.AdminID != account.ID {
@@ -191,8 +193,8 @@ func TestAdminSSOLinkAndLoginLifecycle(t *testing.T) {
 	// A second subject for the same provider/admin is a unique conflict. A duplicate link
 	// callback never rewrites the existing link.
 	recorder = link("subject-2")
-	if recorder.Code != http.StatusFound || recorder.Header().Get("Location") != "/gui/my-account?sso_error=1" {
-		t.Fatalf("duplicate link callback: status=%d location=%q", recorder.Code, recorder.Header().Get("Location"))
+	if adminSSOTarget(recorder) != "/gui/my-account?sso_error=1" {
+		t.Fatalf("duplicate link callback: status=%d location=%q", recorder.Code, adminSSOTarget(recorder))
 	}
 	var linkCount int64
 	db.Model(&models.AdminExternalIdentity{}).Where("admin_id = ?", account.ID).Count(&linkCount)
@@ -208,7 +210,7 @@ func TestAdminSSOLinkAndLoginLifecycle(t *testing.T) {
 	handler.LoginSubmit(c)
 	c.Writer.WriteHeaderNow()
 	if localLogin.Code != http.StatusFound || adminSessionFromRecorder(localLogin) == nil {
-		t.Fatalf("local login: status=%d location=%q", localLogin.Code, localLogin.Header().Get("Location"))
+		t.Fatalf("local login: status=%d location=%q", localLogin.Code, adminSSOTarget(localLogin))
 	}
 	if localSession := adminSessionFromRecorder(localLogin); localSession != nil {
 		if marker, err := redis.GetAdminStepUp(localSession.Value); err != nil || marker != account.ID.String() {
@@ -221,8 +223,8 @@ func TestAdminSSOLinkAndLoginLifecycle(t *testing.T) {
 	handler.handleAdminSSOIdentity(c, orgsso.AdminSSOPurposeLogin,
 		adminSSOIdentity(provider, "", "subject-1", "changed@example.com", orgsso.AdminSSOPurposeLogin, "/gui/applications"), nil)
 	c.Writer.WriteHeaderNow()
-	if ssoLogin.Code != http.StatusFound || ssoLogin.Header().Get("Location") != "/gui/applications" {
-		t.Fatalf("SSO login: status=%d location=%q", ssoLogin.Code, ssoLogin.Header().Get("Location"))
+	if adminSSOTarget(ssoLogin) != "/gui/applications" {
+		t.Fatalf("SSO login: status=%d location=%q", ssoLogin.Code, adminSSOTarget(ssoLogin))
 	}
 	sessionCookie := adminSessionFromRecorder(ssoLogin)
 	if sessionCookie == nil || sessionCookie.Value == "" {
@@ -244,8 +246,8 @@ func TestAdminSSOLinkAndLoginLifecycle(t *testing.T) {
 	handler.handleAdminSSOIdentity(c, orgsso.AdminSSOPurposeLogin,
 		adminSSOIdentity(provider, "", "unlinked-subject", account.Email, orgsso.AdminSSOPurposeLogin, ""), nil)
 	c.Writer.WriteHeaderNow()
-	if unknownLogin.Code != http.StatusFound || unknownLogin.Header().Get("Location") != "/gui/login?sso_error=1" {
-		t.Fatalf("unknown subject: status=%d location=%q", unknownLogin.Code, unknownLogin.Header().Get("Location"))
+	if unknownLogin.Code != http.StatusFound || adminSSOTarget(unknownLogin) != "/gui/login?sso_error=1" {
+		t.Fatalf("unknown subject: status=%d location=%q", unknownLogin.Code, adminSSOTarget(unknownLogin))
 	}
 	if adminSessionFromRecorder(unknownLogin) != nil {
 		t.Fatal("unknown subject received an admin session")
@@ -262,15 +264,15 @@ func TestAdminSSOLinkAndLoginLifecycle(t *testing.T) {
 		account.ID.String(), gin.Params{{Key: "id", Value: created.ID.String()}}, nil)
 	handler.AdminSSOLinkToggle(c)
 	c.Writer.WriteHeaderNow()
-	if disable.Code != http.StatusFound || disable.Header().Get("Location") != "/gui/my-account?sso_link=updated" {
-		t.Fatalf("disable link: status=%d location=%q", disable.Code, disable.Header().Get("Location"))
+	if disable.Code != http.StatusFound || adminSSOTarget(disable) != "/gui/my-account?sso_link=updated" {
+		t.Fatalf("disable link: status=%d location=%q", disable.Code, adminSSOTarget(disable))
 	}
 	c, disabledLogin := adminSSORequestContext(http.MethodPost, "/auth/sso/oidc/callback", "", nil, nil)
 	handler.handleAdminSSOIdentity(c, orgsso.AdminSSOPurposeLogin,
 		adminSSOIdentity(provider, "", "subject-1", "", orgsso.AdminSSOPurposeLogin, ""), nil)
 	c.Writer.WriteHeaderNow()
-	if disabledLogin.Code != http.StatusFound || disabledLogin.Header().Get("Location") != "/gui/login?sso_error=1" {
-		t.Fatalf("disabled link login: status=%d location=%q", disabledLogin.Code, disabledLogin.Header().Get("Location"))
+	if disabledLogin.Code != http.StatusFound || adminSSOTarget(disabledLogin) != "/gui/login?sso_error=1" {
+		t.Fatalf("disabled link login: status=%d location=%q", disabledLogin.Code, adminSSOTarget(disabledLogin))
 	}
 	if adminSessionFromRecorder(disabledLogin) != nil {
 		t.Fatal("disabled link received an admin session")
@@ -292,8 +294,8 @@ func TestAdminSSOLinkAndLoginLifecycle(t *testing.T) {
 	handler.handleAdminSSOIdentity(c, orgsso.AdminSSOPurposeLogin,
 		adminSSOIdentity(provider, "", "subject-1", "", orgsso.AdminSSOPurposeLogin, ""), nil)
 	c.Writer.WriteHeaderNow()
-	if membershipLogin.Code != http.StatusFound || membershipLogin.Header().Get("Location") != "/gui/login?sso_error=1" {
-		t.Fatalf("membership-lost login: status=%d location=%q", membershipLogin.Code, membershipLogin.Header().Get("Location"))
+	if membershipLogin.Code != http.StatusFound || adminSSOTarget(membershipLogin) != "/gui/login?sso_error=1" {
+		t.Fatalf("membership-lost login: status=%d location=%q", membershipLogin.Code, adminSSOTarget(membershipLogin))
 	}
 	if adminSessionFromRecorder(membershipLogin) != nil {
 		t.Fatal("membership-lost account received an admin session")
@@ -302,8 +304,8 @@ func TestAdminSSOLinkAndLoginLifecycle(t *testing.T) {
 		url.Values{"provider_id": {provider.ID.String()}})
 	handler.AdminSSOLinkStart(c)
 	c.Writer.WriteHeaderNow()
-	if startLink.Code != http.StatusFound || startLink.Header().Get("Location") != "/gui/my-account?sso_error=1" {
-		t.Fatalf("membership-lost link start: status=%d location=%q", startLink.Code, startLink.Header().Get("Location"))
+	if startLink.Code != http.StatusFound || adminSSOTarget(startLink) != "/gui/my-account?sso_error=1" {
+		t.Fatalf("membership-lost link start: status=%d location=%q", startLink.Code, adminSSOTarget(startLink))
 	}
 	if err := db.Create(&models.AdminOrgMembership{
 		AdminID: account.ID, OrganizationID: org.ID, Role: orgRoleOwner,
@@ -316,8 +318,8 @@ func TestAdminSSOLinkAndLoginLifecycle(t *testing.T) {
 		account.ID.String(), gin.Params{{Key: "id", Value: created.ID.String()}}, nil)
 	handler.AdminSSOLinkDelete(c)
 	c.Writer.WriteHeaderNow()
-	if unlink.Code != http.StatusFound || unlink.Header().Get("Location") != "/gui/my-account?sso_link=unlinked" {
-		t.Fatalf("unlink: status=%d location=%q", unlink.Code, unlink.Header().Get("Location"))
+	if unlink.Code != http.StatusFound || adminSSOTarget(unlink) != "/gui/my-account?sso_link=unlinked" {
+		t.Fatalf("unlink: status=%d location=%q", unlink.Code, adminSSOTarget(unlink))
 	}
 	if remaining, err := handler.Repo.GetAdminExternalIdentityByProviderSubject(provider.ID, "subject-1"); err != nil || remaining != nil {
 		t.Fatalf("link after unlink=(%+v,%v)", remaining, err)
@@ -326,10 +328,10 @@ func TestAdminSSOLinkAndLoginLifecycle(t *testing.T) {
 	handler.handleAdminSSOIdentity(c, orgsso.AdminSSOPurposeLogin,
 		adminSSOIdentity(provider, "", "subject-1", "", orgsso.AdminSSOPurposeLogin, ""), nil)
 	c.Writer.WriteHeaderNow()
-	if unlinkedLogin.Code != http.StatusFound || unlinkedLogin.Header().Get("Location") != "/gui/login?sso_error=1" ||
+	if unlinkedLogin.Code != http.StatusFound || adminSSOTarget(unlinkedLogin) != "/gui/login?sso_error=1" ||
 		adminSessionFromRecorder(unlinkedLogin) != nil {
 		t.Fatalf("unlinked login: status=%d location=%q session=%v", unlinkedLogin.Code,
-			unlinkedLogin.Header().Get("Location"), adminSessionFromRecorder(unlinkedLogin))
+			adminSSOTarget(unlinkedLogin), adminSessionFromRecorder(unlinkedLogin))
 	}
 }
 
@@ -352,18 +354,18 @@ func TestAdminSSOLoginRequiresLocal2FAAndCompletes(t *testing.T) {
 	})
 	handler.LoginSubmit(c)
 	c.Writer.WriteHeaderNow()
-	if localLogin.Code != http.StatusFound || !strings.HasPrefix(localLogin.Header().Get("Location"), "/gui/2fa-verify?") ||
+	if localLogin.Code != http.StatusFound || !strings.HasPrefix(adminSSOTarget(localLogin), "/gui/2fa-verify?") ||
 		adminSessionFromRecorder(localLogin) != nil {
 		t.Fatalf("local 2FA break-glass login: status=%d location=%q session=%v", localLogin.Code,
-			localLogin.Header().Get("Location"), adminSessionFromRecorder(localLogin))
+			adminSSOTarget(localLogin), adminSessionFromRecorder(localLogin))
 	}
 
 	c, linkRecorder := adminSSORequestContext(http.MethodPost, "/auth/sso/oidc/callback", "", nil, nil)
 	handler.handleAdminSSOIdentity(c, orgsso.AdminSSOPurposeLink,
 		adminSSOIdentity(provider, account.ID.String(), "subject-2fa", "alice@example.com", orgsso.AdminSSOPurposeLink, ""), nil)
 	c.Writer.WriteHeaderNow()
-	if linkRecorder.Header().Get("Location") != "/gui/my-account?sso_link=linked" {
-		t.Fatalf("link location=%q", linkRecorder.Header().Get("Location"))
+	if adminSSOTarget(linkRecorder) != "/gui/my-account?sso_link=linked" {
+		t.Fatalf("link location=%q", adminSSOTarget(linkRecorder))
 	}
 	c, callback := adminSSORequestContext(http.MethodPost, "/auth/sso/oidc/callback", "", nil, nil)
 	handler.handleAdminSSOIdentity(c, orgsso.AdminSSOPurposeLogin,
@@ -375,7 +377,7 @@ func TestAdminSSOLoginRequiresLocal2FAAndCompletes(t *testing.T) {
 	if adminSessionFromRecorder(callback) != nil {
 		t.Fatal("2FA-enabled admin received a full session before local 2FA")
 	}
-	location, err := url.Parse(callback.Header().Get("Location"))
+	location, err := url.Parse(adminSSOTarget(callback))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -402,8 +404,8 @@ func TestAdminSSOLoginRequiresLocal2FAAndCompletes(t *testing.T) {
 	})
 	handler.TwoFAVerifySubmit(c)
 	c.Writer.WriteHeaderNow()
-	if verified.Code != http.StatusFound || verified.Header().Get("Location") != "/gui/applications" {
-		t.Fatalf("2FA verify: status=%d location=%q", verified.Code, verified.Header().Get("Location"))
+	if verified.Code != http.StatusFound || adminSSOTarget(verified) != "/gui/applications" {
+		t.Fatalf("2FA verify: status=%d location=%q", verified.Code, adminSSOTarget(verified))
 	}
 	sessionCookie := adminSessionFromRecorder(verified)
 	if sessionCookie == nil || sessionCookie.Value == "" {
@@ -427,8 +429,8 @@ func TestAdminSSOLoginRejectsDisabledAndRemovedProvider(t *testing.T) {
 	handler.handleAdminSSOIdentity(c, orgsso.AdminSSOPurposeLink,
 		adminSSOIdentity(provider, account.ID.String(), "subject-provider", "", orgsso.AdminSSOPurposeLink, ""), nil)
 	c.Writer.WriteHeaderNow()
-	if recorder.Header().Get("Location") != "/gui/my-account?sso_link=linked" {
-		t.Fatalf("link location=%q", recorder.Header().Get("Location"))
+	if adminSSOTarget(recorder) != "/gui/my-account?sso_link=linked" {
+		t.Fatalf("link location=%q", adminSSOTarget(recorder))
 	}
 
 	if err := db.Model(provider).Update("enabled", false).Error; err != nil {
@@ -438,8 +440,8 @@ func TestAdminSSOLoginRejectsDisabledAndRemovedProvider(t *testing.T) {
 	handler.handleAdminSSOIdentity(c, orgsso.AdminSSOPurposeLogin,
 		adminSSOIdentity(provider, "", "subject-provider", "", orgsso.AdminSSOPurposeLogin, ""), nil)
 	c.Writer.WriteHeaderNow()
-	if disabled.Header().Get("Location") != "/gui/login?sso_error=1" || adminSessionFromRecorder(disabled) != nil {
-		t.Fatalf("disabled provider: location=%q session=%v", disabled.Header().Get("Location"), adminSessionFromRecorder(disabled))
+	if adminSSOTarget(disabled) != "/gui/login?sso_error=1" || adminSessionFromRecorder(disabled) != nil {
+		t.Fatalf("disabled provider: location=%q session=%v", adminSSOTarget(disabled), adminSessionFromRecorder(disabled))
 	}
 
 	if err := db.Model(provider).Update("enabled", true).Error; err != nil {
@@ -452,7 +454,17 @@ func TestAdminSSOLoginRejectsDisabledAndRemovedProvider(t *testing.T) {
 	handler.handleAdminSSOIdentity(c, orgsso.AdminSSOPurposeLogin,
 		adminSSOIdentity(provider, "", "subject-provider", "", orgsso.AdminSSOPurposeLogin, ""), nil)
 	c.Writer.WriteHeaderNow()
-	if removed.Header().Get("Location") != "/gui/login?sso_error=1" || adminSessionFromRecorder(removed) != nil {
-		t.Fatalf("removed provider: location=%q session=%v", removed.Header().Get("Location"), adminSessionFromRecorder(removed))
+	if adminSSOTarget(removed) != "/gui/login?sso_error=1" || adminSessionFromRecorder(removed) != nil {
+		t.Fatalf("removed provider: location=%q session=%v", adminSSOTarget(removed), adminSessionFromRecorder(removed))
 	}
+}
+
+var adminSSOContinuePattern = regexp.MustCompile(`http-equiv="refresh" content="0;url=([^"]+)"`)
+
+// adminSSOTarget returns where the browser goes next: a redirect or a same-site continue page.
+func adminSSOTarget(recorder *httptest.ResponseRecorder) string {
+	if match := adminSSOContinuePattern.FindStringSubmatch(recorder.Body.String()); len(match) == 2 {
+		return html.UnescapeString(match[1])
+	}
+	return recorder.Header().Get("Location")
 }

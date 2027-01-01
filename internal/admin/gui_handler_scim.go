@@ -16,7 +16,7 @@ func (h *GUIHandler) scimAllowed(c *gin.Context) bool {
 // GET /gui/scim
 func (h *GUIHandler) SCIMPage(c *gin.Context) {
 	if !h.guiCanManageAdmins(c) {
-		c.String(http.StatusForbidden, "Only organisation owners and super-admins can manage SCIM tokens.")
+		web.PageError(c, http.StatusForbidden, "Only organisation owners and super-admins can manage SCIM tokens.")
 		return
 	}
 	data := web.TemplateData{

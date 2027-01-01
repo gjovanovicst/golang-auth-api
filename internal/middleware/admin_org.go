@@ -77,8 +77,7 @@ func GUIOrgMiddleware(lookup OrganizationLookup) gin.HandlerFunc {
 
 		if !superAdmin {
 			if guiSuperOnlyPath(path) {
-				c.String(http.StatusForbidden,
-					`<div class="alert alert-danger">This page is limited to super-admins.</div>`)
+				web.PageError(c, http.StatusForbidden, "This page is limited to super-admins.")
 				c.Abort()
 				return
 			}
@@ -91,8 +90,7 @@ func GUIOrgMiddleware(lookup OrganizationLookup) gin.HandlerFunc {
 					var err error
 					memberships, err = membershipLookup.ListAdminOrgMemberships(adminID)
 					if err != nil {
-						c.String(http.StatusInternalServerError,
-							`<div class="alert alert-danger">Failed to load organization memberships.</div>`)
+						web.PageError(c, http.StatusInternalServerError, "Failed to load organization memberships.")
 						c.Abort()
 						return
 					}
@@ -109,8 +107,7 @@ func GUIOrgMiddleware(lookup OrganizationLookup) gin.HandlerFunc {
 					c.Next()
 					return
 				}
-				c.String(http.StatusForbidden,
-					`<div class="alert alert-danger">You do not have access to any organization. Ask an organization owner to add you.</div>`)
+				web.PageError(c, http.StatusForbidden, "You do not have access to any organization. Ask an organization owner to add you.")
 				c.Abort()
 				return
 			}
@@ -144,14 +141,12 @@ func GUIOrgMiddleware(lookup OrganizationLookup) gin.HandlerFunc {
 
 			organization, err := lookup.GetOrganizationByID(selectedID.String())
 			if err != nil {
-				c.String(http.StatusInternalServerError,
-					`<div class="alert alert-danger">The selected organization is not available.</div>`)
+				web.PageError(c, http.StatusInternalServerError, "The selected organization is not available.")
 				c.Abort()
 				return
 			}
 			if guiOwnerOnlyPath(path) && selectedRole != "owner" {
-				c.String(http.StatusForbidden,
-					`<div class="alert alert-danger">Only organization owners can manage admins.</div>`)
+				web.PageError(c, http.StatusForbidden, "Only organization owners can manage admins.")
 				c.Abort()
 				return
 			}
@@ -165,8 +160,7 @@ func GUIOrgMiddleware(lookup OrganizationLookup) gin.HandlerFunc {
 		requested, _ := c.Cookie(web.AdminActiveOrgCookie)
 		organization, err := resolveActiveOrganization(lookup, requested)
 		if err != nil {
-			c.String(http.StatusInternalServerError,
-				`<div class="alert alert-danger">Default organization is not configured.</div>`)
+			web.PageError(c, http.StatusInternalServerError, "Default organization is not configured.")
 			c.Abort()
 			return
 		}

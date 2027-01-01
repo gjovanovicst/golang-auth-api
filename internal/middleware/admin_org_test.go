@@ -61,6 +61,7 @@ func TestGUIOrgMiddlewareResolvesCookieAndFallsBack(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			router := gin.New()
+			router.HTMLRender = guiRenderer(t)
 			var gotOrgID uuid.UUID
 			var gotOrgName string
 			router.Use(func(c *gin.Context) {
@@ -106,10 +107,20 @@ func (f *fakeMembershipLookup) ListAdminOrgMemberships(adminID uuid.UUID) ([]mod
 	return f.memberships[adminID], nil
 }
 
+func guiRenderer(t *testing.T) *web.Renderer {
+	t.Helper()
+	renderer, err := web.NewRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return renderer
+}
+
 func runOrgAdminGUIRequest(t *testing.T, lookup OrganizationLookup, adminID uuid.UUID, path, cookie string) (int, uuid.UUID, string) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
+	router.HTMLRender = guiRenderer(t)
 	var gotOrg uuid.UUID
 	var gotRole string
 	router.Use(func(c *gin.Context) {

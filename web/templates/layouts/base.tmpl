@@ -472,6 +472,20 @@
             }
         });
 
+        // HTMX ignores error responses, which would make a menu click look dead. Show the
+        // error page, or load the address normally when the response has no page content.
+        document.body.addEventListener('htmx:beforeSwap', function(event) {
+            var d = event.detail;
+            if (!d.target || d.target.id !== 'page-content' || d.xhr.status < 400 ||
+                d.requestConfig.verb !== 'get') return;
+            if (d.xhr.responseText.indexOf('id="page-content"') !== -1) {
+                d.shouldSwap = true;
+                d.isError = false;
+            } else {
+                window.location.assign(d.pathInfo.finalRequestPath || d.pathInfo.requestPath);
+            }
+        });
+
         // Track current active page to detect navigation changes
         var currentActivePage = (document.getElementById('page-content') || {}).getAttribute('data-active-page') || '';
 
@@ -515,6 +529,7 @@
                 'webhooks': 'Webhooks',
                 'session-groups': 'Session Groups',
                 'enterprise-sso': 'Enterprise SSO',
+                'oidc-clients': 'OIDC Clients',
                 'saml-idp': 'SAML IdP',
                 'ai-operations': 'AI Operations',
                 'monitoring': 'System Health',

@@ -1000,10 +1000,11 @@ func main() {
 		// Authenticated GUI routes
 		guiAuth := gui.Group("/")
 		guiAuth.Use(middleware.GUIAuthMiddleware(accountService))
+		// Before the organization check, so that its error pages carry a CSRF token too.
+		guiAuth.Use(middleware.CSRFMiddleware(accountService))
 		// Resolve the active organization for the admin GUI (guarded super-admin only
 		// until the remaining admin surfaces are org-scoped).
 		guiAuth.Use(middleware.GUIOrgMiddleware(adminRepo))
-		guiAuth.Use(middleware.CSRFMiddleware(accountService))
 		// Record every successful GUI mutation (ADMIN_ACTION) in the activity log.
 		guiAuth.Use(audit.AdminMutationMiddleware())
 		// Sensitive mutations additionally require a recent local step-up marker.

@@ -27,7 +27,7 @@ func (h *GUIHandler) ssoGUIAllowed(c *gin.Context) bool {
 }
 
 func (h *GUIHandler) ssoGUIRenderForbidden(c *gin.Context) {
-	c.String(http.StatusForbidden, "Only organization owners and super-admins can manage enterprise SSO.")
+	web.PageError(c, http.StatusForbidden, "Only organization owners and super-admins can manage enterprise SSO.")
 }
 
 func ssoGUIError(err error, fallback string) string {

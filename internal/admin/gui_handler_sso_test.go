@@ -46,8 +46,13 @@ func TestEnterpriseSSOPageRendersForOwner(t *testing.T) {
 
 func TestEnterpriseSSOPageForbidsOrgAdmin(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	renderer, err := web.NewRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
 	handler := &GUIHandler{SSOService: &orgsso.Service{}}
 	router := gin.New()
+	router.HTMLRender = renderer
 	router.GET("/gui/enterprise-sso", func(c *gin.Context) {
 		c.Set(web.GUISuperAdminKey, false)
 		c.Set(web.GUIOrgRoleKey, "admin")
@@ -57,5 +62,29 @@ func TestEnterpriseSSOPageForbidsOrgAdmin(t *testing.T) {
 	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/gui/enterprise-sso", nil))
 	if recorder.Code != http.StatusForbidden {
 		t.Fatalf("status=%d, want 403", recorder.Code)
+	}
+	if !strings.Contains(recorder.Body.String(), `id="sidebar-nav"`) {
+		t.Fatal("the refusal page has no menu")
+	}
+}
+
+func TestOIDCClientsPageExplainsDisabledProvider(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	renderer, err := web.NewRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := gin.New()
+	router.HTMLRender = renderer
+	router.GET("/gui/oidc-clients", (&GUIHandler{}).OIDCClientsPage)
+	request := httptest.NewRequest(http.MethodGet, "/gui/oidc-clients", nil)
+	request.Header.Set("HX-Request", "true")
+	request.Header.Set("HX-Target", "page-content")
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, request)
+	body := recorder.Body.String()
+	if recorder.Code != http.StatusServiceUnavailable || !strings.Contains(body, "OIDC_ENABLED=true") ||
+		!strings.Contains(body, `id="page-content"`) {
+		t.Fatalf("status=%d, body does not explain the disabled provider", recorder.Code)
 	}
 }

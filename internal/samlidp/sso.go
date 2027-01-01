@@ -492,7 +492,7 @@ func (h *Handler) samlLoginCookiePath(appID uuid.UUID) string {
 }
 
 func (h *Handler) setSAMLLoginCookie(w http.ResponseWriter, appID uuid.UUID, nonce string) {
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- Secure follows PUBLIC_URL HTTPS; HttpOnly and SameSite are always set
 		Name:     samlLoginCookieName,
 		Value:    nonce,
 		Path:     h.samlLoginCookiePath(appID),
@@ -504,7 +504,7 @@ func (h *Handler) setSAMLLoginCookie(w http.ResponseWriter, appID uuid.UUID, non
 }
 
 func (h *Handler) clearSAMLLoginCookie(w http.ResponseWriter, appID uuid.UUID) {
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- Secure follows PUBLIC_URL HTTPS; HttpOnly and SameSite are always set
 		Name:     samlLoginCookieName,
 		Value:    "",
 		Path:     h.samlLoginCookiePath(appID),

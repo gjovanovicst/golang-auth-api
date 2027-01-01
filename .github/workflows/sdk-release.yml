@@ -8,6 +8,7 @@ name: SDK Release
 # npm trusted publishing requires Node 22.14+ (the workflow uses Node 24), npm CLI 11.5.1+,
 # and a Trusted Publisher on npmjs.com for @gjovanovicst/auth-api-client:
 # repository gjovanovicst/golang-auth-api, workflow sdk-release.yml, allowed action npm publish.
+# setup-node v7 is required here: v6 exported a dummy NODE_AUTH_TOKEN fallback that broke OIDC.
 # The Python publish requires a PyPI trusted publisher configured for this workflow/environment.
 # The legacy npm token secret is not used and must be removed/revoked after the first
 # successful OIDC publish.
@@ -37,7 +38,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"

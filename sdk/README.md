@@ -69,13 +69,14 @@ Publisher on npmjs.com for `@gjovanovicst/auth-api-client`:
 The release job runs on Node 24 with npm CLI 11.5.1+ and `package-manager-cache: false`.
 Because `setup-node` with `registry-url` writes an `_authToken=${NODE_AUTH_TOKEN}`
 placeholder, the workflow removes that line before publishing so npm does not treat an
-unset token as configured auth and can start the OIDC exchange. Provenance is generated
-automatically by trusted publishing (the workflow keeps `--provenance` explicit). No npm
-token is required for release. After the first successful OIDC publish, remove the legacy
-`NPM_TOKEN` repository secret and revoke the old npm token; the migration checklist is
-part of the SDK 0.2.0 release gates. A manual emergency publish would require a temporary
-granular token and should be revoked immediately; it is not the release workflow path and
-does not provide the CI trusted-publishing provenance path.
+unset token as configured auth and can start the OIDC exchange. The workflow uses
+`setup-node` v7; v6 exported a dummy `NODE_AUTH_TOKEN` fallback that defeated OIDC.
+Provenance is generated automatically by trusted publishing (the workflow keeps
+`--provenance` explicit). No npm token is required for release. After the first successful
+OIDC publish, remove the legacy `NPM_TOKEN` repository secret and revoke the old npm token;
+the migration checklist is part of the SDK 0.2.0 release gates. A manual emergency publish
+would require a temporary granular token and should be revoked immediately; it is not the
+release workflow path and does not provide the CI trusted-publishing provenance path.
 
 The Python publish job uses PyPI trusted publishing and therefore requires a trusted
 publisher configured for this repository/workflow/environment `pypi` (or a maintainer can

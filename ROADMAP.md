@@ -310,10 +310,10 @@ and SCIM credentials stay out of browser SDKs; Java/.NET remain demand-gated.
 
 ## v2.6 — Enterprise Identity Completion
 
-**Implemented, release pending** — Milestone
+**Shipped in v2.6.0 (2027-01-01)** — Milestone
 [`v2.6.0 — Enterprise Identity Completion`](https://github.com/gjovanovicst/golang-auth-api/milestone/11).
 Design issue: [#219](https://github.com/gjovanovicst/golang-auth-api/issues/219). Design
-record: [docs/design/v2.6-enterprise-identity.md](docs/design/v2.6-enterprise-identity.md). Draft release notes:
+record: [docs/design/v2.6-enterprise-identity.md](docs/design/v2.6-enterprise-identity.md). Release notes:
 [docs/releases/v2.6.0.md](docs/releases/v2.6.0.md).
 
 v2.6 closes the federation-facing follow-ups from v2.1 without changing existing user,
@@ -355,10 +355,9 @@ features and are always documented in `CHANGELOG.md`.
 - Labels: `area:*` (where), `p0`–`p2` (priority), `triage` → `ready` (groomed),
   `breaking`, `backport/x.y`, `skip-changelog`.
 - **Milestones are releases.** One milestone per version, named `vX.Y.Z — Theme`, with
-  `due_on` set to the planned tag date. The open one is
-  [`v2.6.0 — Enterprise Identity Completion`](https://github.com/gjovanovicst/golang-auth-api/milestone/11)
-  (design-first for SAML IdP-for-apps, admin GUI SSO and federation hardening); later
-  candidates stay in the backlog until they are groomed into their own milestone.
+  `due_on` set to the planned tag date. The latest is
+  [`v2.6.0 — Enterprise Identity Completion`](https://github.com/gjovanovicst/golang-auth-api/milestone/11);
+  the v2.7 candidates stay in the backlog until they are groomed into their own milestone.
 - Every PR closes its issue (`Closes #N`), so the milestone burn-down is the release
   status. A milestone closes only at 100% and after `docs/releases/vX.Y.Z.md` exists.
 - `CHANGELOG.md` entries cite the issue they close. The section is drafted from the

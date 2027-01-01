@@ -359,8 +359,16 @@ make reencrypt-ai
 It migrates both deployment and organisation keys, verifies each round-trip before writing,
 and is idempotent. Run it before removing `..._PREVIOUS`. If the old key is removed first, the
 AI pages report that stored keys cannot be decrypted and the assistant/org provider stays
-unavailable until the keys are re-entered. OIDC client secrets use the separate `reencrypt-sso`
-command (see the federation runbook).
+unavailable until the keys are re-entered.
+
+OIDC client secrets of organisation SSO providers and the signing keys of application SAML IdPs
+need the separate `reencrypt-sso` command. Run it before removing `..._PREVIOUS`, otherwise
+organisation SSO and every SAML IdP application stop working:
+
+```bash
+go run ./cmd/reencrypt-sso -dry-run
+make reencrypt-sso
+```
 
 ### Rotating per-app SMTP and OIDC credentials
 

@@ -78,6 +78,7 @@ Complete documentation for the Authentication API.
 
 ### Security
 - [Federation Security Matrix](features/FEDERATION_SECURITY_MATRIX.md) - OIDC/SAML/SCIM/security test and control matrix
+- [Enterprise Identity Security Matrix](features/ENTERPRISE_IDENTITY_SECURITY_MATRIX.md) - SAML IdP, admin SSO, step-up and HA state matrix
 - [AI Operations Security Matrix](features/AI_OPERATIONS_SECURITY_MATRIX.md) - AI settings, budgets, usage, rotation and diagnostics matrix
 - [Token Blacklisting](features/SECURITY_TOKEN_BLACKLISTING.md) - Token blacklisting system
 - [Security Patches](features/SECURITY_PATCH_SUMMARY.md) - Security patches and updates
@@ -111,6 +112,7 @@ Complete documentation for the Authentication API.
 - [v2.1.0 Release Notes](releases/v2.1.0.md) - Enterprise federation release
 - [v2.2.0 Release Notes](releases/v2.2.0.md) - AI operations release
 - [v2.3.0 Release Notes](releases/v2.3.0.md) - SDKs and developer experience release
+- [v2.6.0 Release Notes (draft)](releases/v2.6.0.md) - Enterprise identity release
 - [v2.5.0 Release Notes](releases/v2.5.0.md) - SDK 0.2.0 and admin clients server release alignment
 - [SDK v0.2.0 Release Notes](releases/sdk-v0.2.0.md) - SDK 0.2.0 public parity, async Python, admin/SCIM and npm OIDC
 - [SDK v0.1.0 Release Notes](releases/sdk-v0.1.0.md) - Go, TypeScript and Python SDK releases

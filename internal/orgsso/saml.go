@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/xml"
 	"errors"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -267,6 +268,11 @@ func (s *Service) samlServiceProvider(provider *models.OrganizationSSOProvider) 
 		RejectExpiredIDPMetadata: true,
 		RejectSHA1Signatures:     true,
 		AllowIDPInitiated:        false,
+		// The address an IdP writes into the assertion is not compared with the connection:
+		// behind a proxy RemoteAddr is the proxy, and the browser may reach the IdP over
+		// another IP family. The signature, InResponseTo, the browser-bound login state and
+		// the replay store bind the response.
+		ClientAddress: func(*http.Request) string { return "" },
 	}, nil
 }
 

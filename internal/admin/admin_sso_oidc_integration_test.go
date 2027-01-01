@@ -124,8 +124,8 @@ func TestAdminSSOFullOIDCFlow(t *testing.T) {
 	handler.handleAdminSSOIdentity(c, orgsso.AdminSSOPurposeLink,
 		adminSSOIdentity(provider, account.ID.String(), "subject-full", "alice@example.com", orgsso.AdminSSOPurposeLink, ""), nil)
 	c.Writer.WriteHeaderNow()
-	if linkRecorder.Header().Get("Location") != "/gui/my-account?sso_link=linked" {
-		t.Fatalf("link location=%q", linkRecorder.Header().Get("Location"))
+	if adminSSOTarget(linkRecorder) != "/gui/my-account?sso_link=linked" {
+		t.Fatalf("link location=%q", adminSSOTarget(linkRecorder))
 	}
 
 	handler.AdminSSOLogin = orgsso.NewAdminLoginService(handler.SSOService, orgsso.NewRedisStateStore())
@@ -142,8 +142,8 @@ func TestAdminSSOFullOIDCFlow(t *testing.T) {
 	c, callback := adminSSORequestContext(http.MethodGet, "/auth/sso/oidc/callback", "", nil, nil)
 	handler.CompleteAdminOIDC(c, start.StateNonce, "code-full", start.StateNonce)
 	c.Writer.WriteHeaderNow()
-	if callback.Code != http.StatusFound || callback.Header().Get("Location") != "/gui/applications" {
-		t.Fatalf("full OIDC callback: status=%d location=%q body=%s", callback.Code, callback.Header().Get("Location"), callback.Body.String())
+	if adminSSOTarget(callback) != "/gui/applications" {
+		t.Fatalf("full OIDC callback: status=%d location=%q body=%s", callback.Code, adminSSOTarget(callback), callback.Body.String())
 	}
 	if cookie := adminSessionFromRecorder(callback); cookie == nil || cookie.Value == "" {
 		t.Fatal("full OIDC admin SSO did not create a normal admin session")

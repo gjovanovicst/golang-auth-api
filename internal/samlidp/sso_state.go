@@ -65,6 +65,11 @@ type RedisReplayCache struct{}
 // NewRedisReplayCache creates the production SAML replay cache.
 func NewRedisReplayCache() *RedisReplayCache { return &RedisReplayCache{} }
 
+// Consume records a message ID for its lifetime and refuses an ID that was already recorded.
+//
+// The IDs live in their own namespace: when an application's SAML IdP is also registered as
+// an organisation provider of this deployment, the service-provider side must still be able to
+// accept the assertion once.
 func (RedisReplayCache) Consume(key string, expiresAt time.Time) error {
 	if key == "" {
 		return errors.New("saml replay key is empty")
@@ -73,7 +78,7 @@ func (RedisReplayCache) Consume(key string, expiresAt time.Time) error {
 	if ttl <= 0 {
 		return errors.New("saml message is already expired")
 	}
-	claimed, err := redisstore.ClaimSAMLAssertion(key, ttl)
+	claimed, err := redisstore.ClaimSAMLAssertion("idp:"+key, ttl)
 	if err != nil {
 		return err
 	}

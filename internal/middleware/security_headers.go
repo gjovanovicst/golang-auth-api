@@ -43,18 +43,25 @@ func SecurityHeadersMiddleware() gin.HandlerFunc {
 		path := c.Request.URL.Path
 		if strings.HasPrefix(path, "/gui") {
 			// GUI routes — allow self-hosted assets + inline styles/scripts for HTMX/Bootstrap
+			imgSrc := "img-src 'self' data:"
+			if strings.HasPrefix(path, "/gui/sso/login") {
+				// The organisation's SSO branding logo is a public HTTPS image.
+				imgSrc += " https:"
+			}
 			h.Set("Content-Security-Policy", strings.Join([]string{
 				"default-src 'self'",
 				"script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
 				"style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
 				"font-src 'self' https://cdn.jsdelivr.net",
-				"img-src 'self' data:",
+				imgSrc,
 				"connect-src 'self'",
 				"frame-ancestors 'none'",
 				"form-action 'self'",
 				"base-uri 'self'",
 			}, "; "))
-		} else if strings.HasPrefix(path, "/oidc") {
+		} else if strings.HasPrefix(path, "/oidc") || strings.HasPrefix(path, "/saml/idp/") {
+			// The SAML IdP login page and its auto-submitted response form have the same needs:
+			// the response is posted only to the registered ACS/SLO URL of the SP.
 			// OIDC login/consent/logout/error pages — assets loaded from /gui/static/*.
 			// script-src 'unsafe-inline' is required for the auto-theme inline script that
 			// reads prefers-color-scheme and sets data-bs-theme before CSS loads (prevents FOUC).

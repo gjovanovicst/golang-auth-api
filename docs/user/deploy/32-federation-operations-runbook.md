@@ -48,19 +48,21 @@ steps are in [Enterprise SSO admin GUI and IdP setup](31-enterprise-sso-admin-gu
 3. **Client secret rotation:** create a new secret at the IdP while the old secret is still
    valid; edit the provider, paste the new secret, save and Test; then revoke the old secret
    at the IdP. Leaving the secret field empty on a later edit keeps the stored ciphertext.
-4. **Encryption keyring rotation:** OIDC client secrets use the versioned webhook keyring
+4. **Encryption keyring rotation:** OIDC client secrets and the signing keys of application
+   [SAML IdPs](36-saml-idp.md) use the versioned webhook keyring
    (`WEBHOOK_SECRET_ENCRYPTION_KEY`, `..._KEY_VERSION`, `..._KEY_PREVIOUS`,
    `..._PREVIOUS_VERSION`). Run the API with both current and previous keys, then re-encrypt
-   stored provider secrets under the new version. The command reads the same environment as
+   them under the new version. The command reads the same environment as
    the API; dry-run first:
    ```bash
    go run ./cmd/reencrypt-sso -dry-run
    go run ./cmd/reencrypt-sso
    # or: make reencrypt-sso
    ```
-   Verify the migrated count, test each OIDC provider, verify login, and only then remove
-   the previous key. The command is idempotent and refuses key versions it cannot decrypt.
-   Removing the previous key before re-encrypting makes old provider secrets unreadable. Keep
+   Verify the migrated counts, test each OIDC provider and one login per SAML IdP application,
+   and only then remove the previous key. The command is idempotent and refuses key versions it cannot decrypt.
+   Removing the previous key before re-encrypting makes old provider secrets and signing keys
+   unreadable. Keep
    the keyring out of source control and back it up with the database.
 5. **Discovery/JWKS outage:** check egress HTTPS, issuer exact-match, DNS/TLS and the
    IdP's signing-key rollover. The provider Test reports the current failure without

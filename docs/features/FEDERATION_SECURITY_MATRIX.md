@@ -4,7 +4,9 @@ Offline verification map for the OIDC/SAML federation, SSO policy, SCIM and
 owner-managed admin membership work in the v2.1 milestone. Every test below runs without a
 real IdP; OIDC uses an in-process RSA IdP and SAML uses an in-process signed IdP and
 assertion/response producer. The CI job additionally runs `gosec`, `govulncheck`, the
-full Go test suite, SDK checks and the docs linkcheck.
+full Go test suite, SDK checks and the docs linkcheck. The SAML IdP, admin GUI SSO, step-up and HA
+state of v2.6 are covered by the
+[Enterprise Identity Security Matrix](ENTERPRISE_IDENTITY_SECURITY_MATRIX.md).
 
 ## SSO login and identity
 

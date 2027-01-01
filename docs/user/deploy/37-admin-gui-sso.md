@@ -50,6 +50,11 @@ issuer, audience, expiry, nonce and `azp` where applicable). SAML responses use 
 metadata and the same signature/issuer/audience/destination/`InResponseTo`/replay checks as
 application SSO. Admin SSO does not auto-create an admin or membership.
 
+The steps to and from the IdP use a short "Continue" page instead of a redirect, because browsers
+block or strip cookies from such redirects. Keep `OAUTH_STATE_COOKIE_SAMESITE` at its default for
+SAML: with `lax` or `strict` the browser does not send the login state with the IdP's `POST`. The
+default cookie needs HTTPS, except on localhost.
+
 ### Routes
 
 | Route | Auth | Purpose |
@@ -95,6 +100,17 @@ Local password, passkey and magic-link sign-in remain available for every admin,
 including super-admins and linked admins. A linked admin with TOTP or email 2FA enabled
 must complete that local 2FA step after the provider callback; passing the IdP login does not
 bypass it. A failed or disabled SSO link never changes the local password or 2FA settings.
+
+## Rollback and key rotation
+
+- **Turn it off:** disable the provider or the admin's link. Local sign-in does not change.
+- **Roll back the release:** start the previous image and leave `admin_external_identities` in place.
+  `20261242_add_admin_external_identities_rollback.sql` deletes all links; every admin must then link
+  again.
+- **Rotate the provider's secret, certificate or encryption key:** follow the
+  [federation operations runbook](32-federation-operations-runbook.md). Links are not affected while
+  the IdP keeps the same subject. If you change the IdP, the SAML NameID format or the OIDC client,
+  check whether subjects change; admins must then link again.
 
 ## Audit and operations
 

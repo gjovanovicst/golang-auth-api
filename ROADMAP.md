@@ -310,24 +310,35 @@ and SCIM credentials stay out of browser SDKs; Java/.NET remain demand-gated.
 
 ## v2.6 — Enterprise Identity Completion
 
-**Planned** — Milestone
+**Implemented, release pending** — Milestone
 [`v2.6.0 — Enterprise Identity Completion`](https://github.com/gjovanovicst/golang-auth-api/milestone/11).
 Design issue: [#219](https://github.com/gjovanovicst/golang-auth-api/issues/219). Design
-record: [docs/design/v2.6-enterprise-identity.md](docs/design/v2.6-enterprise-identity.md).
+record: [docs/design/v2.6-enterprise-identity.md](docs/design/v2.6-enterprise-identity.md). Draft release notes:
+[docs/releases/v2.6.0.md](docs/releases/v2.6.0.md).
 
 v2.6 closes the federation-facing follow-ups from v2.1 without changing existing user,
 admin, token or webhook contracts. SCIM outbound provisioning, IdP-asserted entitlements,
 SCIM Bulk/attribute selection and remaining admin SDK methods are explicitly deferred to
 a v2.7 candidate.
 
-- 📋 **SAML 2.0 IdP-for-applications** — per-app signing keys, SP registrations, metadata,
+- ✅ **SAML 2.0 IdP-for-applications** — per-app signing keys, SP registrations, metadata,
   SP-initiated SSO/SLO, assertion security and key rotation.
-- 📋 **Admin GUI SSO** — existing-admin linking to organisation IdPs, no admin JIT, local
+- ✅ **Admin GUI SSO** — existing-admin linking to organisation IdPs, no admin JIT, local
   2FA preservation and break-glass login.
-- 📋 **Federation hardening** — per-organisation SSO branding, step-up verification for
+- ✅ **Federation hardening** — per-organisation SSO branding, step-up verification for
   sensitive admin GUI actions and fail-closed Redis state/replay in HA.
-- 📋 **Security and release gates** — federation security matrix, disposable IdP tests,
+- ✅ **Security and release gates** — federation security matrix, disposable IdP tests,
   migrations/rollback and operator/release documentation.
+
+## v2.7 candidates
+
+Not yet groomed into a milestone:
+
+- SCIM outbound provisioning, SCIM Bulk and attribute selection;
+- IdP-asserted roles and entitlements;
+- remaining admin SDK methods (email servers/templates, RBAC, IP rules, OIDC clients, AI
+  operations);
+- IdP-initiated SAML and logout towards an upstream IdP.
 
 ## Patch releases
 

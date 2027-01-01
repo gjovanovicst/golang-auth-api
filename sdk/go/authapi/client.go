@@ -18,7 +18,7 @@ import (
 
 const (
 	defaultTimeout = 30 * time.Second
-	defaultUA      = "auth-api-go-sdk/0.1"
+	defaultUA      = "auth-api-go-sdk/0.2"
 	maxRetries     = 2
 )
 

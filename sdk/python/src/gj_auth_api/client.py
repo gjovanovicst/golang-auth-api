@@ -36,7 +36,7 @@ from .tokens import MemoryTokenStore, TokenStore, Tokens, jwt_expiry
 DEFAULT_TIMEOUT = 30.0
 DEFAULT_RETRIES = 2
 JWKS_TTL_SECONDS = 300
-DEFAULT_USER_AGENT = "auth-api-python-sdk/0.1"
+DEFAULT_USER_AGENT = "auth-api-python-sdk/0.2"
 
 
 class AuthClient:

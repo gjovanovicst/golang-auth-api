@@ -7,15 +7,16 @@ from this repository under independent release tags and a shared compatibility p
 
 | SDK | Source version | Server API target | Release tag | Install after release |
 |---|---|---|---|---|
-| Go | `0.1.0` | v2.2.0 | `sdk/go/v0.1.0` | `go get github.com/gjovanovicst/golang-auth-api/sdk/go/authapi@v0.1.0` |
-| TypeScript | `0.1.0` | v2.2.0 | `sdk/ts/v0.1.0` | `npm install @gjovanovicst/auth-api-client@0.1.0` |
-| Python | `0.1.0` | v2.2.0 | `sdk/python/v0.1.0` | `pip install gj-auth-api-client==0.1.0` |
+| Go | `0.2.0` | v2.4.0 | `sdk/go/v0.2.0` | `go get github.com/gjovanovicst/golang-auth-api/sdk/go/authapi@v0.2.0` |
+| TypeScript | `0.2.0` | v2.4.0 | `sdk/ts/v0.2.0` | `npm install @gjovanovicst/auth-api-client@0.2.0` |
+| Python | `0.2.0` | v2.4.0 | `sdk/python/v0.2.0` | `pip install gj-auth-api-client==0.2.0` |
 
 The server release tags (`vX.Y.Z`) and SDK tags (`sdk/<lang>/vX.Y.Z`) are separate. A server
 release does not implicitly publish a client; a client release declares the server API
-version it targets in its release notes.
+version it targets in its release notes. The 0.2.0 source versions are prepared on `main`;
+the tags and package publication follow release approval and verification.
 
-The full per-tier support matrix and known 0.1.0 gaps are in
+The full per-tier support matrix and known 0.2.0 deferred surfaces are in
 [SDK parity and compatibility](https://github.com/gjovanovicst/golang-auth-api/blob/main/docs/user/integrate/18-sdk-compatibility.md).
 
 ## Versioning policy
@@ -29,16 +30,17 @@ The full per-tier support matrix and known 0.1.0 gaps are in
 
 ## Release procedure
 
-1. Update the SDK version in `sdk/ts/package.json` (and any Go-facing version metadata),
-   the compatibility table above and `docs/releases/sdk-vX.Y.Z.md`.
+1. Update the SDK version in `sdk/ts/package.json` and `package-lock.json`,
+   `sdk/python/pyproject.toml`, the SDK User-Agent version strings, the compatibility table
+   above and `docs/releases/sdk-vX.Y.Z.md`.
 2. Run the normal CI plus the live contract suite:
    `make contract-fixture && make sdk-contract`.
 3. Merge the release PR; then, from `main`, create the independent tag(s):
    ```bash
-   git tag -a sdk/ts/v0.1.0 -m "TypeScript SDK 0.1.0"
-   git tag -a sdk/go/v0.1.0 -m "Go SDK 0.1.0"
-   git tag -a sdk/python/v0.1.0 -m "Python SDK 0.1.0"
-   git push origin sdk/ts/v0.1.0 sdk/go/v0.1.0 sdk/python/v0.1.0
+   git tag -a sdk/ts/v0.2.0 -m "TypeScript SDK 0.2.0"
+   git tag -a sdk/go/v0.2.0 -m "Go SDK 0.2.0"
+   git tag -a sdk/python/v0.2.0 -m "Python SDK 0.2.0"
+   git push origin sdk/ts/v0.2.0 sdk/go/v0.2.0 sdk/python/v0.2.0
    ```
 4. Pushing `sdk/ts/v*` runs `.github/workflows/sdk-release.yml` and publishes the npm
    package through GitHub OIDC trusted publishing with automatic provenance; `sdk/python/v*`
@@ -90,7 +92,8 @@ declarations/source maps, public on npm. `npm pack --dry-run` is the packaging c
 The nested module is `github.com/gjovanovicst/golang-auth-api/sdk/go`; its package import
 is `.../sdk/go/authapi`. Go module tags use the subdirectory form
 `sdk/go/vMAJOR.MINOR.PATCH`. There is no registry publish step: pushing the tag is the
-release, and `go get .../sdk/go/authapi@v0.1.0` pins it.
+release, and `go get .../sdk/go/authapi@v0.2.0` pins it. The same module tag also exposes
+`sdk/go/authadmin` and `sdk/go/authadmin/scim` for backend consumers.
 
 ### Python package
 
@@ -101,4 +104,5 @@ via PyPI trusted publishing from the `sdk/python/v*` tag.
 ## Release notes
 
 SDK release notes live in `docs/releases/sdk-vX.Y.Z.md`; the latest prepared notes are
-[`docs/releases/sdk-v0.1.0.md`](../docs/releases/sdk-v0.1.0.md).
+[`docs/releases/sdk-v0.2.0.md`](../docs/releases/sdk-v0.2.0.md). The previous 0.1.0 notes
+remain at [`docs/releases/sdk-v0.1.0.md`](../docs/releases/sdk-v0.1.0.md).

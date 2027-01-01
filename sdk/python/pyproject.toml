@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gj-auth-api-client"
-version = "0.1.0"
+version = "0.2.0"
 description = "Python client for the Auth API: sync/async auth flows, OIDC, SSO, self-service, 2FA, activity logs and webhooks."
 readme = "README.md"
 requires-python = ">=3.10"

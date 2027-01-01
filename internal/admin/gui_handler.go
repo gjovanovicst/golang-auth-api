@@ -4654,7 +4654,8 @@ func (h *GUIHandler) TwoFAVerifySubmit(c *gin.Context) {
 		web.ClearRateLimitFallback("gui:login", c.ClientIP())
 	}
 
-	if ssoLogin := h.completeAdminSSOAfter2FA(c, account, tempToken); !ssoLogin {
+	ssoLogin, originErr := h.completeAdminSSOAfter2FA(c, account, tempToken)
+	if originErr == nil && !ssoLogin {
 		_ = redis.SetAdminStepUp(sessionID, account.ID.String(), adminStepUpTTL)
 	}
 

@@ -1896,6 +1896,13 @@ definitions:
       sso_url:
         type: string
     type: object
+  dto.SAMLSSOCompleteRequest:
+    properties:
+      state:
+        type: string
+    required:
+    - state
+    type: object
   dto.SAMLServiceProviderListResponse:
     properties:
       service_providers:
@@ -10791,6 +10798,36 @@ paths:
       summary: Reset password
       tags:
       - Auth
+  /saml/idp/{app_id}/login:
+    get:
+      description: Browser login page that uses the normal Auth API login, 2FA and
+        passkey endpoints and then completes the SAML response with the resulting
+        user access token.
+      parameters:
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      - description: Browser-bound SAML login transaction state
+        in: query
+        name: state
+        required: true
+        type: string
+      produces:
+      - text/html
+      responses:
+        "200":
+          description: SAML login page HTML
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: SAML IdP login page
+      tags:
+      - SAML IdP
   /saml/idp/{app_id}/metadata:
     get:
       description: Returns the public SAML 2.0 identity-provider metadata XML. No
@@ -10813,6 +10850,167 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       summary: Get app SAML IdP metadata
+      tags:
+      - SAML IdP
+  /saml/idp/{app_id}/slo:
+    get:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: Validates a signed LogoutRequest from a registered SP and returns
+        a signed LogoutResponse. Local Auth API sessions are not modified.
+      parameters:
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      - description: Compressed SAML LogoutRequest (HTTP-Redirect binding)
+        in: query
+        name: SAMLRequest
+        type: string
+      produces:
+      - text/html
+      responses:
+        "302":
+          description: Redirect to the registered SP SLO endpoint
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: SP-initiated SAML Single Logout
+      tags:
+      - SAML IdP
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: Validates a signed LogoutRequest from a registered SP and returns
+        a signed LogoutResponse. Local Auth API sessions are not modified.
+      parameters:
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      - description: Compressed SAML LogoutRequest (HTTP-Redirect binding)
+        in: query
+        name: SAMLRequest
+        type: string
+      produces:
+      - text/html
+      responses:
+        "302":
+          description: Redirect to the registered SP SLO endpoint
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: SP-initiated SAML Single Logout
+      tags:
+      - SAML IdP
+  /saml/idp/{app_id}/sso:
+    get:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: Validates a SAML AuthnRequest against the registered SP and redirects
+        the browser to the app SAML login page. The response is issued only after
+        the normal Auth API login/2FA/passkey flow and a user access token bound to
+        the same app.
+      parameters:
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      - description: Compressed SAML AuthnRequest (HTTP-Redirect binding)
+        in: query
+        name: SAMLRequest
+        type: string
+      - description: SP RelayState
+        in: query
+        name: RelayState
+        type: string
+      responses:
+        "302":
+          description: Redirect to the SAML login page
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Start SP-initiated SAML SSO
+      tags:
+      - SAML IdP
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: Validates a SAML AuthnRequest against the registered SP and redirects
+        the browser to the app SAML login page. The response is issued only after
+        the normal Auth API login/2FA/passkey flow and a user access token bound to
+        the same app.
+      parameters:
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      - description: Compressed SAML AuthnRequest (HTTP-Redirect binding)
+        in: query
+        name: SAMLRequest
+        type: string
+      - description: SP RelayState
+        in: query
+        name: RelayState
+        type: string
+      responses:
+        "302":
+          description: Redirect to the SAML login page
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Start SP-initiated SAML SSO
+      tags:
+      - SAML IdP
+  /saml/idp/{app_id}/sso/complete:
+    post:
+      consumes:
+      - application/json
+      description: Validates the browser-bound SAML login transaction and the normal
+        Auth API access token, then returns the signed SAML Response HTML form for
+        the registered SP ACS URL. The token's application must match app_id.
+      parameters:
+      - description: Application ID
+        in: path
+        name: app_id
+        required: true
+        type: string
+      - description: SAML login transaction state
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SAMLSSOCompleteRequest'
+      produces:
+      - text/html
+      responses:
+        "200":
+          description: SAML auto-post form
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Complete SP-initiated SAML SSO
       tags:
       - SAML IdP
   /sessions:

@@ -12011,6 +12011,48 @@ const docTemplate = `{
                 }
             }
         },
+        "/saml/idp/{app_id}/login": {
+            "get": {
+                "description": "Browser login page that uses the normal Auth API login, 2FA and passkey endpoints and then completes the SAML response with the resulting user access token.",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SAML IdP"
+                ],
+                "summary": "SAML IdP login page",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Application ID",
+                        "name": "app_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Browser-bound SAML login transaction state",
+                        "name": "state",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "SAML login page HTML",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/saml/idp/{app_id}/metadata": {
             "get": {
                 "description": "Returns the public SAML 2.0 identity-provider metadata XML. No authentication or X-App-ID header is required.",
@@ -12039,6 +12081,236 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/saml/idp/{app_id}/slo": {
+            "get": {
+                "description": "Validates a signed LogoutRequest from a registered SP and returns a signed LogoutResponse. Local Auth API sessions are not modified.",
+                "consumes": [
+                    "application/x-www-form-urlencoded"
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SAML IdP"
+                ],
+                "summary": "SP-initiated SAML Single Logout",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Application ID",
+                        "name": "app_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Compressed SAML LogoutRequest (HTTP-Redirect binding)",
+                        "name": "SAMLRequest",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redirect to the registered SP SLO endpoint"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Validates a signed LogoutRequest from a registered SP and returns a signed LogoutResponse. Local Auth API sessions are not modified.",
+                "consumes": [
+                    "application/x-www-form-urlencoded"
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SAML IdP"
+                ],
+                "summary": "SP-initiated SAML Single Logout",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Application ID",
+                        "name": "app_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Compressed SAML LogoutRequest (HTTP-Redirect binding)",
+                        "name": "SAMLRequest",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redirect to the registered SP SLO endpoint"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/saml/idp/{app_id}/sso": {
+            "get": {
+                "description": "Validates a SAML AuthnRequest against the registered SP and redirects the browser to the app SAML login page. The response is issued only after the normal Auth API login/2FA/passkey flow and a user access token bound to the same app.",
+                "consumes": [
+                    "application/x-www-form-urlencoded"
+                ],
+                "tags": [
+                    "SAML IdP"
+                ],
+                "summary": "Start SP-initiated SAML SSO",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Application ID",
+                        "name": "app_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Compressed SAML AuthnRequest (HTTP-Redirect binding)",
+                        "name": "SAMLRequest",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "SP RelayState",
+                        "name": "RelayState",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redirect to the SAML login page"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Validates a SAML AuthnRequest against the registered SP and redirects the browser to the app SAML login page. The response is issued only after the normal Auth API login/2FA/passkey flow and a user access token bound to the same app.",
+                "consumes": [
+                    "application/x-www-form-urlencoded"
+                ],
+                "tags": [
+                    "SAML IdP"
+                ],
+                "summary": "Start SP-initiated SAML SSO",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Application ID",
+                        "name": "app_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Compressed SAML AuthnRequest (HTTP-Redirect binding)",
+                        "name": "SAMLRequest",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "SP RelayState",
+                        "name": "RelayState",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redirect to the SAML login page"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/saml/idp/{app_id}/sso/complete": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Validates the browser-bound SAML login transaction and the normal Auth API access token, then returns the signed SAML Response HTML form for the registered SP ACS URL. The token's application must match app_id.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SAML IdP"
+                ],
+                "summary": "Complete SP-initiated SAML SSO",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Application ID",
+                        "name": "app_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "SAML login transaction state",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SAMLSSOCompleteRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "SAML auto-post form",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -15224,6 +15496,17 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "sso_url": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.SAMLSSOCompleteRequest": {
+            "type": "object",
+            "required": [
+                "state"
+            ],
+            "properties": {
+                "state": {
                     "type": "string"
                 }
             }

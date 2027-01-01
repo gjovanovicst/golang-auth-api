@@ -1,0 +1,10 @@
+{{define "page_error"}}
+{{template "base" .}}
+{{end}}
+
+{{define "title"}}Page not available{{end}}
+
+{{define "content"}}
+<h4 class="mb-3 fw-bold">Page not available</h4>
+<div class="alert alert-warning" role="alert">{{.Data}}</div>
+{{end}}

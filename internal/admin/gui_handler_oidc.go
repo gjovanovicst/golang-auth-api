@@ -16,6 +16,8 @@ import (
 	"github.com/google/uuid"
 )
 
+const oidcDisabledMessage = "The OIDC provider is turned off. Set OIDC_ENABLED=true and restart the API to manage OIDC clients."
+
 // ============================================================
 // OIDC Client Management GUI
 // ============================================================
@@ -81,7 +83,7 @@ type oidcClientSecretRotatedData struct {
 // GET /gui/oidc-clients
 func (h *GUIHandler) OIDCClientsPage(c *gin.Context) {
 	if h.OIDCService == nil {
-		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		web.PageError(c, http.StatusServiceUnavailable, oidcDisabledMessage)
 		return
 	}
 
@@ -104,7 +106,7 @@ func (h *GUIHandler) OIDCClientsPage(c *gin.Context) {
 // GET /gui/oidc-clients/list
 func (h *GUIHandler) OIDCClientList(c *gin.Context) {
 	if h.OIDCService == nil {
-		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		web.PageError(c, http.StatusServiceUnavailable, oidcDisabledMessage)
 		return
 	}
 
@@ -218,7 +220,7 @@ func (h *GUIHandler) OIDCClientList(c *gin.Context) {
 // GET /gui/oidc-clients/new
 func (h *GUIHandler) OIDCClientCreateForm(c *gin.Context) {
 	if h.OIDCService == nil {
-		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		web.PageError(c, http.StatusServiceUnavailable, oidcDisabledMessage)
 		return
 	}
 
@@ -244,7 +246,7 @@ func (h *GUIHandler) OIDCClientCreateForm(c *gin.Context) {
 // POST /gui/oidc-clients
 func (h *GUIHandler) OIDCClientCreate(c *gin.Context) {
 	if h.OIDCService == nil {
-		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		web.PageError(c, http.StatusServiceUnavailable, oidcDisabledMessage)
 		return
 	}
 
@@ -321,7 +323,7 @@ func (h *GUIHandler) OIDCClientCreate(c *gin.Context) {
 // GET /gui/oidc-clients/:id/edit
 func (h *GUIHandler) OIDCClientEditForm(c *gin.Context) {
 	if h.OIDCService == nil {
-		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		web.PageError(c, http.StatusServiceUnavailable, oidcDisabledMessage)
 		return
 	}
 
@@ -370,7 +372,7 @@ func (h *GUIHandler) OIDCClientEditForm(c *gin.Context) {
 // PUT /gui/oidc-clients/:id
 func (h *GUIHandler) OIDCClientUpdate(c *gin.Context) {
 	if h.OIDCService == nil {
-		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		web.PageError(c, http.StatusServiceUnavailable, oidcDisabledMessage)
 		return
 	}
 
@@ -459,7 +461,7 @@ func (h *GUIHandler) OIDCClientDeleteConfirm(c *gin.Context) {
 // DELETE /gui/oidc-clients/:id
 func (h *GUIHandler) OIDCClientDelete(c *gin.Context) {
 	if h.OIDCService == nil {
-		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		web.PageError(c, http.StatusServiceUnavailable, oidcDisabledMessage)
 		return
 	}
 
@@ -489,7 +491,7 @@ func (h *GUIHandler) OIDCClientDelete(c *gin.Context) {
 // POST /gui/oidc-clients/:id/rotate-secret
 func (h *GUIHandler) OIDCClientRotateSecret(c *gin.Context) {
 	if h.OIDCService == nil {
-		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		web.PageError(c, http.StatusServiceUnavailable, oidcDisabledMessage)
 		return
 	}
 
@@ -532,7 +534,7 @@ func (h *GUIHandler) OIDCClientFormCancel(c *gin.Context) {
 // OIDCExportClients handles GET /gui/oidc-clients/export?app_id=...
 func (h *GUIHandler) OIDCExportClients(c *gin.Context) {
 	if h.OIDCService == nil {
-		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		web.PageError(c, http.StatusServiceUnavailable, oidcDisabledMessage)
 		return
 	}
 	appID, err := uuid.Parse(c.Query("app_id"))
@@ -556,7 +558,7 @@ func (h *GUIHandler) OIDCExportClients(c *gin.Context) {
 // OIDCImportClients handles POST /gui/oidc-clients/import.
 func (h *GUIHandler) OIDCImportClients(c *gin.Context) {
 	if h.OIDCService == nil {
-		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		web.PageError(c, http.StatusServiceUnavailable, oidcDisabledMessage)
 		return
 	}
 	appID, err := uuid.Parse(c.PostForm("app_id"))
@@ -616,7 +618,7 @@ func (h *GUIHandler) OIDCImportClients(c *gin.Context) {
 // OIDCRotateSigningKey handles POST /gui/oidc-clients/rotate-key.
 func (h *GUIHandler) OIDCRotateSigningKey(c *gin.Context) {
 	if h.OIDCService == nil {
-		c.String(http.StatusServiceUnavailable, `<div class="alert alert-danger">OIDC service unavailable</div>`)
+		web.PageError(c, http.StatusServiceUnavailable, oidcDisabledMessage)
 		return
 	}
 	appID, err := uuid.Parse(c.PostForm("app_id"))

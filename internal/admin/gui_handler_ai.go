@@ -12,7 +12,7 @@ import (
 
 func (h *GUIHandler) renderAIPage(c *gin.Context, status int, success, errMsg string) {
 	if h.AISettings == nil {
-		c.String(http.StatusServiceUnavailable, "AI settings service is not available.")
+		web.PageError(c, http.StatusServiceUnavailable, "AI settings service is not available.")
 		return
 	}
 	view, err := h.AISettings.GetView(c.Request.Context())
@@ -39,7 +39,7 @@ func (h *GUIHandler) renderAIPage(c *gin.Context, status int, success, errMsg st
 // GET /gui/ai
 func (h *GUIHandler) AIPage(c *gin.Context) {
 	if !h.guiIsSuperAdmin(c) {
-		c.String(http.StatusForbidden, "Only super-admins can manage AI provider settings.")
+		web.PageError(c, http.StatusForbidden, "Only super-admins can manage AI provider settings.")
 		return
 	}
 	h.renderAIPage(c, http.StatusOK, "", "")
@@ -50,11 +50,11 @@ func (h *GUIHandler) AIPage(c *gin.Context) {
 // POST /gui/ai
 func (h *GUIHandler) AISave(c *gin.Context) {
 	if !h.guiIsSuperAdmin(c) {
-		c.String(http.StatusForbidden, "Only super-admins can manage AI provider settings.")
+		web.PageError(c, http.StatusForbidden, "Only super-admins can manage AI provider settings.")
 		return
 	}
 	if h.AISettings == nil {
-		c.String(http.StatusServiceUnavailable, "AI settings service is not available.")
+		web.PageError(c, http.StatusServiceUnavailable, "AI settings service is not available.")
 		return
 	}
 	enabled := c.PostForm("enabled") == "1" || strings.EqualFold(c.PostForm("enabled"), "true") || c.PostForm("enabled") == "on"

@@ -15,7 +15,7 @@ import (
 
 func (h *GUIHandler) renderAIOperations(c *gin.Context, status int, success, errMsg string) {
 	if h.OrgAISettings == nil {
-		c.String(http.StatusServiceUnavailable, "Organisation AI settings are not available.")
+		web.PageError(c, http.StatusServiceUnavailable, "Organisation AI settings are not available.")
 		return
 	}
 	organizationID, err := uuid.Parse(guiActiveOrganizationID(c))
@@ -82,11 +82,11 @@ func (h *GUIHandler) AIOperationsPage(c *gin.Context) {
 // POST /gui/ai-operations
 func (h *GUIHandler) AIOperationsSave(c *gin.Context) {
 	if !h.guiCanManageAdmins(c) {
-		c.String(http.StatusForbidden, "Only organization owners and super-admins can manage AI settings.")
+		web.PageError(c, http.StatusForbidden, "Only organization owners and super-admins can manage AI settings.")
 		return
 	}
 	if h.OrgAISettings == nil {
-		c.String(http.StatusServiceUnavailable, "Organisation AI settings are not available.")
+		web.PageError(c, http.StatusServiceUnavailable, "Organisation AI settings are not available.")
 		return
 	}
 	maxTokens, err := parseAIOperationsInt(c.PostForm("max_output_tokens"), ai.OrganizationAIDefaultMaxOutputTokens)

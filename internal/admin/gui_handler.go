@@ -2957,20 +2957,20 @@ func (h *GUIHandler) ApiKeyUsagePage(c *gin.Context) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		c.HTML(http.StatusBadRequest, "error", gin.H{"Error": "Invalid API key ID"})
+		web.PageError(c, http.StatusBadRequest, "Invalid API key ID")
 		return
 	}
 
 	apiKey, err := h.Repo.GetApiKeyByID(id)
 	if err != nil || !h.apiKeyInActiveOrganization(c, apiKey) {
-		c.HTML(http.StatusNotFound, "error", gin.H{"Error": "API key not found"})
+		web.PageError(c, http.StatusNotFound, "API key not found")
 		return
 	}
 
 	const days = 30
 	points, err := h.Repo.GetApiKeyUsageSummary(parsedID, days)
 	if err != nil {
-		c.HTML(http.StatusInternalServerError, "error", gin.H{"Error": "Failed to load usage data"})
+		web.PageError(c, http.StatusInternalServerError, "Failed to load usage data")
 		return
 	}
 
@@ -7314,7 +7314,7 @@ func (h *GUIHandler) IPRuleCheckAccess(c *gin.Context) {
 // GET /gui/webhooks
 func (h *GUIHandler) WebhookPage(c *gin.Context) {
 	if h.WebhookService == nil {
-		c.HTML(http.StatusServiceUnavailable, "error", gin.H{"Error": "Webhook service is not available"})
+		web.PageError(c, http.StatusServiceUnavailable, "Webhook service is not available")
 		return
 	}
 	c.HTML(http.StatusOK, "webhooks", gin.H{

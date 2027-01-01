@@ -76,6 +76,27 @@ func AdminAction(c *gin.Context, action string, appID uuid.UUID, target string, 
 	logActivity(appID, EventAdminAction, c.ClientIP(), c.Request.UserAgent(), payload)
 }
 
+// AdminSSOAction records an admin GUI SSO lifecycle event (login/link success or failure)
+// that arrives on a public provider callback path rather than an authenticated GUI route.
+// actor must be the resolved admin username when known; callers must never pass secrets,
+// raw tokens, NameIDs or provider subjects in details.
+func AdminSSOAction(c *gin.Context, action, actor string, details map[string]interface{}) {
+	if actor == "" {
+		actor = "admin-sso"
+	}
+	payload := make(map[string]interface{}, len(details)+7)
+	for key, value := range details {
+		payload[key] = value
+	}
+	payload["admin"] = actor
+	payload["action"] = action
+	payload["target"] = c.Request.URL.Path
+	payload["app_id"] = DefaultAppID
+	payload["via"] = "gui"
+	payload["surface"] = "admin-sso"
+	logActivity(uuid.MustParse(DefaultAppID), EventAdminAction, c.ClientIP(), c.Request.UserAgent(), payload)
+}
+
 // skippedMutations are POST endpoints that only preview, test or check something and do
 // not change stored state. Reads (GET/HEAD/OPTIONS) are excluded by method already.
 var skippedMutations = map[string]bool{

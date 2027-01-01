@@ -20,6 +20,7 @@ type Store interface {
 	DomainExists(domain string) (bool, error)
 	VerifiedDomains(organizationID uuid.UUID) ([]string, error)
 	IsVerifiedDomain(organizationID uuid.UUID, domain string) (bool, error)
+	OrganizationIDForVerifiedDomain(domain string) (uuid.UUID, error)
 
 	ListProviders(organizationID uuid.UUID) ([]models.OrganizationSSOProvider, error)
 	GetProvider(organizationID, providerID uuid.UUID) (*models.OrganizationSSOProvider, error)
@@ -102,6 +103,21 @@ func (s *GormStore) IsVerifiedDomain(organizationID uuid.UUID, domain string) (b
 		Where("organization_id = ? AND domain = ? AND verified_at IS NOT NULL", organizationID, domain).
 		Count(&count).Error
 	return count > 0, err
+}
+
+func (s *GormStore) OrganizationIDForVerifiedDomain(domain string) (uuid.UUID, error) {
+	var organizationID uuid.UUID
+	err := s.DB.Model(&models.OrganizationDomain{}).
+		Where("domain = ? AND verified_at IS NOT NULL", domain).
+		Select("organization_id").
+		Scan(&organizationID).Error
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if organizationID == uuid.Nil {
+		return uuid.Nil, gorm.ErrRecordNotFound
+	}
+	return organizationID, nil
 }
 
 func (s *GormStore) ListProviders(organizationID uuid.UUID) ([]models.OrganizationSSOProvider, error) {

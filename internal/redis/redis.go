@@ -698,6 +698,30 @@ func DeleteAdmin2FATempSession(tempToken string) error {
 	return Rdb.Del(ctx, key).Err()
 }
 
+// SetAdmin2FALoginOrigin marks a temporary admin 2FA session as originating from an
+// organisation IdP provider. The 2FA completion uses it to record the final SSO login.
+func SetAdmin2FALoginOrigin(tempToken, providerID string) error {
+	key := fmt.Sprintf("admin:2fa_login_origin:%s", tempToken)
+	return Rdb.Set(ctx, key, providerID, 10*time.Minute).Err()
+}
+
+// GetAdmin2FALoginOrigin returns the provider ID attached to a temporary 2FA session, or an
+// empty string when the session started from local password login.
+func GetAdmin2FALoginOrigin(tempToken string) (string, error) {
+	key := fmt.Sprintf("admin:2fa_login_origin:%s", tempToken)
+	value, err := Rdb.Get(ctx, key).Result()
+	if err == redis.Nil {
+		return "", nil
+	}
+	return value, err
+}
+
+// DeleteAdmin2FALoginOrigin removes the SSO origin marker from a temporary 2FA session.
+func DeleteAdmin2FALoginOrigin(tempToken string) error {
+	key := fmt.Sprintf("admin:2fa_login_origin:%s", tempToken)
+	return Rdb.Del(ctx, key).Err()
+}
+
 // IncrementAdmin2FAFailures counts failed admin GUI 2FA verifications for an account.
 func IncrementAdmin2FAFailures(adminID string, expiration time.Duration) (int64, error) {
 	key := fmt.Sprintf("admin:2fa_failures:%s", adminID)

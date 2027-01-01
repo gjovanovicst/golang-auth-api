@@ -25,11 +25,12 @@ it; organization admins use the scoped admin API and receive `403` on the GUI pa
    `optional` or `required`. The GUI refuses `required` until at least one domain is verified
    and one provider is enabled. Delete a row to fall back to the less-specific policy.
 
-All GUI mutations are CSRF-protected and recorded as `ADMIN_ACTION` activity entries. The
-admin GUI local login remains local password + 2FA: it is the break-glass path if an IdP or
-policy locks out app users. App users on a verified domain with an enabled matching provider
-are blocked from `POST /login` under `required` and see `sso_required` in public app config
-and provider discovery.
+All GUI mutations are CSRF-protected and recorded as `ADMIN_ACTION` activity entries. In
+v2.6 the admin GUI can also sign in through an organisation IdP for explicitly linked
+admins; see [Admin GUI SSO](37-admin-gui-sso.md). Local admin password + 2FA/passkey login
+remains the break-glass path if an IdP or policy locks out app users. App users on a verified
+domain with an enabled matching provider are blocked from `POST /login` under `required` and
+see `sso_required` in public app config and provider discovery.
 
 ## Microsoft Entra ID
 
@@ -108,8 +109,8 @@ and provider discovery.
 
 ### IdP outage or user lockout
 
-1. Sign in to the admin GUI using the local admin path (password + 2FA). This path is never
-   redirected through the SSO policy.
+1. Sign in to the admin GUI using the local admin path (password + 2FA/passkey). This path
+   is never redirected through the organisation SSO policy or admin SSO linking.
 2. Go to **Security → Enterprise SSO → SSO policy**. Set the org or app policy to `optional`,
    or delete the row. Users can then use local login again.
 3. If the provider configuration is broken, disable/delete the provider on the same page. A

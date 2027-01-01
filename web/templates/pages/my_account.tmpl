@@ -136,6 +136,74 @@
             </div>
         </div>
 
+        <!-- Organization SSO Links -->
+        {{if .Data.SSOEnabled}}
+        <div id="sso-links-section" class="mt-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-bottom">
+                    <h6 class="mb-0 fw-semibold"><i class="bi bi-buildings me-2"></i>Organization SSO</h6>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">
+                        Link this admin account to an organization identity provider by its immutable subject.
+                        Local password, 2FA and passkey sign-in remain available as break-glass.
+                    </p>
+
+                    {{if .Data.SSOLinks}}
+                    {{range .Data.SSOLinks}}
+                    <div class="border rounded p-2 mb-2">
+                        <div class="d-flex align-items-start justify-content-between gap-2">
+                            <div>
+                                <div class="fw-semibold">{{.ProviderName}}</div>
+                                <div class="small text-muted">{{.OrganizationName}} &middot; {{.ProviderKind}}</div>
+                            </div>
+                            <span class="badge {{if .Enabled}}text-bg-success{{else}}text-bg-secondary{{end}}">
+                                {{if .Enabled}}Enabled{{else}}Disabled{{end}}
+                            </span>
+                        </div>
+                        <div class="small text-muted mt-1">{{if .Email}}{{.Email}}{{else}}{{.Subject}}{{end}}</div>
+                        {{if .LastLoginAt}}
+                        <div class="small text-muted">Last SSO sign-in: {{.LastLoginAt}}</div>
+                        {{end}}
+                        <div class="d-flex gap-2 mt-2">
+                            <form method="post" action="/gui/my-account/sso/links/{{.ID}}/toggle">
+                                <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                    {{if .Enabled}}Disable{{else}}Enable{{end}}
+                                </button>
+                            </form>
+                            <form method="post" action="/gui/my-account/sso/links/{{.ID}}/delete">
+                                <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Unlink</button>
+                            </form>
+                        </div>
+                    </div>
+                    {{end}}
+                    {{else}}
+                    <p class="small text-muted mb-2">No organization SSO links are configured for this account.</p>
+                    {{end}}
+
+                    {{if .Data.SSOProviders}}
+                    <form method="post" action="/gui/my-account/sso/link" class="mt-3">
+                        <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+                        <label for="sso-provider" class="form-label small">Link an organization provider</label>
+                        <div class="input-group">
+                            <select class="form-select" id="sso-provider" name="provider_id" required>
+                                {{range .Data.SSOProviders}}
+                                <option value="{{.ID}}">{{.Name}} &mdash; {{.OrganizationName}} ({{.Kind}})</option>
+                                {{end}}
+                            </select>
+                            <button type="submit" class="btn btn-outline-primary">Link</button>
+                        </div>
+                    </form>
+                    {{else}}
+                    <p class="small text-muted mb-0">No enabled organization providers are available for linking.</p>
+                    {{end}}
+                </div>
+            </div>
+        </div>
+        {{end}}
+
         <!-- Trusted Devices Section (HTMX-driven) -->
         <div id="trusted-devices-section" class="mt-4"
              hx-get="/gui/my-account/trusted-devices"

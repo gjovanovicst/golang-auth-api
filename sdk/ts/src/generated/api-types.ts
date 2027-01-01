@@ -911,6 +911,53 @@ export interface RoleResponse {
 	"updated_at"?: string;
 }
 
+export interface SAMLIdPConfigResponse {
+	"application_id"?: string;
+	"certificate_pem"?: string;
+	"configured"?: boolean;
+	"current_key_id"?: string;
+	"enabled"?: boolean;
+	"entity_id"?: string;
+	"entity_id_override"?: string;
+	"metadata_url"?: string;
+	"previous_certificate_pem"?: string;
+	"previous_key_id"?: string;
+	"previous_key_retire_at"?: string;
+	"slo_url"?: string;
+	"sso_url"?: string;
+}
+
+export interface SAMLServiceProviderListResponse {
+	"service_providers"?: SAMLServiceProviderResponse[];
+}
+
+export interface SAMLServiceProviderRequest {
+	"acs_url"?: string;
+	"attribute_mapping"?: Record<string, string>;
+	"enabled"?: boolean;
+	"entity_id"?: string;
+	"metadata_xml"?: string;
+	"name"?: string;
+	"name_id_format"?: string;
+	"slo_url"?: string;
+}
+
+export interface SAMLServiceProviderResponse {
+	"acs_url"?: string;
+	"application_id"?: string;
+	"attribute_mapping"?: Record<string, string>;
+	"created_at"?: string;
+	"enabled"?: boolean;
+	"entity_id"?: string;
+	"has_metadata"?: boolean;
+	"id"?: string;
+	"metadata_xml"?: string;
+	"name"?: string;
+	"name_id_format"?: string;
+	"slo_url"?: string;
+	"updated_at"?: string;
+}
+
 export interface SendEmailRequest {
 	"to_email": string;
 	"type_code": string;
@@ -1139,6 +1186,11 @@ export interface UpdateProfileRequest {
 export interface UpdateRoleRequest {
 	"description"?: string;
 	"name": string;
+}
+
+export interface UpdateSAMLIdPConfigRequest {
+	"enabled"?: boolean;
+	"entity_id"?: string;
 }
 
 export interface UpdateSAMLProviderRequest {

@@ -53,6 +53,10 @@ func (s *Service) Metadata(ctx context.Context, applicationID uuid.UUID) ([]byte
 		MetadataURL: *metadataURL,
 		SSOURL:      *ssoURL,
 		LogoutURL:   *sloURL,
+		LogoutBindings: []string{
+			saml.HTTPRedirectBinding,
+			saml.HTTPPostBinding,
+		},
 		NameIDFormats: []saml.NameIDFormat{
 			saml.PersistentNameIDFormat,
 			saml.EmailAddressNameIDFormat,

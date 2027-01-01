@@ -1,0 +1,29 @@
+name: tmp-swag
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  swag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: "1.26.12"
+
+      - name: Regenerate OpenAPI docs
+        run: make swag-init
+
+      - name: Upload generated docs
+        uses: actions/upload-artifact@v4
+        with:
+          name: swagger-docs
+          path: docs

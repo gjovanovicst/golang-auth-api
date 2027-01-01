@@ -337,6 +337,9 @@ func main() {
 	samlIDPService := samlidp.NewService(samlidp.NewGORMStore(database.DB), webhookCipher, viper.GetString("PUBLIC_URL"))
 	samlIDPService.AllowInsecureSPURLs = viper.GetBool("SAML_IDP_ALLOW_INSECURE_SP_URLS")
 	samlIDPHandler := samlidp.NewHandler(samlIDPService, adminRepo, adminRepo)
+	samlIDPHandler.Users = userRepo
+	samlIDPHandler.State = samlidp.NewRedisStateStore()
+	samlIDPHandler.ReplayCache = samlidp.NewRedisReplayCache()
 	userHandler.SSOPolicy = orgSSOService
 	orgSSOLogin := orgsso.NewLoginService(orgSSOService, database.DB, userRepo, socialService, orgsso.NewRedisStateStore())
 	orgSSOHandler := orgsso.NewHandler(orgSSOLogin)
@@ -664,10 +667,23 @@ func main() {
 		enterpriseSSO.POST("/exchange", middleware.APILoginRateLimit(), orgSSOHandler.Exchange)
 	}
 
-	// Application-scoped SAML 2.0 IdP metadata (public; SAML SPs fetch it without app headers).
+	// Application-scoped SAML 2.0 IdP endpoints (public; SAML SPs fetch metadata and
+	// redirect the browser here without an X-App-ID header). The completion endpoint is
+	// protected by the normal user access-token middleware and additionally checks that
+	// the token's application matches the URL application.
 	samlIDPGroup := r.Group("/saml/idp")
 	{
 		samlIDPGroup.GET("/:app_id/metadata", samlIDPHandler.Metadata)
+		samlIDPGroup.GET("/:app_id/sso", samlIDPHandler.SSO)
+		samlIDPGroup.POST("/:app_id/sso", samlIDPHandler.SSO)
+		samlIDPGroup.GET("/:app_id/login", samlIDPHandler.LoginPage)
+		samlIDPGroup.GET("/:app_id/slo", samlIDPHandler.SLO)
+		samlIDPGroup.POST("/:app_id/slo", samlIDPHandler.SLO)
+	}
+	samlComplete := r.Group("/saml/idp")
+	samlComplete.Use(samlIDPHandler.CompleteAuditMiddleware(), middleware.AuthMiddlewareWithAccessCheck(userRepo))
+	{
+		samlComplete.POST("/:app_id/sso/complete", samlIDPHandler.CompleteSSO)
 	}
 
 	// Account linking initiation routes (require JWT authentication)

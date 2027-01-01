@@ -56,6 +56,16 @@ func (s *memoryStore) GetServiceProvider(_ context.Context, appID, providerID uu
 	return nil, gorm.ErrRecordNotFound
 }
 
+func (s *memoryStore) GetServiceProviderByEntityID(_ context.Context, appID uuid.UUID, entityID string) (*models.SAMLServiceProvider, error) {
+	for index := range s.providers[appID] {
+		if s.providers[appID][index].EntityID == entityID {
+			provider := s.providers[appID][index]
+			return &provider, nil
+		}
+	}
+	return nil, gorm.ErrRecordNotFound
+}
+
 func (s *memoryStore) CreateServiceProvider(_ context.Context, provider *models.SAMLServiceProvider) error {
 	for _, existing := range s.providers[provider.ApplicationID] {
 		if existing.EntityID == provider.EntityID {

@@ -47,6 +47,7 @@ type Store interface {
 	SaveConfig(ctx context.Context, config *models.SAMLIdPConfig) error
 	ListServiceProviders(ctx context.Context, applicationID uuid.UUID) ([]models.SAMLServiceProvider, error)
 	GetServiceProvider(ctx context.Context, applicationID, providerID uuid.UUID) (*models.SAMLServiceProvider, error)
+	GetServiceProviderByEntityID(ctx context.Context, applicationID uuid.UUID, entityID string) (*models.SAMLServiceProvider, error)
 	CreateServiceProvider(ctx context.Context, provider *models.SAMLServiceProvider) error
 	SaveServiceProvider(ctx context.Context, provider *models.SAMLServiceProvider) error
 	DeleteServiceProvider(ctx context.Context, applicationID, providerID uuid.UUID) error
@@ -327,6 +328,22 @@ func (s *Service) GetServiceProvider(
 	providerID uuid.UUID,
 ) (*models.SAMLServiceProvider, error) {
 	provider, err := s.Store.GetServiceProvider(ctx, applicationID, providerID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return provider, nil
+}
+
+// GetServiceProviderByEntityID resolves one SP registration by its SAML entity ID.
+func (s *Service) GetServiceProviderByEntityID(
+	ctx context.Context,
+	applicationID uuid.UUID,
+	entityID string,
+) (*models.SAMLServiceProvider, error) {
+	provider, err := s.Store.GetServiceProviderByEntityID(ctx, applicationID, entityID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrNotFound
 	}

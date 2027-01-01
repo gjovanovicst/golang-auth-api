@@ -178,6 +178,8 @@ func (h *Handler) GetEventTypes(c *gin.Context) {
 		EventLogout,
 		EventRegister,
 		EventTokenRefresh,
+		EventSAMLIdPSSO,
+		EventSAMLIdPSLO,
 
 		// Password management
 		EventPasswordChange,

@@ -43,6 +43,8 @@ const (
 	EventMagicLinkLogin        = "MAGIC_LINK_LOGIN"
 	EventMagicLinkFailed       = "MAGIC_LINK_FAILED"
 	EventOIDCLogin             = "OIDC_LOGIN"
+	EventSAMLIdPSSO            = "SAML_IDP_SSO"
+	EventSAMLIdPSLO            = "SAML_IDP_SLO"
 	EventLoginFailed           = "LOGIN_FAILED"
 	EventBruteForceDetected    = "BRUTE_FORCE_DETECTED"
 	EventIPBlocked             = "IP_BLOCKED"
@@ -574,6 +576,16 @@ func LogOIDCLogin(appID, userID uuid.UUID, ipAddress, userAgent string, clientID
 		"client_id": clientID,
 	}
 	GetLogService().LogActivity(appID, userID, EventOIDCLogin, ipAddress, userAgent, details)
+}
+
+// LogSAMLIdPSSO records a SAML IdP SP-initiated SSO success or failure security event.
+func LogSAMLIdPSSO(appID, userID uuid.UUID, ipAddress, userAgent string, details map[string]interface{}) {
+	GetLogService().LogActivity(appID, userID, EventSAMLIdPSSO, ipAddress, userAgent, details)
+}
+
+// LogSAMLIdPSLO records a SAML IdP SLO request success or failure security event.
+func LogSAMLIdPSLO(appID, userID uuid.UUID, ipAddress, userAgent string, details map[string]interface{}) {
+	GetLogService().LogActivity(appID, userID, EventSAMLIdPSLO, ipAddress, userAgent, details)
 }
 
 // LogAccountLocked logs when a user account is locked due to repeated failed login attempts

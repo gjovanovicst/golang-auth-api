@@ -212,6 +212,7 @@ jobs:
       PORT: 8080
       BASE_URL: http://localhost:8080
       ADMIN_API_KEY: e2e-admin-key
+      WEBHOOK_SECRET_ENCRYPTION_KEY: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
 
     steps:
       - name: Checkout code

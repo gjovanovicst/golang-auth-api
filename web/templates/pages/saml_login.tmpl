@@ -1,0 +1,421 @@
+{{define "saml_login"}}
+<!DOCTYPE html>
+{{if eq .Theme "light"}}
+<html lang="en" data-bs-theme="light">
+{{else if eq .Theme "dark"}}
+<html lang="en" data-bs-theme="dark">
+{{else}}
+<html lang="en">
+{{end}}
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign in — {{.SPName}}</title>
+    {{if eq .Theme "auto"}}
+    <script>
+        (function(){var d=document.documentElement;var m=window.matchMedia('(prefers-color-scheme: dark)');d.setAttribute('data-bs-theme',m.matches?'dark':'light');m.addEventListener('change',function(e){d.setAttribute('data-bs-theme',e.matches?'dark':'light');});})();
+    </script>
+    {{end}}
+    <link rel="stylesheet" href="/gui/static/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/gui/static/css/bootstrap-icons.min.css">
+    <style>
+        body { background-color: var(--bs-body-bg); display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+        .login-card { width: 100%; max-width: 440px; }
+    </style>
+</head>
+<body>
+<div id="samlLogin" class="container py-5" data-app-id="{{.AppID}}" data-state="{{.State}}">
+    <div class="login-card mx-auto">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h4 class="card-title text-center mb-1">Sign in</h4>
+                <p class="text-muted text-center small mb-4">
+                    to continue to <strong>{{.SPName}}</strong>
+                </p>
+
+                <div id="samlError" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+                <form id="passwordForm" autocomplete="on">
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" class="form-control" id="email" autocomplete="username" required autofocus>
+                    </div>
+                    <div class="mb-4">
+                        <label for="password" class="form-label">Password</label>
+                        <input type="password" class="form-control" id="password" autocomplete="current-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Sign in</button>
+                </form>
+
+                {{if .PasskeyLoginEnabled}}
+                <button id="passkeyLoginButton" type="button" class="btn btn-outline-secondary w-100 mt-3">
+                    <i class="bi bi-fingerprint me-1"></i>Sign in with a passkey
+                </button>
+                {{end}}
+
+                <div id="twofaForm" class="d-none mt-3">
+                    <p id="twofaMessage" class="small text-muted mb-3"></p>
+
+                    <form id="codeForm">
+                        <div id="codeGroup" class="mb-3">
+                            <label for="code" class="form-label">Verification code</label>
+                            <input type="text" class="form-control" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="16">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Verify</button>
+                    </form>
+
+                    <button id="passkey2faButton" type="button" class="btn btn-outline-secondary w-100 mt-2 d-none">
+                        <i class="bi bi-fingerprint me-1"></i>Use passkey
+                    </button>
+
+                    <button id="resendButton" type="button" class="btn btn-link btn-sm w-100 mt-2 d-none">Send a new code</button>
+                    <button id="smsRecoveryButton" type="button" class="btn btn-link btn-sm w-100 mt-1 d-none">Send an SMS recovery code</button>
+
+                    <form id="smsRecoveryForm" class="d-none mt-2">
+                        <label for="smsRecoveryCode" class="form-label small">SMS recovery code</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="smsRecoveryCode" inputmode="numeric" autocomplete="one-time-code" maxlength="16">
+                            <button type="submit" class="btn btn-outline-primary">Verify</button>
+                        </div>
+                    </form>
+
+                    <div class="form-check mt-3">
+                        <input class="form-check-input" type="checkbox" id="trustDevice">
+                        <label class="form-check-label small" for="trustDevice">Trust this device</label>
+                    </div>
+
+                    <details class="mt-3">
+                        <summary class="small">Use a recovery code</summary>
+                        <form id="recoveryForm" class="mt-2">
+                            <label for="recoveryCode" class="form-label small">Recovery code</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="recoveryCode" autocomplete="off">
+                                <button type="submit" class="btn btn-outline-primary">Verify</button>
+                            </div>
+                        </form>
+                    </details>
+                </div>
+
+                <noscript>
+                    <div class="alert alert-warning small mt-3 mb-0">JavaScript is required to complete sign-in.</div>
+                </noscript>
+
+                <hr class="my-4">
+                <p class="text-muted text-center mb-0" style="font-size: 0.75rem;">
+                    Signing in via <strong>{{.AppName}}</strong> authentication
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    var root = document.getElementById('samlLogin');
+    var appID = root.getAttribute('data-app-id');
+    var state = root.getAttribute('data-state');
+    var errorBox = document.getElementById('samlError');
+    var passwordForm = document.getElementById('passwordForm');
+    var passkeyLoginButton = document.getElementById('passkeyLoginButton');
+    var twofaForm = document.getElementById('twofaForm');
+    var twofaMessage = document.getElementById('twofaMessage');
+    var codeGroup = document.getElementById('codeGroup');
+    var codeForm = document.getElementById('codeForm');
+    var recoveryForm = document.getElementById('recoveryForm');
+    var resendButton = document.getElementById('resendButton');
+    var smsRecoveryButton = document.getElementById('smsRecoveryButton');
+    var smsRecoveryForm = document.getElementById('smsRecoveryForm');
+    var passkey2faButton = document.getElementById('passkey2faButton');
+    var trustDevice = document.getElementById('trustDevice');
+    var tempToken = '';
+    var twoFAMethod = '';
+    var smsRecoveryMode = false;
+
+    function showError(message) {
+        errorBox.textContent = message;
+        errorBox.classList.remove('d-none');
+    }
+    function clearError() {
+        errorBox.textContent = '';
+        errorBox.classList.add('d-none');
+    }
+    function genericError() {
+        showError('Sign-in failed. Check your credentials and try again.');
+    }
+    function hide(element) {
+        if (element) { element.classList.add('d-none'); }
+    }
+    function show(element) {
+        if (element) { element.classList.remove('d-none'); }
+    }
+
+    function b64ToBuffer(value) {
+        var normalized = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
+        while (normalized.length % 4) { normalized += '='; }
+        var binary = atob(normalized);
+        var bytes = new Uint8Array(binary.length);
+        for (var i = 0; i < binary.length; i++) { bytes[i] = binary.charCodeAt(i); }
+        return bytes.buffer;
+    }
+    function bufferToB64(value) {
+        var bytes = new Uint8Array(value);
+        var binary = '';
+        for (var i = 0; i < bytes.length; i++) { binary += String.fromCharCode(bytes[i]); }
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    }
+
+    async function requestJSON(path, payload) {
+        var response = await fetch(path, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json', 'X-App-ID': appID},
+            body: JSON.stringify(payload || {})
+        });
+        var text = await response.text();
+        var data = {};
+        if (text) {
+            try { data = JSON.parse(text); } catch (e) { data = {}; }
+        }
+        if (!response.ok) {
+            var requestError = new Error('request failed');
+            requestError.status = response.status;
+            requestError.data = data;
+            throw requestError;
+        }
+        return data;
+    }
+
+    async function completeSignIn(accessToken) {
+        var response = await fetch('/saml/idp/' + encodeURIComponent(appID) + '/sso/complete', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + accessToken},
+            body: JSON.stringify({state: state})
+        });
+        if (!response.ok) {
+            showError('Sign-in could not be completed. Return to the application and try again.');
+            return;
+        }
+        var html = await response.text();
+        document.open();
+        document.write(html);
+        document.close();
+    }
+
+    async function handleLoginResult(data) {
+        if (data.access_token) {
+            await completeSignIn(data.access_token);
+            return;
+        }
+        if (data.requires_2fa) {
+            showTwoFactor(data);
+            return;
+        }
+        if (data.requires_2fa_setup) {
+            showError('Two-factor authentication setup is required. Complete setup in the application and try again.');
+            return;
+        }
+        if (data.password_expired) {
+            showError('Your password must be changed before signing in. Change it in the application and try again.');
+            return;
+        }
+        genericError();
+    }
+
+    function showTwoFactor(data) {
+        tempToken = data.temp_token || '';
+        twoFAMethod = data.method || 'totp';
+        smsRecoveryMode = false;
+        hide(passwordForm);
+        hide(passkeyLoginButton);
+        show(twofaForm);
+        hide(passkey2faButton);
+        hide(smsRecoveryForm);
+        hide(resendButton);
+        hide(smsRecoveryButton);
+        show(codeGroup);
+        var message = 'Enter the code from your authenticator app.';
+        if (twoFAMethod === 'email') {
+            message = 'Enter the code sent to your email.';
+            show(resendButton);
+        }
+        if (twoFAMethod === 'sms') {
+            message = 'Enter the code sent by SMS.';
+            show(resendButton);
+        }
+        if (twoFAMethod === 'backup_email') {
+            message = 'Enter the code sent to your backup email.';
+            show(resendButton);
+        }
+        if (twoFAMethod === 'passkey') {
+            message = 'Use your passkey to finish signing in.';
+            hide(codeGroup);
+            if (window.PublicKeyCredential && navigator.credentials) {
+                show(passkey2faButton);
+            }
+        }
+        if (data.sms_recovery_available && twoFAMethod !== 'passkey') {
+            show(smsRecoveryButton);
+        }
+        twofaMessage.textContent = message;
+    }
+
+    async function verifyCode(code, recovery) {
+        clearError();
+        if (!code) {
+            showError('Enter the verification code.');
+            return;
+        }
+        var payload = {temp_token: tempToken};
+        if (recovery) {
+            payload.recovery_code = code;
+        } else if (smsRecoveryMode) {
+            payload.method = 'sms_recovery';
+            payload.code = code;
+        } else {
+            payload.code = code;
+        }
+        if (trustDevice && trustDevice.checked) {
+            payload.remember_device = true;
+        }
+        try {
+            var data = await requestJSON('/2fa/login-verify', payload);
+            await handleLoginResult(data);
+        } catch (err) {
+            genericError();
+        }
+    }
+
+    passwordForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        clearError();
+        try {
+            var data = await requestJSON('/login', {
+                email: document.getElementById('email').value,
+                password: document.getElementById('password').value
+            });
+            await handleLoginResult(data);
+        } catch (err) {
+            genericError();
+        }
+    });
+
+    codeForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        await verifyCode(document.getElementById('code').value.trim(), false);
+    });
+
+    recoveryForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        await verifyCode(document.getElementById('recoveryCode').value.trim(), true);
+    });
+
+    resendButton.addEventListener('click', async function () {
+        clearError();
+        var path = '/2fa/email/resend';
+        if (twoFAMethod === 'sms') { path = '/2fa/sms/resend'; }
+        if (twoFAMethod === 'backup_email') { path = '/2fa/backup-email/resend'; }
+        try {
+            await requestJSON(path, {temp_token: tempToken});
+            twofaMessage.textContent = 'A new code was sent.';
+        } catch (err) {
+            genericError();
+        }
+    });
+
+    smsRecoveryButton.addEventListener('click', async function () {
+        clearError();
+        try {
+            await requestJSON('/2fa/sms/recovery/send', {temp_token: tempToken});
+            smsRecoveryMode = true;
+            show(smsRecoveryForm);
+            hide(smsRecoveryButton);
+            hide(codeGroup);
+            twofaMessage.textContent = 'Enter the recovery code sent by SMS.';
+        } catch (err) {
+            genericError();
+        }
+    });
+
+    smsRecoveryForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        await verifyCode(document.getElementById('smsRecoveryCode').value.trim(), false);
+    });
+
+    async function getPasskeyCredential(options) {
+        if (!window.PublicKeyCredential || !navigator.credentials) {
+            throw new Error('passkeys are not supported');
+        }
+        var publicKey = JSON.parse(JSON.stringify(options));
+        publicKey.challenge = b64ToBuffer(publicKey.challenge);
+        if (publicKey.allowCredentials) {
+            publicKey.allowCredentials = publicKey.allowCredentials.map(function (entry) {
+                entry.id = b64ToBuffer(entry.id);
+                return entry;
+            });
+        }
+        var credential = await navigator.credentials.get({publicKey: publicKey});
+        if (!credential) {
+            throw new Error('passkey cancelled');
+        }
+        var response = {
+            clientDataJSON: bufferToB64(credential.response.clientDataJSON),
+            authenticatorData: bufferToB64(credential.response.authenticatorData),
+            signature: bufferToB64(credential.response.signature)
+        };
+        if (credential.response.userHandle) {
+            response.userHandle = bufferToB64(credential.response.userHandle);
+        }
+        return {
+            id: credential.id,
+            rawId: bufferToB64(credential.rawId),
+            type: credential.type,
+            response: response
+        };
+    }
+
+    async function passkey2FA() {
+        clearError();
+        try {
+            var begin = await requestJSON('/2fa/passkey/begin', {temp_token: tempToken});
+            var credential = await getPasskeyCredential(begin.options);
+            var data = await requestJSON('/2fa/passkey/finish', {temp_token: tempToken, credential: credential});
+            await handleLoginResult(data);
+        } catch (err) {
+            genericError();
+        }
+    }
+
+    async function passkeyLogin() {
+        clearError();
+        try {
+            var begin = await requestJSON('/passkey/login/begin', {});
+            var credential = await getPasskeyCredential(begin.options);
+            var data = await requestJSON('/passkey/login/finish', {
+                session_id: begin.session_id,
+                credential: credential
+            });
+            await handleLoginResult(data);
+        } catch (err) {
+            genericError();
+        }
+    }
+
+    if (passkeyLoginButton) {
+        if (!window.PublicKeyCredential || !navigator.credentials) {
+            hide(passkeyLoginButton);
+        } else {
+            passkeyLoginButton.addEventListener('click', passkeyLogin);
+        }
+    }
+    if (passkey2faButton) {
+        if (!window.PublicKeyCredential || !navigator.credentials) {
+            hide(passkey2faButton);
+        } else {
+            passkey2faButton.addEventListener('click', passkey2FA);
+        }
+    }
+})();
+</script>
+</body>
+</html>
+{{end}}

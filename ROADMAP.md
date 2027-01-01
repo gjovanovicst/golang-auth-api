@@ -285,7 +285,7 @@ rate-limit failure policy, migration/recovery drills and repeatable load/failure
 
 ## v2.5 — SDK 0.2 & Admin Clients
 
-**Release prepared (SDK 0.2.0 tags/publish pending)** — Milestone
+**Shipped in SDK 0.2.0 (2027-01-01)** — Milestone
 [`v2.5.0 — SDK 0.2 & Admin Clients`](https://github.com/gjovanovicst/golang-auth-api/milestone/10),
 target 2028-03-31. Design record:
 [docs/design/v2.5-sdk-admin-clients.md](docs/design/v2.5-sdk-admin-clients.md)
@@ -302,8 +302,9 @@ and SCIM credentials stay out of browser SDKs; Java/.NET remain demand-gated.
   refresh and tests.
 - ✅ **Go admin/SCIM client** — backend-only `authadmin` package with a scoped initial
   admin surface and SCIM Users/Groups/discovery client.
-- ✅ **npm trusted publishing** — OIDC trusted publisher in place of `NPM_TOKEN`; first
-  0.2.0 publish verification and legacy token cleanup remain release gates.
+- ✅ **npm trusted publishing** — OIDC trusted publishing published 0.2.0 with provenance;
+  the legacy GitHub secret is removed and revoking the remaining granular npm token is
+  tracked in #209.
 - ✅ **Docs and release gates** — SDK guides, compatibility/release policy, security
   boundaries, contract fixture and SDK v0.2.0 release notes.
 

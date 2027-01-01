@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+_No changes yet._
+
+## [SDK 0.2.0] - 2027-01-01
+
 ### Added
-- **SDK 0.2.0 release documentation and gates ([#210](https://github.com/gjovanovicst/golang-auth-api/issues/210))** — source versions and User-Agents moved to 0.2.0, release target v2.4.0, SDK v0.2.0 release notes, compatibility/security boundary matrix and npm OIDC post-publish cleanup gates; tags and package publication remain pending release approval.
-- **npm OIDC trusted publishing ([#209](https://github.com/gjovanovicst/golang-auth-api/issues/209))** — release workflow uses Node 24/npm-checked trusted publishing, setup-node v7 (removing v6's dummy token fallback), no `NODE_AUTH_TOKEN`, and explicit provenance; documented npm Trusted Publisher settings and post-first-publish removal/revocation of the legacy `NPM_TOKEN`.
+- **SDK 0.2.0 release documentation and gates ([#210](https://github.com/gjovanovicst/golang-auth-api/issues/210))** — source versions and User-Agents moved to 0.2.0, release target v2.4.0, SDK v0.2.0 release notes, compatibility/security boundary matrix and npm OIDC post-publish cleanup gates; Go, npm and PyPI 0.2.0 packages released.
+- **npm OIDC trusted publishing ([#209](https://github.com/gjovanovicst/golang-auth-api/issues/209))** — release workflow uses Node 24/npm-checked trusted publishing, setup-node v7 (removing v6's dummy token fallback), no `NODE_AUTH_TOKEN`, and explicit provenance; documented npm Trusted Publisher settings and published 0.2.0 with provenance after the Trusted Publisher was configured. The legacy `NPM_TOKEN` GitHub secret is removed; revoking the remaining granular npm token is tracked in #209.
 - **Go SCIM 2.0 client ([#208](https://github.com/gjovanovicst/golang-auth-api/issues/208))** — backend-only `sdk/go/authadmin/scim` client for SCIM discovery, Users/Groups list/search/get/create/replace/patch/delete, SCIM payload/filter/pagination helpers, optional `If-Match`, safe error decoding and token redaction; Bulk is explicitly deferred and documented.
 - **Go backend admin client ([#207](https://github.com/gjovanovicst/golang-auth-api/issues/207))** — backend-only `sdk/go/authadmin` client for organisation CRUD/admin membership, team CRUD/members/role grants, user export/import/memberships/trusted-device revoke, SCIM token lifecycle and webhook endpoint/delivery/redelivery helpers; optional `X-Organization-ID`, secret-safe errors, route-inventory/unit/live-contract tests with a disposable organisation.
 - **Async Python client ([#206](https://github.com/gjovanovicst/golang-auth-api/issues/206))** — additive `gj_auth_api.asyncio.AsyncAuthClient` using `httpx.AsyncClient`, the full I/O method surface, shared models/errors/OIDC helpers, coalesced concurrent refresh and asyncio tests; synchronous `AuthClient` remains unchanged.

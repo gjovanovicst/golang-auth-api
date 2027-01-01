@@ -72,6 +72,8 @@ func TestRegisterAddsEveryCollector(t *testing.T) {
 	RateLimitFallbacksTotal.WithLabelValues("api:login")
 	RateLimitFailClosedRejectionsTotal.WithLabelValues("api:login")
 	DBPoolBackpressureRejectionsTotal.Inc()
+	SharedStateErrorsTotal.WithLabelValues(StateStoreSSOLogin, StateOperationConsume)
+	SharedStateRejectionsTotal.WithLabelValues(StateStoreSAMLReplay, StateRejectionReplayed)
 
 	families, err := reg.Gather()
 	if err != nil {
@@ -97,6 +99,8 @@ func TestRegisterAddsEveryCollector(t *testing.T) {
 		"rate_limit_fallbacks_total",
 		"rate_limit_fail_closed_rejections_total",
 		"db_pool_backpressure_rejections_total",
+		"shared_state_errors_total",
+		"shared_state_rejections_total",
 	} {
 		if !seen[name] {
 			t.Fatalf("metric %q was not registered", name)

@@ -437,7 +437,7 @@ func (s *AdminLoginService) CompleteSAML(
 	}
 	assertion, err := sp.ParseResponse(request, []string{transaction.RequestID})
 	if err != nil {
-		return nil, invalidf("SAML response validation failed")
+		return nil, samlResponseError(err)
 	}
 	if assertion == nil || assertion.Subject == nil || assertion.Subject.NameID == nil {
 		return nil, invalidf("SAML response has no subject")

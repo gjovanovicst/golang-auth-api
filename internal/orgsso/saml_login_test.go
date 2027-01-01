@@ -39,6 +39,7 @@ func (p *testSAMLSPProvider) GetServiceProvider(_ *http.Request, serviceProvider
 	return p.metadata, nil
 }
 
+// Test-only: production uses the shared Redis store and has no in-memory fallback.
 type testSAMLReplayCache struct {
 	seen map[string]bool
 }

@@ -2,12 +2,12 @@ package redis
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"strings"
 	"time"
 
+	"github.com/gjovanovicst/auth_api/internal/metrics"
 	"github.com/go-redis/redis/v8"
 	"github.com/spf13/viper"
 )
@@ -511,14 +511,17 @@ func GetAllSessionsForApp(appID string) ([]map[string]string, error) {
 
 // SetAdminSession stores an admin session in Redis
 func SetAdminSession(sessionID, adminID string, expiration time.Duration) error {
-	key := fmt.Sprintf("admin:session:%s", sessionID)
-	return Rdb.Set(ctx, key, adminID, expiration).Err()
+	return setSharedState(metrics.StateStoreAdminSession, "admin:session:"+sessionID, adminID, expiration)
 }
 
-// GetAdminSession retrieves an admin session from Redis, returning the admin ID
+// GetAdminSession retrieves an admin session from Redis, returning the admin ID. A missing
+// session returns redis.Nil; a Redis failure matches ErrStateUnavailable.
 func GetAdminSession(sessionID string) (string, error) {
-	key := fmt.Sprintf("admin:session:%s", sessionID)
-	return Rdb.Get(ctx, key).Result()
+	adminID, err := getSharedState(metrics.StateStoreAdminSession, "admin:session:"+sessionID)
+	if err == nil && adminID == "" {
+		return "", redis.Nil
+	}
+	return adminID, err
 }
 
 // DeleteAdminSession removes an admin session from Redis
@@ -529,67 +532,35 @@ func DeleteAdminSession(sessionID string) error {
 
 // SetAdminStepUp stores a short-lived step-up marker tied to one admin session.
 func SetAdminStepUp(sessionID, adminID string, expiration time.Duration) error {
-	if Rdb == nil {
-		return errors.New("redis is not initialized")
-	}
-	key := fmt.Sprintf("admin:step_up:%s", sessionID)
-	return Rdb.Set(ctx, key, adminID, expiration).Err()
+	return setSharedState(metrics.StateStoreAdminStepUp, "admin:step_up:"+sessionID, adminID, expiration)
 }
 
 // GetAdminStepUp retrieves the step-up marker for a session. A missing/expired marker
 // returns an empty string and nil error; Redis failures are returned to the caller.
 func GetAdminStepUp(sessionID string) (string, error) {
-	if Rdb == nil {
-		return "", errors.New("redis is not initialized")
-	}
-	key := fmt.Sprintf("admin:step_up:%s", sessionID)
-	value, err := Rdb.Get(ctx, key).Result()
-	if err == redis.Nil {
-		return "", nil
-	}
-	return value, err
+	return getSharedState(metrics.StateStoreAdminStepUp, "admin:step_up:"+sessionID)
 }
 
 // DeleteAdminStepUp removes the step-up marker for a session.
 func DeleteAdminStepUp(sessionID string) error {
-	if Rdb == nil {
-		return errors.New("redis is not initialized")
-	}
-	key := fmt.Sprintf("admin:step_up:%s", sessionID)
-	return Rdb.Del(ctx, key).Err()
+	return deleteSharedState(metrics.StateStoreAdminStepUp, "admin:step_up:"+sessionID)
 }
 
 // SetAdminStepUpPending stores a temporary password-verified admin re-authentication
 // transaction that is awaiting the enabled second factor.
 func SetAdminStepUpPending(token, payload string, expiration time.Duration) error {
-	if Rdb == nil {
-		return errors.New("redis is not initialized")
-	}
-	key := fmt.Sprintf("admin:step_up_pending:%s", token)
-	return Rdb.Set(ctx, key, payload, expiration).Err()
+	return setSharedState(metrics.StateStoreAdminStepUpPending, "admin:step_up_pending:"+token, payload, expiration)
 }
 
 // GetAdminStepUpPending retrieves a pending step-up payload. Missing/expired tokens return
 // an empty string and nil error.
 func GetAdminStepUpPending(token string) (string, error) {
-	if Rdb == nil {
-		return "", errors.New("redis is not initialized")
-	}
-	key := fmt.Sprintf("admin:step_up_pending:%s", token)
-	value, err := Rdb.Get(ctx, key).Result()
-	if err == redis.Nil {
-		return "", nil
-	}
-	return value, err
+	return getSharedState(metrics.StateStoreAdminStepUpPending, "admin:step_up_pending:"+token)
 }
 
 // DeleteAdminStepUpPending removes a pending step-up transaction.
 func DeleteAdminStepUpPending(token string) error {
-	if Rdb == nil {
-		return errors.New("redis is not initialized")
-	}
-	key := fmt.Sprintf("admin:step_up_pending:%s", token)
-	return Rdb.Del(ctx, key).Err()
+	return deleteSharedState(metrics.StateStoreAdminStepUpPending, "admin:step_up_pending:"+token)
 }
 
 // Admin CSRF Functions

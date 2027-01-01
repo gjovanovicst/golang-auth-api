@@ -40,6 +40,7 @@ func (f fakeUserLookup) GetUserByID(id string) (*models.User, error) {
 	return user, nil
 }
 
+// Test-only: production uses the shared Redis store and has no in-memory fallback.
 type memoryLoginStateStore struct {
 	entries map[string]string
 }
@@ -63,6 +64,7 @@ func (s *memoryLoginStateStore) ConsumeLogin(nonce string) (string, error) {
 	return payload, nil
 }
 
+// Test-only: production uses the shared Redis store and has no in-memory fallback.
 type memoryReplayCache struct {
 	entries map[string]time.Time
 }

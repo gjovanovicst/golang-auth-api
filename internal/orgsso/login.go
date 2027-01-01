@@ -7,6 +7,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -14,7 +16,9 @@ import (
 	oidclib "github.com/coreos/go-oidc/v3/oidc"
 	"github.com/crewjam/saml"
 	authlog "github.com/gjovanovicst/auth_api/internal/log"
+	redisstore "github.com/gjovanovicst/auth_api/internal/redis"
 	"github.com/gjovanovicst/auth_api/internal/social"
+	apperrors "github.com/gjovanovicst/auth_api/pkg/errors"
 	"github.com/gjovanovicst/auth_api/pkg/models"
 	"github.com/google/uuid"
 	"golang.org/x/oauth2"
@@ -80,8 +84,8 @@ type LoginService struct {
 	Users  UserDirectory
 	Social *social.Service
 	State  StateStore
-	// ReplayCache records SAML assertion IDs. Production uses Redis; tests may use a
-	// memory cache.
+	// ReplayCache records SAML assertion IDs. Redis is the only non-test
+	// implementation; in-memory caches live in _test.go files.
 	ReplayCache saml.AssertionReplayCache
 	// ResolveIdentity is an optional test seam; production uses the DB-backed
 	// resolveIdentity method below.
@@ -427,13 +431,22 @@ func (s *LoginService) Exchange(ctx context.Context, code, browserNonce, ip, use
 	}
 	accessToken, refreshToken, appErr := s.Social.CreateSessionOrTokens(appID.String(), userID.String(), ip, userAgent)
 	if appErr != nil {
-		return nil, errors.New("failed to create SSO session")
+		return nil, sessionCreationError(appErr)
 	}
 	authlog.LogLogin(appID, userID, ip, userAgent, map[string]interface{}{
 		"method":   "sso",
 		"provider": payload.ProviderName,
 	})
 	return &ExchangeResult{AccessToken: accessToken, RefreshToken: refreshToken}, nil
+}
+
+// sessionCreationError keeps a session-store failure retryable. The exchange code is already
+// spent, so the client has to sign in again, but the login itself was not invalid.
+func sessionCreationError(appErr *apperrors.AppError) error {
+	if appErr.Code >= http.StatusInternalServerError {
+		return fmt.Errorf("failed to create SSO session: %w", redisstore.ErrStateUnavailable)
+	}
+	return errors.New("failed to create SSO session")
 }
 
 func (s *LoginService) clientSecret(provider *models.OrganizationSSOProvider) (string, error) {

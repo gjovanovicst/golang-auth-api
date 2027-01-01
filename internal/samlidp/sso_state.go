@@ -31,8 +31,8 @@ type LoginTransaction struct {
 	ExpiresAt  time.Time         `json:"expires_at"`
 }
 
-// LoginStateStore persists SAML login transactions. Redis is the production shared
-// implementation; tests can supply an in-memory one.
+// LoginStateStore persists SAML login transactions. RedisStateStore is the only non-test
+// implementation; in-memory fakes live in _test.go files.
 type LoginStateStore interface {
 	SaveLogin(nonce, payload string, ttl time.Duration) error
 	GetLogin(nonce string) (string, error)

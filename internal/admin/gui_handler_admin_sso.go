@@ -145,6 +145,10 @@ func (h *GUIHandler) AdminSSOLoginStart(c *gin.Context) {
 		return
 	}
 	result, err := h.AdminSSOLogin.Start(c.Request.Context(), providerID, orgsso.AdminSSOPurposeLogin, "", redirect)
+	if orgsso.IsStateUnavailable(err) {
+		h.failAdminSSOUnavailable(c, orgsso.AdminSSOPurposeLogin, "admin-sso", "state_store_unavailable")
+		return
+	}
 	if err != nil {
 		audit.AdminSSOAction(c, "admin_sso.login_failed", "admin-sso", map[string]interface{}{
 			"provider_id": providerID.String(),
@@ -182,6 +186,10 @@ func (h *GUIHandler) AdminSSOLinkStart(c *gin.Context) {
 		return
 	}
 	result, err := h.AdminSSOLogin.Start(c.Request.Context(), providerID, orgsso.AdminSSOPurposeLink, account.ID.String(), "/gui/my-account")
+	if orgsso.IsStateUnavailable(err) {
+		h.failAdminSSOUnavailable(c, orgsso.AdminSSOPurposeLink, account.Username, "state_store_unavailable")
+		return
+	}
 	if err != nil {
 		c.Redirect(http.StatusFound, "/gui/my-account?sso_error=1")
 		return
@@ -251,8 +259,8 @@ func (h *GUIHandler) AdminSSOLinkDelete(c *gin.Context) {
 
 // CompleteAdminOIDC handles the shared OIDC callback when the state belongs to admin SSO.
 func (h *GUIHandler) CompleteAdminOIDC(c *gin.Context, state, code, browserNonce string) {
-	defer orgsso.ClearAdminSSOStateCookie(c)
 	if h.AdminSSOLogin == nil {
+		orgsso.ClearAdminSSOStateCookie(c)
 		h.failAdminSSOCallback(c, "", "admin-sso", "sso_unavailable")
 		return
 	}
@@ -263,8 +271,8 @@ func (h *GUIHandler) CompleteAdminOIDC(c *gin.Context, state, code, browserNonce
 
 // CompleteAdminSAML handles the shared SAML ACS callback when RelayState belongs to admin SSO.
 func (h *GUIHandler) CompleteAdminSAML(c *gin.Context, providerID uuid.UUID, relayState, browserNonce string) {
-	defer orgsso.ClearAdminSSOStateCookie(c)
 	if h.AdminSSOLogin == nil {
+		orgsso.ClearAdminSSOStateCookie(c)
 		h.failAdminSSOCallback(c, orgsso.AdminSSOStatePurpose(relayState), "admin-sso", "sso_unavailable")
 		return
 	}
@@ -279,6 +287,12 @@ func (h *GUIHandler) handleAdminSSOIdentity(
 	identity *orgsso.AdminIdentity,
 	err error,
 ) {
+	if orgsso.IsStateUnavailable(err) {
+		// Keep the browser binding: state that was not consumed is still valid on retry.
+		h.failAdminSSOUnavailable(c, purpose, "admin-sso", "state_store_unavailable")
+		return
+	}
+	orgsso.ClearAdminSSOStateCookie(c)
 	if err != nil || identity == nil || identity.Subject == "" {
 		h.failAdminSSOCallback(c, purpose, "admin-sso", "callback_rejected")
 		return
@@ -301,6 +315,20 @@ func (h *GUIHandler) failAdminSSOCallback(c *gin.Context, purpose, actor, reason
 		"reason": reason,
 	})
 	c.Redirect(http.StatusFound, redirect)
+}
+
+// failAdminSSOUnavailable refuses an admin SSO request because the shared Redis store could
+// not answer. Nothing is accepted from process-local state; the admin can retry.
+func (h *GUIHandler) failAdminSSOUnavailable(c *gin.Context, purpose, actor, reason string) {
+	action := "admin_sso.login_failed"
+	if purpose == orgsso.AdminSSOPurposeLink {
+		action = "admin_sso.link_failed"
+	}
+	audit.AdminSSOAction(c, action, actor, map[string]interface{}{
+		"reason": reason,
+	})
+	c.Header("Retry-After", redis.StateRetryAfterSeconds)
+	c.String(http.StatusServiceUnavailable, "Organization SSO is temporarily unavailable. Please try again.")
 }
 
 func (h *GUIHandler) completeAdminSSOLink(c *gin.Context, identity *orgsso.AdminIdentity) {
@@ -380,12 +408,12 @@ func (h *GUIHandler) completeAdminSSOLogin(c *gin.Context, identity *orgsso.Admi
 	if account.TwoFAEnabled {
 		tempToken, err := h.AccountService.Create2FATempSession(account.ID.String())
 		if err != nil {
-			h.failAdminSSOCallback(c, orgsso.AdminSSOPurposeLogin, account.Username, "twofa_start_failed")
+			h.failAdminSSOUnavailable(c, orgsso.AdminSSOPurposeLogin, account.Username, "twofa_start_failed")
 			return
 		}
 		if err := redis.SetAdmin2FALoginOrigin(tempToken, provider.ID.String()); err != nil {
 			_, _ = h.AccountService.Consume2FATempSession(tempToken)
-			h.failAdminSSOCallback(c, orgsso.AdminSSOPurposeLogin, account.Username, "twofa_start_failed")
+			h.failAdminSSOUnavailable(c, orgsso.AdminSSOPurposeLogin, account.Username, "twofa_start_failed")
 			return
 		}
 		if account.TwoFAMethod == "email" {
@@ -405,7 +433,7 @@ func (h *GUIHandler) completeAdminSSOLogin(c *gin.Context, identity *orgsso.Admi
 	}
 	sessionID, err := h.AccountService.CreateSession(account.ID.String())
 	if err != nil {
-		h.failAdminSSOCallback(c, orgsso.AdminSSOPurposeLogin, account.Username, "session_failed")
+		h.failAdminSSOUnavailable(c, orgsso.AdminSSOPurposeLogin, account.Username, "session_failed")
 		return
 	}
 	web.SetSessionCookie(c, sessionID, sessionMaxAgeSeconds())

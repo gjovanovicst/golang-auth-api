@@ -40,7 +40,7 @@ func AdminStepUpMiddleware(settingResolver func(string) string) gin.HandlerFunc 
 				"reason": "redis_unavailable",
 				"method": c.Request.Method,
 			})
-			c.Header("Retry-After", "5")
+			c.Header("Retry-After", redis.StateRetryAfterSeconds)
 			c.String(http.StatusServiceUnavailable, "Re-authentication is temporarily unavailable. Please try again.")
 			c.Abort()
 			return

@@ -37,6 +37,7 @@ func (f fakeUserDirectory) CheckUserAppAccess(string, string, string) (bool, err
 	return true, nil
 }
 
+// Test-only: production uses the shared Redis store and has no in-memory fallback.
 type memStateStore struct {
 	login    map[string]string
 	exchange map[string]string

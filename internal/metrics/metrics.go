@@ -27,6 +27,26 @@ const (
 	StageTemplate = "template"
 	StageRender   = "render"
 	StageSend     = "send"
+
+	// Shared security state kept in Redis (SSO/SAML state, replay records, admin markers).
+	StateStoreSSOLogin           = "sso_login"
+	StateStoreSSOExchange        = "sso_exchange"
+	StateStoreSAMLIdPLogin       = "saml_idp_login"
+	StateStoreSAMLReplay         = "saml_replay"
+	StateStoreAdminSession       = "admin_session"
+	StateStoreAdminStepUp        = "admin_step_up"
+	StateStoreAdminStepUpPending = "admin_step_up_pending"
+
+	StateOperationSave    = "save"
+	StateOperationRead    = "read"
+	StateOperationConsume = "consume"
+	StateOperationClaim   = "claim"
+	StateOperationDelete  = "delete"
+
+	// StateRejectionMissing is state that expired or was already consumed;
+	// StateRejectionReplayed is a SAML message ID that was already recorded.
+	StateRejectionMissing  = "missing"
+	StateRejectionReplayed = "replayed"
 )
 
 var (
@@ -111,6 +131,19 @@ var (
 		Name: "db_pool_backpressure_rejections_total",
 		Help: "Requests rejected with 503 because the database connection pool reached its configured backpressure threshold.",
 	})
+
+	// SharedStateErrorsTotal counts failed Redis operations on shared security state. Each
+	// one failed closed; there is no process-local fallback.
+	SharedStateErrorsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "shared_state_errors_total",
+		Help: "Redis failures on SSO/SAML state, replay records and admin session/step-up markers (all fail closed), by store and operation.",
+	}, []string{"store", "operation"})
+
+	// SharedStateRejectionsTotal counts one-time state that was refused.
+	SharedStateRejectionsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "shared_state_rejections_total",
+		Help: "One-time SSO/SAML state refused, by store and reason: missing (expired or already consumed), replayed.",
+	}, []string{"store", "reason"})
 )
 
 // Register adds every collector to the given registry.
@@ -129,5 +162,7 @@ func Register(reg prometheus.Registerer) {
 		RateLimitFallbacksTotal,
 		RateLimitFailClosedRejectionsTotal,
 		DBPoolBackpressureRejectionsTotal,
+		SharedStateErrorsTotal,
+		SharedStateRejectionsTotal,
 	)
 }

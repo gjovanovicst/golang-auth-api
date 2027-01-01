@@ -308,6 +308,27 @@ and SCIM credentials stay out of browser SDKs; Java/.NET remain demand-gated.
 - ✅ **Docs and release gates** — SDK guides, compatibility/release policy, security
   boundaries, contract fixture and SDK v0.2.0 release notes.
 
+## v2.6 — Enterprise Identity Completion
+
+**Planned** — Milestone
+[`v2.6.0 — Enterprise Identity Completion`](https://github.com/gjovanovicst/golang-auth-api/milestone/11).
+Design issue: [#219](https://github.com/gjovanovicst/golang-auth-api/issues/219). Design
+record: [docs/design/v2.6-enterprise-identity.md](docs/design/v2.6-enterprise-identity.md).
+
+v2.6 closes the federation-facing follow-ups from v2.1 without changing existing user,
+admin, token or webhook contracts. SCIM outbound provisioning, IdP-asserted entitlements,
+SCIM Bulk/attribute selection and remaining admin SDK methods are explicitly deferred to
+a v2.7 candidate.
+
+- 📋 **SAML 2.0 IdP-for-applications** — per-app signing keys, SP registrations, metadata,
+  SP-initiated SSO/SLO, assertion security and key rotation.
+- 📋 **Admin GUI SSO** — existing-admin linking to organisation IdPs, no admin JIT, local
+  2FA preservation and break-glass login.
+- 📋 **Federation hardening** — per-organisation SSO branding, step-up verification for
+  sensitive admin GUI actions and fail-closed Redis state/replay in HA.
+- 📋 **Security and release gates** — federation security matrix, disposable IdP tests,
+  migrations/rollback and operator/release documentation.
+
 ## Patch releases
 
 Security and correctness fixes ship as patch releases from `release/x.y` branches
@@ -324,9 +345,9 @@ features and are always documented in `CHANGELOG.md`.
   `breaking`, `backport/x.y`, `skip-changelog`.
 - **Milestones are releases.** One milestone per version, named `vX.Y.Z — Theme`, with
   `due_on` set to the planned tag date. The open one is
-  [`v2.5.0 — SDK 0.2 & Admin Clients`](https://github.com/gjovanovicst/golang-auth-api/milestone/10)
-  (design-first for SDK parity, async Python, backend admin/SCIM clients and npm OIDC);
-  later candidates stay in the backlog until they are groomed into their own milestone.
+  [`v2.6.0 — Enterprise Identity Completion`](https://github.com/gjovanovicst/golang-auth-api/milestone/11)
+  (design-first for SAML IdP-for-apps, admin GUI SSO and federation hardening); later
+  candidates stay in the backlog until they are groomed into their own milestone.
 - Every PR closes its issue (`Closes #N`), so the milestone burn-down is the release
   status. A milestone closes only at 100% and after `docs/releases/vX.Y.Z.md` exists.
 - `CHANGELOG.md` entries cite the issue they close. The section is drafted from the

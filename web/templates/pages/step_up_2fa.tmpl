@@ -1,0 +1,153 @@
+{{define "step_up_2fa"}}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="{{if .Theme}}{{.Theme}}{{else}}light{{end}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Confirm Identity - Two-Factor - Auth API Admin</title>
+    <script>
+        (function () {
+            try {
+                var cookies = document.cookie.split(';');
+                for (var i = 0; i < cookies.length; i++) {
+                    var c = cookies[i].trim();
+                    if (c.startsWith('gui_theme=')) {
+                        var t = c.substring('gui_theme='.length);
+                        if (t === 'dark') {
+                            document.documentElement.setAttribute('data-bs-theme', 'dark');
+                        }
+                        break;
+                    }
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1L3 7v8c0 8 5 14 13 16 8-2 13-8 13-16V7Z' fill='%23212529'/%3E%3Crect x='12' y='14' width='8' height='7' rx='1.5' fill='%23fff'/%3E%3Cpath d='M13.5 14v-2.5a2.5 2.5 0 0 1 5 0V14' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/gui/static/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/gui/static/css/bootstrap-icons.min.css">
+    <style>
+        body {
+            background-color: var(--bs-body-bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .verify-card {
+            width: 100%;
+            max-width: 440px;
+        }
+        .code-input {
+            font-size: 1.5rem;
+            letter-spacing: 0.5rem;
+            text-align: center;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="verify-card">
+        <div class="text-center mb-4">
+            <i class="bi bi-shield-check text-primary" style="font-size: 3rem;"></i>
+            <h3 class="mt-2 fw-bold">Confirm your identity</h3>
+            <p class="text-muted">
+                {{if eq .TwoFAMethod "email"}}
+                Enter the 6-digit code sent to your email
+                {{else}}
+                Enter the 6-digit code from your authenticator app
+                {{end}}
+            </p>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                {{if .Error}}
+                <div class="alert alert-danger py-2" role="alert">
+                    <i class="bi bi-exclamation-triangle me-1"></i>{{.Error}}
+                </div>
+                {{end}}
+
+                <form method="POST" action="/gui/step-up/2fa">
+                    <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+                    <input type="hidden" name="temp_token" value="{{.TempToken}}">
+                    <input type="hidden" name="method" value="{{.TwoFAMethod}}">
+                    <input type="hidden" name="use_recovery" value="false" id="use_recovery_field">
+                    <input type="hidden" name="return" value="{{.Return}}">
+
+                    <div class="mb-3" id="code-section">
+                        <label for="code" class="form-label" id="code-label">
+                            {{if eq .TwoFAMethod "email"}}
+                            <i class="bi bi-envelope me-1"></i>Email Code
+                            {{else}}
+                            <i class="bi bi-phone me-1"></i>Authenticator Code
+                            {{end}}
+                        </label>
+                        <input type="text" class="form-control code-input" id="code" name="code"
+                               maxlength="16" placeholder="000000"
+                               autocomplete="one-time-code" inputmode="numeric" autofocus required>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 mb-3" id="verify-btn">
+                        <i class="bi bi-check-circle me-1"></i>Verify and continue
+                    </button>
+                </form>
+
+                <div class="d-flex flex-column gap-2">
+                    <button type="button" class="btn btn-outline-warning btn-sm w-100" id="toggle-recovery-btn"
+                            onclick="toggleRecoveryMode()">
+                        <i class="bi bi-key me-1"></i>Use Recovery Code Instead
+                    </button>
+                    <a href="/gui/step-up?return={{.Return | urlquery}}" class="btn btn-outline-secondary btn-sm w-100">
+                        <i class="bi bi-arrow-left me-1"></i>Start over
+                    </a>
+                    <a href="{{.Return}}" class="btn btn-link btn-sm text-muted w-100">
+                        Cancel and go back
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <p class="text-center text-muted mt-3 small">
+            Auth API Admin Panel &bull; Step-up authentication
+        </p>
+    </div>
+
+    <script src="/gui/static/js/bootstrap.bundle.min.js"></script>
+    <script>
+        var recoveryMode = false;
+
+        function toggleRecoveryMode() {
+            recoveryMode = !recoveryMode;
+            var codeInput = document.getElementById('code');
+            var codeLabel = document.getElementById('code-label');
+            var recoveryField = document.getElementById('use_recovery_field');
+            var toggleBtn = document.getElementById('toggle-recovery-btn');
+
+            if (recoveryMode) {
+                codeInput.placeholder = 'Enter recovery code';
+                codeInput.maxLength = 32;
+                codeInput.inputMode = 'text';
+                codeInput.classList.remove('code-input');
+                codeLabel.innerHTML = '<i class="bi bi-key me-1"></i>Recovery Code';
+                recoveryField.value = 'true';
+                toggleBtn.innerHTML = '<i class="bi bi-phone me-1"></i>Use Verification Code Instead';
+            } else {
+                codeInput.placeholder = '000000';
+                codeInput.maxLength = 16;
+                codeInput.inputMode = 'numeric';
+                codeInput.classList.add('code-input');
+                {{if eq .TwoFAMethod "email"}}
+                codeLabel.innerHTML = '<i class="bi bi-envelope me-1"></i>Email Code';
+                {{else}}
+                codeLabel.innerHTML = '<i class="bi bi-phone me-1"></i>Authenticator Code';
+                {{end}}
+                recoveryField.value = 'false';
+                toggleBtn.innerHTML = '<i class="bi bi-key me-1"></i>Use Recovery Code Instead';
+            }
+            codeInput.value = '';
+            codeInput.focus();
+        }
+    </script>
+</body>
+</html>
+{{end}}

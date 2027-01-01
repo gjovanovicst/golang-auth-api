@@ -1,0 +1,114 @@
+{{define "step_up"}}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="{{if .Theme}}{{.Theme}}{{else}}light{{end}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Confirm Identity - Auth API Admin</title>
+    <script>
+        (function () {
+            try {
+                var cookies = document.cookie.split(';');
+                for (var i = 0; i < cookies.length; i++) {
+                    var c = cookies[i].trim();
+                    if (c.startsWith('gui_theme=')) {
+                        var t = c.substring('gui_theme='.length);
+                        if (t === 'dark') {
+                            document.documentElement.setAttribute('data-bs-theme', 'dark');
+                        }
+                        break;
+                    }
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1L3 7v8c0 8 5 14 13 16 8-2 13-8 13-16V7Z' fill='%23212529'/%3E%3Crect x='12' y='14' width='8' height='7' rx='1.5' fill='%23fff'/%3E%3Cpath d='M13.5 14v-2.5a2.5 2.5 0 0 1 5 0V14' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/gui/static/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/gui/static/css/bootstrap-icons.min.css">
+    <style>
+        body {
+            background-color: var(--bs-body-bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .verify-card {
+            width: 100%;
+            max-width: 440px;
+        }
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 1rem 0;
+        }
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            border-bottom: 1px solid var(--bs-border-color);
+        }
+        .divider span {
+            padding: 0 0.75rem;
+            color: var(--bs-secondary-color);
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="verify-card">
+        <div class="text-center mb-4">
+            <i class="bi bi-shield-lock text-primary" style="font-size: 3rem;"></i>
+            <h3 class="mt-2 fw-bold">Confirm your identity</h3>
+            <p class="text-muted">This sensitive admin action requires recent local re-authentication.</p>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                {{if .Error}}
+                <div class="alert alert-danger py-2" role="alert">
+                    <i class="bi bi-exclamation-triangle me-1"></i>{{.Error}}
+                </div>
+                {{end}}
+
+                <p class="small text-muted mb-3">
+                    Signed in as <strong>{{.AdminUsername}}</strong>. Enter your local password to continue.
+                    After confirming, return to the page and repeat the action.
+                </p>
+
+                <form method="POST" action="/gui/step-up">
+                    <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+                    <input type="hidden" name="return" value="{{.Return}}">
+                    <div class="mb-3">
+                        <label for="step-up-password" class="form-label">
+                            <i class="bi bi-lock me-1"></i>Password
+                        </label>
+                        <input type="password" class="form-control" id="step-up-password" name="password"
+                               autocomplete="current-password" autofocus required>
+                    </div>
+                    {{if .TwoFAEnabled}}
+                    <div class="alert alert-info py-2 small" role="alert">
+                        <i class="bi bi-shield-check me-1"></i>Your configured second factor ({{.TwoFAMethod}}) will be required next.
+                    </div>
+                    {{end}}
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-check-circle me-1"></i>Continue
+                    </button>
+                </form>
+
+                <div class="divider my-3"><span>or</span></div>
+                <a class="btn btn-link w-100 text-muted" href="{{.Return}}">
+                    <i class="bi bi-arrow-left me-1"></i>Cancel and go back
+                </a>
+            </div>
+        </div>
+
+        <p class="text-center text-muted mt-3 small">
+            Auth API Admin Panel &bull; Step-up authentication
+        </p>
+    </div>
+
+    <script src="/gui/static/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+{{end}}

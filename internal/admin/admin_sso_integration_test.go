@@ -210,6 +210,11 @@ func TestAdminSSOLinkAndLoginLifecycle(t *testing.T) {
 	if localLogin.Code != http.StatusFound || adminSessionFromRecorder(localLogin) == nil {
 		t.Fatalf("local login: status=%d location=%q", localLogin.Code, localLogin.Header().Get("Location"))
 	}
+	if localSession := adminSessionFromRecorder(localLogin); localSession != nil {
+		if marker, err := redis.GetAdminStepUp(localSession.Value); err != nil || marker != account.ID.String() {
+			t.Fatalf("local password login step-up marker=(%q,%v), want %s", marker, err, account.ID)
+		}
+	}
 
 	// SSO resolves by immutable subject; a changed IdP email does not break or rewrite it.
 	c, ssoLogin := adminSSORequestContext(http.MethodPost, "/auth/sso/oidc/callback", "", nil, nil)
@@ -225,6 +230,9 @@ func TestAdminSSOLinkAndLoginLifecycle(t *testing.T) {
 	}
 	if storedAdmin, err := redis.GetAdminSession(sessionCookie.Value); err != nil || storedAdmin != account.ID.String() {
 		t.Fatalf("admin session=(%q,%v), want %s", storedAdmin, err, account.ID)
+	}
+	if marker, err := redis.GetAdminStepUp(sessionCookie.Value); err != nil || marker != "" {
+		t.Fatalf("SSO login must not issue a step-up marker: (%q,%v)", marker, err)
 	}
 
 	// An unlinked subject gets the generic login failure and is never auto-created or
@@ -403,6 +411,9 @@ func TestAdminSSOLoginRequiresLocal2FAAndCompletes(t *testing.T) {
 	}
 	if storedAdmin, err := redis.GetAdminSession(sessionCookie.Value); err != nil || storedAdmin != account.ID.String() {
 		t.Fatalf("post-2FA admin session=(%q,%v), want %s", storedAdmin, err, account.ID)
+	}
+	if marker, err := redis.GetAdminStepUp(sessionCookie.Value); err != nil || marker != "" {
+		t.Fatalf("SSO 2FA login must not issue a step-up marker: (%q,%v)", marker, err)
 	}
 	if origin, err := redis.GetAdmin2FALoginOrigin(tempToken); err != nil || origin != "" {
 		t.Fatalf("2FA SSO origin after completion=(%q,%v), want empty", origin, err)

@@ -49,6 +49,19 @@ func (s *AccountService) Authenticate(username, password string) (*models.AdminA
 	return account, nil
 }
 
+// VerifyPassword checks the local password of one already authenticated admin without
+// rewriting the last-login timestamp. It is used by step-up re-authentication.
+func (s *AccountService) VerifyPassword(adminID, password string) (*models.AdminAccount, error) {
+	account, err := s.Repo.GetByID(adminID)
+	if err != nil {
+		return nil, fmt.Errorf("admin account not found")
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(password)); err != nil {
+		return nil, fmt.Errorf("invalid credentials")
+	}
+	return account, nil
+}
+
 // CreateSession generates a secure session token and stores it in Redis.
 // Returns the session ID that should be set as a cookie value.
 func (s *AccountService) CreateSession(adminID string) (string, error) {
@@ -147,9 +160,14 @@ func (s *AccountService) ValidateSession(sessionID string) (*models.AdminAccount
 	return account, nil
 }
 
-// Logout removes a session from Redis.
+// Logout removes a session and its step-up marker from Redis.
 func (s *AccountService) Logout(sessionID string) error {
-	return redis.DeleteAdminSession(sessionID)
+	stepUpErr := redis.DeleteAdminStepUp(sessionID)
+	sessionErr := redis.DeleteAdminSession(sessionID)
+	if sessionErr != nil {
+		return sessionErr
+	}
+	return stepUpErr
 }
 
 // GenerateCSRFToken returns the existing CSRF token for the session if one

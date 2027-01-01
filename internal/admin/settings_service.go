@@ -136,6 +136,7 @@ var settingsRegistry = []SettingDefinition{
 
 	// --- Admin Session ---
 	{Key: "ADMIN_SESSION_EXPIRATION_HOURS", EnvVar: "ADMIN_SESSION_EXPIRATION_HOURS", Category: "admin", Type: SettingTypeInt, DefaultValue: "8", Label: "Session Expiration (hours)", Description: "How long admin GUI sessions remain active.", Sensitive: false, RequiresRestart: false},
+	{Key: "ADMIN_STEP_UP_ENABLED", EnvVar: "ADMIN_STEP_UP_ENABLED", Category: "admin", Type: SettingTypeBool, DefaultValue: "true", Label: "Require step-up authentication", Description: "Require recent local re-authentication (password plus enabled 2FA) for sensitive admin GUI actions.", Sensitive: false, RequiresRestart: false},
 
 	// --- CORS ---
 	{Key: "CORS_ALLOWED_ORIGINS", EnvVar: "CORS_ALLOWED_ORIGINS", Category: "cors", Type: SettingTypeString, DefaultValue: "http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:8080", Label: "Allowed Origins", Description: "Origins allowed to make cross-origin requests (e.g. https://app.example.com). Add one origin per tag.", Sensitive: false, RequiresRestart: true, UIHint: UIHintTagList},

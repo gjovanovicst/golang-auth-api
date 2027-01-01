@@ -422,16 +422,17 @@ func (h *GUIHandler) completeAdminSSOLogin(c *gin.Context, identity *orgsso.Admi
 	c.Redirect(http.StatusFound, redirect)
 }
 
-func (h *GUIHandler) completeAdminSSOAfter2FA(c *gin.Context, account *models.AdminAccount, tempToken string) {
+func (h *GUIHandler) completeAdminSSOAfter2FA(c *gin.Context, account *models.AdminAccount, tempToken string) bool {
 	providerID, err := redis.GetAdmin2FALoginOrigin(tempToken)
 	if err != nil || providerID == "" {
-		return
+		return false
 	}
 	_ = redis.DeleteAdmin2FALoginOrigin(tempToken)
 	audit.AdminSSOAction(c, "admin_sso.login", account.Username, map[string]interface{}{
 		"provider_id": providerID,
 		"two_fa":      true,
 	})
+	return true
 }
 
 func (h *GUIHandler) adminCanUseProvider(account *models.AdminAccount, provider *models.OrganizationSSOProvider) bool {

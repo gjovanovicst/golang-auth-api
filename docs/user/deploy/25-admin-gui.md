@@ -27,7 +27,9 @@ cannot call `/profile`, and an application user cannot log into the GUI.
 4. Sessions expire after `ADMIN_SESSION_EXPIRATION_HOURS` (default 8).
 
 The GUI protects state-changing requests with a CSRF token and rate-limits login attempts
-per IP.
+per IP. Sensitive mutations (organisation-admin roles, SSO providers/domains/keys and admin
+SSO links) also require a recent local step-up re-authentication. See
+[Admin step-up authentication](39-admin-step-up.md).
 
 ## What each page does
 
@@ -283,8 +285,9 @@ Reads, ordinary local logins and API-key authentication itself are covered by th
 events (`LOGIN`, activity logs, `[webhook]` lines) rather than `ADMIN_ACTION`. Admin GUI SSO
 callbacks are the exception: `admin_sso.login`, `admin_sso.login_failed`,
 `admin_sso.link` and `admin_sso.link_failed` are recorded as `ADMIN_ACTION` entries with
-`surface=admin-sso` because they authenticate or link an admin account. See
-[Admin GUI SSO](37-admin-gui-sso.md).
+`surface=admin-sso` because they authenticate or link an admin account. Step-up events use
+`admin_step_up.required`, `admin_step_up.unavailable`, `admin_step_up.success` and
+`admin_step_up.failed`; see [Admin step-up authentication](39-admin-step-up.md).
 
 ### OIDC client metadata and signing-key rotation
 

@@ -222,6 +222,7 @@ func (h *GUIHandler) LoginSubmit(c *gin.Context) {
 	// Set session cookie
 	maxAge := sessionMaxAgeSeconds()
 	web.SetSessionCookie(c, sessionID, maxAge)
+	_ = redis.SetAdminStepUp(sessionID, account.ID.String(), adminStepUpTTL)
 
 	// Clear rate limit counters on successful login (both Redis and in-memory fallback)
 	_ = redis.ClearLoginAttempts(c.ClientIP())              // legacy admin:login_attempts keys
@@ -4653,7 +4654,9 @@ func (h *GUIHandler) TwoFAVerifySubmit(c *gin.Context) {
 		web.ClearRateLimitFallback("gui:login", c.ClientIP())
 	}
 
-	h.completeAdminSSOAfter2FA(c, account, tempToken)
+	if ssoLogin := h.completeAdminSSOAfter2FA(c, account, tempToken); !ssoLogin {
+		_ = redis.SetAdminStepUp(sessionID, account.ID.String(), adminStepUpTTL)
+	}
 
 	if redirect != "" && redirect != "/gui/login" {
 		c.Redirect(http.StatusFound, redirect)

@@ -91,7 +91,7 @@ curl -s -H "X-Admin-API-Key: $ADMIN_API_KEY" http://localhost:8080/metrics | gre
 | `rate_limit_redis_errors_total{limiter}` | Redis errors while checking a limiter; correlate with Redis health |
 | `rate_limit_fallbacks_total{limiter}` | requests checked by per-instance memory under the default `fallback` policy |
 | `rate_limit_fail_closed_rejections_total{limiter}` | `503` rejections while Redis is unavailable under `fail_closed` |
-| `shared_state_errors_total{store,operation}` | any increase = SSO/SAML sign-ins or admin sessions/step-up are being refused because Redis failed; correlate with Redis health |
+| `shared_state_errors_total{store,operation}` | any increase = social or SSO/SAML sign-ins or admin sessions/step-up are being refused because Redis failed; correlate with Redis health |
 | `shared_state_rejections_total{store,reason}` | `replayed` on `saml_replay` = a SAML message was presented twice — investigate; `missing` = expired or already used login state, some is normal |
 
 Every label is a fixed, small set (`outcome`, `reason`, `stage`, `limiter`, `store`, `operation`); there are no
@@ -157,7 +157,7 @@ rate-limit counters. Consequences:
   instead of weakening shared throttling; `fail_closed` is a deliberate availability
   tradeoff for sensitive auth traffic. Check `rate_limit_redis_errors_total` and
   `rate_limit_fallbacks_total` while Redis is degraded.
-- Organisation SSO, the SAML IdP, admin sessions and admin step-up always fail closed with
+- Social login, organisation SSO, the SAML IdP, admin sessions and admin step-up always fail closed with
   `503` + `Retry-After`; `RATE_LIMIT_REDIS_FAILURE_MODE` does not change that. See
   [Redis state and replay protection in HA](32-federation-operations-runbook.md#redis-state-and-replay-protection-in-ha).
 - `/health` reports `redis: down` and answers `503`.

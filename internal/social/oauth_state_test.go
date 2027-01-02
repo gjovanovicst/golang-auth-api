@@ -20,6 +20,20 @@ const (
 	testAttackerID  = "22222222-2222-2222-2222-222222222222"
 )
 
+// memoryNonceStore is a fake for tests that do not exercise the shared store.
+type memoryNonceStore map[string]time.Time
+
+func (m memoryNonceStore) Save(nonce string, ttl time.Duration) error {
+	m[nonce] = time.Now().Add(ttl)
+	return nil
+}
+
+func (m memoryNonceStore) Consume(nonce string) (bool, error) {
+	expires, ok := m[nonce]
+	delete(m, nonce)
+	return ok && time.Now().Before(expires), nil
+}
+
 // setupOAuthStateTest configures viper and isolates the nonce store.
 func setupOAuthStateTest(t *testing.T) {
 	t.Helper()
@@ -28,9 +42,10 @@ func setupOAuthStateTest(t *testing.T) {
 	viper.Set("JWT_SECRET", strings.Repeat("s", 48))
 	viper.Set("ALLOWED_REDIRECT_DOMAINS", []string{"localhost:5173"})
 	viper.Set("DEFAULT_REDIRECT_URI", testRedirectURI)
-	oauthStateNonces = newHybridNonceStore()
+	previous := oauthStateNonces
+	oauthStateNonces = memoryNonceStore{}
 	t.Cleanup(func() {
-		oauthStateNonces = newHybridNonceStore()
+		oauthStateNonces = previous
 		viper.Reset()
 	})
 }

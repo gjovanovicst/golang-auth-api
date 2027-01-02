@@ -1,17 +1,14 @@
 package social
 
 import (
-	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gjovanovicst/auth_api/internal/redis"
@@ -37,9 +34,6 @@ const (
 	// than this is not acceptable.
 	minOAuthStateSecretLen = 32
 
-	// oauthStateNonceKeyPrefix namespaces replay-protection keys in Redis.
-	oauthStateNonceKeyPrefix = "oauth:state:"
-
 	// oauthStateCookieName is the browser-binding cookie that is set when a
 	// state token is minted and checked when the provider redirects back.
 	oauthStateCookieName = "oauth_state_nonce"
@@ -62,9 +56,6 @@ type OAuthState struct {
 	UserID      string    `json:"user_id,omitempty"` // Set when linking a social account to an authenticated user
 	Flow        string    `json:"flow,omitempty"`    // "login" (default) or "link"
 }
-
-// oauthStateContext is used for the Redis calls that back replay protection.
-var oauthStateContext = context.Background()
 
 // generateRandomString returns n cryptographically secure random bytes encoded
 // with URL-safe base64 (no padding), so the result is safe inside a URL query.
@@ -295,95 +286,28 @@ func GetDefaultRedirectURI() string {
 // ============================================================================
 
 // oauthStateNonceStore records issued state nonces so each one can be redeemed
-// exactly once.
+// exactly once. redisNonceStore is the only non-test implementation:
+// process-local storage would let another API instance redeem the same state.
 type oauthStateNonceStore interface {
 	Save(nonce string, ttl time.Duration) error
 	// Consume atomically removes the nonce and reports whether it existed.
 	Consume(nonce string) (bool, error)
 }
 
-// memoryNonceStore is a process-local fallback used when Redis is unavailable.
-type memoryNonceStore struct {
-	mu      sync.Mutex
-	entries map[string]time.Time
+// redisNonceStore keeps nonces in the Redis shared by all API instances. A Redis
+// failure is returned as redis.ErrStateUnavailable, so the flow fails closed.
+type redisNonceStore struct{}
+
+func (redisNonceStore) Save(nonce string, ttl time.Duration) error {
+	return redis.SetSocialLoginState(nonce, ttl)
 }
 
-func newMemoryNonceStore() *memoryNonceStore {
-	return &memoryNonceStore{entries: make(map[string]time.Time)}
-}
-
-func (m *memoryNonceStore) Save(nonce string, ttl time.Duration) error {
-	now := time.Now()
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	// Opportunistic cleanup: keep the map from growing without bound if Redis
-	// is down for a long time.
-	if len(m.entries) > 10000 {
-		for k, exp := range m.entries {
-			if now.After(exp) {
-				delete(m.entries, k)
-			}
-		}
-	}
-	m.entries[nonce] = now.Add(ttl)
-	return nil
-}
-
-func (m *memoryNonceStore) Consume(nonce string) (bool, error) {
-	now := time.Now()
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	exp, ok := m.entries[nonce]
-	if !ok {
-		return false, nil
-	}
-	delete(m.entries, nonce)
-	return now.Before(exp), nil
-}
-
-// hybridNonceStore stores nonces in Redis (shared across instances) and in a
-// process-local map (so the flow keeps working if Redis is briefly unavailable).
-// A nonce is consumed if either store had it, and it is deleted from both.
-type hybridNonceStore struct {
-	memory *memoryNonceStore
-}
-
-func newHybridNonceStore() *hybridNonceStore {
-	return &hybridNonceStore{memory: newMemoryNonceStore()}
-}
-
-func (h *hybridNonceStore) Save(nonce string, ttl time.Duration) error {
-	if err := h.memory.Save(nonce, ttl); err != nil {
-		return err
-	}
-	if redis.Rdb != nil {
-		if err := redis.Rdb.Set(oauthStateContext, oauthStateNonceKeyPrefix+nonce, "1", ttl).Err(); err != nil {
-			// Degraded mode: replay protection falls back to this process only.
-			log.Printf("[OAUTH] failed to persist state nonce in Redis: %v", err)
-		}
-	}
-	return nil
-}
-
-func (h *hybridNonceStore) Consume(nonce string) (bool, error) {
-	usedInMemory, err := h.memory.Consume(nonce)
-	if err != nil {
-		return false, err
-	}
-	usedInRedis := false
-	if redis.Rdb != nil {
-		deleted, redisErr := redis.Rdb.Del(oauthStateContext, oauthStateNonceKeyPrefix+nonce).Result()
-		if redisErr != nil {
-			log.Printf("[OAUTH] failed to consume state nonce in Redis: %v", redisErr)
-		} else if deleted > 0 {
-			usedInRedis = true
-		}
-	}
-	return usedInMemory || usedInRedis, nil
+func (redisNonceStore) Consume(nonce string) (bool, error) {
+	return redis.ConsumeSocialLoginState(nonce)
 }
 
 // oauthStateNonces is the package-level store. Tests may replace it.
-var oauthStateNonces oauthStateNonceStore = newHybridNonceStore()
+var oauthStateNonces oauthStateNonceStore = redisNonceStore{}
 
 // RegisterOAuthState records the nonce of a freshly minted state so the
 // callback can redeem it exactly once.

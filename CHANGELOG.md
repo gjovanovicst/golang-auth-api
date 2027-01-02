@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Social login state fails closed ([#245](https://github.com/gjovanovicst/golang-auth-api/issues/245))** — Google, Facebook and GitHub login and account linking no longer accept a state kept in process memory when Redis is unavailable, so one state works at most once across all API instances. During an outage, start and callback return `503` with `Retry-After`; an unused state still works after recovery. Failures are counted under the `social_login` store label.
+
 ### Fixed
+- **Admin magic link opened from webmail ([#246](https://github.com/gjovanovicst/golang-auth-api/issues/246))** — the sign-in succeeded, but the browser withheld the `SameSite=Strict` session cookie and the admin saw the login page again. The link now continues through a page of our own, as admin SSO does.
 - **Duplicate SSO provider name ([#247](https://github.com/gjovanovicst/golang-auth-api/issues/247))** — creating or renaming an OIDC or SAML provider to a name already used in the same organisation now returns `409` with a clear message instead of `500`.
 
 ## [2.6.0] - 2027-01-01

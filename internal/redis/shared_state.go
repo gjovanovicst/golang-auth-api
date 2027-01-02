@@ -22,8 +22,8 @@ const StateRetryAfterSeconds = "5"
 const sharedStateTimeout = 3 * time.Second
 
 // ErrStateUnavailable reports that Redis could not answer for security-sensitive shared
-// state (SSO/SAML login state, exchange codes, replay records, admin sessions and step-up
-// markers). Callers must fail closed with a retryable error and must never fall back to
+// state (SSO/SAML and social login state, exchange codes, replay records, admin sessions
+// and step-up markers). Callers must fail closed with a retryable error and must never fall back to
 // process-local storage: another API instance could then accept the same message again.
 var ErrStateUnavailable = errors.New("shared state store is unavailable")
 

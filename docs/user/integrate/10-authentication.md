@@ -169,7 +169,8 @@ OAuth `state` is HMAC-signed, single-use and bound to the initiating browser wit
 window.location = `${API}/auth/google/login?redirect_uri=${encodeURIComponent(callback)}`;
 ```
 
-The API sets the binding cookie and redirects to Google.
+The API sets the binding cookie and redirects to Google. If the shared state store (Redis) is
+unavailable, start and callback answer `503` with `Retry-After`; try again after that delay.
 
 ## Passkeys (passwordless)
 

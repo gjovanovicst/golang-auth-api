@@ -1,5 +1,5 @@
-// Command reencrypt-sso re-encrypts stored OIDC provider client secrets and application SAML
-// IdP signing keys with the current encryption key after a key rotation.
+// Command reencrypt-sso re-encrypts stored OIDC provider client secrets, application SAML IdP
+// signing keys and SCIM target credentials with the current encryption key after a key rotation.
 //
 // It reads the same environment as the API:
 //
@@ -20,6 +20,7 @@ import (
 
 	"github.com/gjovanovicst/auth_api/internal/database"
 	"github.com/gjovanovicst/auth_api/internal/orgsso"
+	"github.com/gjovanovicst/auth_api/internal/provisioning"
 	"github.com/gjovanovicst/auth_api/internal/samlidp"
 	"github.com/gjovanovicst/auth_api/internal/webhook"
 	"github.com/joho/godotenv"
@@ -76,6 +77,11 @@ func main() {
 		fail("SAML IdP signing-key re-encryption failed: %v", err)
 	}
 
+	targetResult, err := provisioning.ReencryptCredentials(database.DB, cipher, *dryRun)
+	if err != nil {
+		fail("SCIM target credential re-encryption failed: %v", err)
+	}
+
 	mode := "applied"
 	if *dryRun {
 		mode = "dry run"
@@ -88,7 +94,11 @@ func main() {
 	fmt.Printf("  migrated:         %d\n", samlResult.Migrated)
 	fmt.Printf("  already current:  %d\n", samlResult.AlreadyCurrent)
 
-	if *dryRun && result.Migrated+samlResult.Migrated > 0 {
+	fmt.Printf("SCIM target credential rotation (%s, current key version %d)\n", mode, cipher.CurrentVersion())
+	fmt.Printf("  migrated:         %d\n", targetResult.Migrated)
+	fmt.Printf("  already current:  %d\n", targetResult.AlreadyCurrent)
+
+	if *dryRun && result.Migrated+samlResult.Migrated+targetResult.Migrated > 0 {
 		fmt.Println("\nRe-run without -dry-run to write the new ciphertext.")
 	}
 }

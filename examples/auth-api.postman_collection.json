@@ -6464,6 +6464,174 @@
       "name": "Admin - SCIM",
       "item": [
         {
+          "name": "List SCIM targets",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/scim-targets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "scim-targets"
+              ]
+            }
+          },
+          "description": "Lists the external SCIM 2.0 servers that receive users of the organisation. Credentials are never returned. Super-admin key plus X-Organization-ID required.\n\n`GET /admin/scim-targets`"
+        },
+        {
+          "name": "Create SCIM target",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/scim-targets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "scim-targets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"application_id\": \"00000000-0000-0000-0000-000000000001\",\n  \"base_url\": \"https://example.com/webhook\",\n  \"credential\": \"\",\n  \"delete_on_removal\": false,\n  \"enabled\": false,\n  \"name\": \"\",\n  \"scope\": \"\",\n  \"team_ids\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Stores an external SCIM 2.0 server. The bearer credential is encrypted and write-only. HTTPS and a public address are required, except for hosts in SCIM_ALLOW_PRIVATE_HOSTS.\n\n`POST /admin/scim-targets`"
+        },
+        {
+          "name": "Get SCIM target",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/scim-targets/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "scim-targets",
+                "{{id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update SCIM target",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/scim-targets/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "scim-targets",
+                "{{id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"application_id\": \"00000000-0000-0000-0000-000000000001\",\n  \"base_url\": \"https://example.com/webhook\",\n  \"credential\": \"\",\n  \"delete_on_removal\": false,\n  \"enabled\": false,\n  \"name\": \"\",\n  \"scope\": \"\",\n  \"team_ids\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Fields that are left out keep their value. A new base_url needs the credential again.\n\n`PUT /admin/scim-targets/{id}`"
+        },
+        {
+          "name": "Delete SCIM target",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/scim-targets/{{id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "scim-targets",
+                "{{id}}"
+              ]
+            }
+          },
+          "description": "Removes the target and its credential. Accounts at the external server are not changed.\n\n`DELETE /admin/scim-targets/{id}`"
+        },
+        {
+          "name": "Test SCIM target",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-API-Key",
+                "value": "{{admin_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/scim-targets/{{id}}/test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "scim-targets",
+                "{{id}}",
+                "test"
+              ]
+            }
+          },
+          "description": "Reads ServiceProviderConfig and runs one user lookup with the stored credential. Nothing is changed at the server. A failed test is a 200 response with ok=false.\n\n`POST /admin/scim-targets/{id}/test`"
+        },
+        {
           "name": "List SCIM tokens",
           "request": {
             "method": "GET",

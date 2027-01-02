@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Outbound SCIM targets ([#239](https://github.com/gjovanovicst/golang-auth-api/issues/239))** — organisation owners and super-admins can store external SCIM 2.0 servers in the admin GUI and API: user scope, teams, an encrypted write-only bearer credential, connection test and `make reencrypt-sso` support. Only public HTTPS addresses are accepted, except for hosts in the new `SCIM_ALLOW_PRIVATE_HOSTS`. Migration `20261244`. Sending users follows in [#240](https://github.com/gjovanovicst/golang-auth-api/issues/240).
+
+### Fixed
+- **Return after step-up authentication ([#239](https://github.com/gjovanovicst/golang-auth-api/issues/239))** — after confirming the password, the admin returns to the page where the action started. Before, actions inside a page led to a page fragment or a `404`.
+
 ## [2.6.1] - 2027-01-02
 
 ### Security

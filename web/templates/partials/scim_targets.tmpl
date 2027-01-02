@@ -1,0 +1,76 @@
+{{define "scim_targets"}}
+{{if .Success}}
+<div class="alert alert-success py-2 small mb-3">{{.Success}}</div>
+{{end}}
+{{if .Error}}
+<div class="alert alert-danger py-2 small mb-3">{{.Error}}</div>
+{{end}}
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        {{if .Targets}}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Target</th>
+                        <th>Users</th>
+                        <th>Teams</th>
+                        <th>Status</th>
+                        <th class="pe-3 text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Targets}}
+                    <tr>
+                        <td class="ps-3">
+                            <div class="fw-semibold">{{.Name}}</div>
+                            <small class="text-muted text-break">{{.BaseURL}}</small>
+                        </td>
+                        <td class="small">{{if eq .Scope "organization"}}Whole organisation{{else}}{{.ApplicationName}}{{end}}</td>
+                        <td class="small">{{len .Teams}}</td>
+                        <td>
+                            {{if .Enabled}}
+                            <span class="badge bg-success bg-opacity-10 text-success">Enabled</span>
+                            {{else}}
+                            <span class="badge bg-secondary bg-opacity-10 text-secondary">Disabled</span>
+                            {{end}}
+                        </td>
+                        <td class="pe-3 text-end text-nowrap">
+                            <button type="button" class="btn btn-outline-secondary btn-sm me-1"
+                                    hx-post="/gui/scim/targets/{{.ID}}/test"
+                                    hx-target="#scim-targets"
+                                    hx-swap="innerHTML"
+                                    hx-disabled-elt="this"
+                                    title="Test connection" aria-label="Test connection to {{.Name}}">
+                                <i class="bi bi-plug"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-primary btn-sm me-1"
+                                    hx-get="/gui/scim/targets/{{.ID}}/edit"
+                                    hx-target="#scim-target-form"
+                                    hx-swap="innerHTML"
+                                    title="Edit target" aria-label="Edit {{.Name}}">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-danger btn-sm"
+                                    hx-delete="/gui/scim/targets/{{.ID}}"
+                                    hx-target="#scim-targets"
+                                    hx-swap="innerHTML"
+                                    hx-confirm="Delete {{.Name}}? Its credential is removed. Accounts at the server stay as they are."
+                                    title="Delete target" aria-label="Delete {{.Name}}">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+        {{else}}
+        <div class="card-body text-center py-5 text-muted">
+            <i class="bi bi-box-arrow-up-right fs-1"></i>
+            <p class="mt-2 mb-0">No SCIM targets yet.</p>
+        </div>
+        {{end}}
+    </div>
+</div>
+{{end}}

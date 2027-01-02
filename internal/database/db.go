@@ -232,6 +232,8 @@ func MigrateDatabase() {
 		&models.SAMLServiceProvider{},     // App-scoped SAML service-provider registrations (v2.6)
 		&models.AdminExternalIdentity{},   // Admin GUI SSO links to organisation providers (v2.6)
 		&models.OrganizationSSOBranding{}, // Per-organisation SSO login branding (v2.6)
+		&models.SCIMTarget{},              // Outbound SCIM targets per organisation (v2.7)
+		&models.SCIMTargetTeam{},          // Teams that a SCIM target receives (v2.7)
 		&models.TrustedDevice{},           // Trusted device tokens for 2FA bypass
 		&models.SessionGroup{},            // SSO session groups (cross-app shared auth)
 		&models.SessionGroupApp{},         // Join table: app membership in a session group

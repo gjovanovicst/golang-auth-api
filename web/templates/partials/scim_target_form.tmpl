@@ -1,0 +1,78 @@
+{{define "scim_target_form"}}
+<div class="card border-0 shadow-sm border-start border-primary border-3 mb-3">
+    <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h6 class="fw-bold mb-0">{{if .Form.ID}}Edit target{{else}}Add target{{end}}</h6>
+            <button type="button" class="btn btn-sm btn-outline-secondary"
+                    onclick="document.getElementById('scim-target-form').innerHTML=''">Cancel</button>
+        </div>
+        {{if .Error}}
+        <div class="alert alert-danger py-2 small">{{.Error}}</div>
+        {{end}}
+        <form {{if .Form.ID}}hx-put="/gui/scim/targets/{{.Form.ID}}"{{else}}hx-post="/gui/scim/targets"{{end}}
+              hx-target="#scim-targets"
+              hx-swap="innerHTML">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small text-muted" for="scimTargetName">Name</label>
+                    <input type="text" class="form-control form-control-sm" id="scimTargetName" name="name"
+                           value="{{.Form.Name}}" required maxlength="100" autocomplete="off">
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label small text-muted" for="scimTargetURL">SCIM base URL</label>
+                    <input type="url" class="form-control form-control-sm" id="scimTargetURL" name="base_url"
+                           value="{{.Form.BaseURL}}" required maxlength="2048" placeholder="https://app.example.com/scim/v2">
+                </div>
+                <div class="col-md-12">
+                    <label class="form-label small text-muted" for="scimTargetCredential">Bearer token</label>
+                    <input type="password" class="form-control form-control-sm" id="scimTargetCredential" name="credential"
+                           {{if not .Form.ID}}required{{end}} maxlength="4096" autocomplete="new-password"
+                           placeholder="{{if .Form.ID}}Stored; leave empty to keep{{else}}Token from the application{{end}}">
+                    <div class="form-text">Stored encrypted and never shown.{{if .Form.ID}} Enter it again when you change the base URL.{{end}}</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small text-muted" for="scimTargetScope">Users to send</label>
+                    <select class="form-select form-select-sm" id="scimTargetScope" name="scope">
+                        <option value="application" {{if ne .Form.Scope "organization"}}selected{{end}}>Users with access to one application</option>
+                        <option value="organization" {{if eq .Form.Scope "organization"}}selected{{end}}>All users of the organisation</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small text-muted" for="scimTargetApp">Application</label>
+                    <select class="form-select form-select-sm" id="scimTargetApp" name="application_id">
+                        <option value="">Select application…</option>
+                        {{range .Applications}}
+                        <option value="{{.ID}}" {{if eq (printf "%s" .ID) $.Form.ApplicationID}}selected{{end}}>{{.Name}}</option>
+                        {{end}}
+                    </select>
+                    <div class="form-text">Not used for all users of the organisation.</div>
+                </div>
+                <div class="col-md-12">
+                    <label class="form-label small text-muted" for="scimTargetTeams">Teams to send as groups (optional)</label>
+                    <select class="form-select form-select-sm" id="scimTargetTeams" name="team_ids" multiple size="4">
+                        {{range .Teams}}
+                        <option value="{{.ID}}" {{if index $.Form.Teams (printf "%s" .ID)}}selected{{end}}>{{.Name}}</option>
+                        {{end}}
+                    </select>
+                </div>
+                <div class="col-md-12">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="scimTargetDelete" name="delete_on_removal" {{if .Form.DeleteOnRemoval}}checked{{end}}>
+                        <label class="form-check-label small" for="scimTargetDelete">Delete the remote account when a user is deleted here (otherwise it is only deactivated)</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="scimTargetEnabled" name="enabled" {{if .Form.Enabled}}checked{{end}}>
+                        <label class="form-check-label small" for="scimTargetEnabled">Enabled</label>
+                    </div>
+                </div>
+            </div>
+            <div class="text-end mt-3">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="bi bi-check-lg me-1"></i>{{if .Form.ID}}Save{{else}}Create{{end}}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}

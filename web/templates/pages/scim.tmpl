@@ -11,6 +11,19 @@
     </h4>
 </div>
 
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="scim-tokens-tab" data-bs-toggle="tab" data-bs-target="#scim-tokens-pane"
+                type="button" role="tab" aria-controls="scim-tokens-pane" aria-selected="true">Tokens (receive users)</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="scim-targets-tab" data-bs-toggle="tab" data-bs-target="#scim-targets-pane"
+                type="button" role="tab" aria-controls="scim-targets-pane" aria-selected="false">Targets (send users)</button>
+    </li>
+</ul>
+
+<div class="tab-content">
+<div class="tab-pane show active" id="scim-tokens-pane" role="tabpanel" aria-labelledby="scim-tokens-tab">
 <p class="text-muted small mb-3">
     SCIM 2.0 lets an identity provider (Okta, Microsoft Entra ID, Keycloak) provision organisation
     users and groups. A token is bound to <strong>{{.Data.ActiveOrgName}}</strong>; it can manage
@@ -58,4 +71,35 @@
         </div>
     </div>
 </div>
+</div>
+
+<div class="tab-pane" id="scim-targets-pane" role="tabpanel" aria-labelledby="scim-targets-tab">
+<div class="d-flex align-items-start justify-content-between gap-3 mb-3">
+    <p class="text-muted small mb-0">
+        A target is an external application that receives users and selected teams of
+        <strong>{{.Data.ActiveOrgName}}</strong> over SCIM 2.0. Only organisation owners and super-admins can manage
+        targets; changes need a recent step-up confirmation and are audited.
+    </p>
+    <button type="button" class="btn btn-primary btn-sm text-nowrap"
+            hx-get="/gui/scim/targets/new"
+            hx-target="#scim-target-form"
+            hx-swap="innerHTML">
+        <i class="bi bi-plus-lg me-1"></i>Add target
+    </button>
+</div>
+<div id="scim-target-form"></div>
+<div id="scim-targets"
+     hx-get="/gui/scim/targets"
+     hx-trigger="load"
+     hx-swap="innerHTML"></div>
+</div>
+</div>
+{{end}}
+
+{{define "scripts"}}
+<script>
+    document.body.addEventListener('scimTargetSaved', function() {
+        document.getElementById('scim-target-form').innerHTML = '';
+    });
+</script>
 {{end}}

@@ -118,6 +118,8 @@ var skippedMutations = map[string]bool{
 	"POST /admin/apps/:id/email-test":                true,
 	"POST /admin/apps/:id/send-email":                true,
 	"POST /admin/email-servers/:id/test":             true,
+	"POST /gui/scim/targets/:id/test":                true,
+	"POST /admin/scim-targets/:id/test":              true,
 	"POST /gui/step-up":                              true,
 	"POST /gui/step-up/2fa":                          true,
 }

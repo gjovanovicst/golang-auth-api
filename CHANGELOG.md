@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.1] - 2027-01-02
+
 ### Security
 - **Social login state fails closed ([#245](https://github.com/gjovanovicst/golang-auth-api/issues/245))** — Google, Facebook and GitHub login and account linking no longer accept a state kept in process memory when Redis is unavailable, so one state works at most once across all API instances. During an outage, start and callback return `503` with `Retry-After`; an unused state still works after recovery. Failures are counted under the `social_login` store label.
 

@@ -344,8 +344,8 @@ The design ([#238](https://github.com/gjovanovicst/golang-auth-api/issues/238)) 
 - remaining admin API in the Go admin client ([#244](https://github.com/gjovanovicst/golang-auth-api/issues/244));
 - security matrix and release gates ([#248](https://github.com/gjovanovicst/golang-auth-api/issues/248)).
 
-The fixes in the milestone ([#245](https://github.com/gjovanovicst/golang-auth-api/issues/245), [#246](https://github.com/gjovanovicst/golang-auth-api/issues/246), [#247](https://github.com/gjovanovicst/golang-auth-api/issues/247)) do not depend on
-the design.
+Three fixes from the milestone ([#245](https://github.com/gjovanovicst/golang-auth-api/issues/245), [#246](https://github.com/gjovanovicst/golang-auth-api/issues/246), [#247](https://github.com/gjovanovicst/golang-auth-api/issues/247)) shipped early in
+v2.6.1.
 
 ## Patch releases
 
@@ -355,6 +355,9 @@ features and are always documented in `CHANGELOG.md`.
 
 - v2.1.1 (2026-12-29) — security patch for webhook outbound target validation; see the
   [security advisory](https://github.com/gjovanovicst/golang-auth-api/security/advisories/GHSA-68jq-25gv-cx4j).
+- v2.6.1 (2027-01-02) — social login state during a Redis outage, admin magic link from webmail and
+  duplicate SSO provider names; see the [release notes](docs/releases/v2.6.1.md). Tagged from `main`,
+  which held only these fixes since v2.6.0.
 
 ## How work is tracked
 

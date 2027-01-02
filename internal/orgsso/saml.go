@@ -124,6 +124,13 @@ func (s *Service) buildSAMLProvider(organizationID uuid.UUID, existing *models.O
 	if name == "" {
 		return nil, invalidf("provider name is required")
 	}
+	var excludeID uuid.UUID
+	if existing != nil {
+		excludeID = existing.ID
+	}
+	if err := s.ensureUniqueProviderName(organizationID, name, excludeID); err != nil {
+		return nil, err
+	}
 	allowedDomains, err := s.normalizedAllowedDomains(organizationID, input.AllowedEmailDomains)
 	if err != nil {
 		return nil, err
@@ -192,7 +199,7 @@ func (s *Service) CreateSAMLProvider(organizationID uuid.UUID, input SAMLProvide
 		return nil, err
 	}
 	if err := s.Store.CreateProvider(provider); err != nil {
-		return nil, err
+		return nil, translateProviderWriteError(err)
 	}
 	return provider, nil
 }
@@ -214,7 +221,7 @@ func (s *Service) UpdateSAMLProvider(organizationID, providerID uuid.UUID, input
 		return nil, err
 	}
 	if err := s.Store.UpdateProvider(provider); err != nil {
-		return nil, err
+		return nil, translateProviderWriteError(err)
 	}
 	return provider, nil
 }

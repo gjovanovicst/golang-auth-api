@@ -88,3 +88,26 @@ func TestOIDCClientsPageExplainsDisabledProvider(t *testing.T) {
 		t.Fatalf("status=%d, body does not explain the disabled provider", recorder.Code)
 	}
 }
+
+func TestSSOProviderNameConflictAPIAndGUIErrors(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	writeSSOError(c, orgsso.ErrProviderNameTaken, "Failed to create SSO provider")
+	if recorder.Code != http.StatusConflict {
+		t.Fatalf("writeSSOError(ErrProviderNameTaken) status=%d, want 409", recorder.Code)
+	}
+	apiBody := recorder.Body.String()
+	if !strings.Contains(apiBody, orgsso.ErrProviderNameTaken.Error()) {
+		t.Fatalf("API response %q does not contain expected message %q", apiBody, orgsso.ErrProviderNameTaken.Error())
+	}
+	if strings.Contains(strings.ToLower(apiBody), "sql") || strings.Contains(strings.ToLower(apiBody), "constraint") {
+		t.Fatalf("API response leaked database details: %q", apiBody)
+	}
+
+	guiMsg := ssoGUIError(orgsso.ErrProviderNameTaken, "Failed to create OIDC provider.")
+	if guiMsg != orgsso.ErrProviderNameTaken.Error() {
+		t.Fatalf("ssoGUIError(ErrProviderNameTaken) = %q, want %q", guiMsg, orgsso.ErrProviderNameTaken.Error())
+	}
+}

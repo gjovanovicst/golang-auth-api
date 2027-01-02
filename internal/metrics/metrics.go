@@ -28,9 +28,11 @@ const (
 	StageRender   = "render"
 	StageSend     = "send"
 
-	// Shared security state kept in Redis (SSO/SAML state, replay records, admin markers).
+	// Shared security state kept in Redis (SSO/SAML and social login state, replay
+	// records, admin markers).
 	StateStoreSSOLogin           = "sso_login"
 	StateStoreSSOExchange        = "sso_exchange"
+	StateStoreSocialLogin        = "social_login"
 	StateStoreSAMLIdPLogin       = "saml_idp_login"
 	StateStoreSAMLReplay         = "saml_replay"
 	StateStoreAdminSession       = "admin_session"
@@ -136,13 +138,13 @@ var (
 	// one failed closed; there is no process-local fallback.
 	SharedStateErrorsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "shared_state_errors_total",
-		Help: "Redis failures on SSO/SAML state, replay records and admin session/step-up markers (all fail closed), by store and operation.",
+		Help: "Redis failures on SSO/SAML and social login state, replay records and admin session/step-up markers (all fail closed), by store and operation.",
 	}, []string{"store", "operation"})
 
 	// SharedStateRejectionsTotal counts one-time state that was refused.
 	SharedStateRejectionsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "shared_state_rejections_total",
-		Help: "One-time SSO/SAML state refused, by store and reason: missing (expired or already consumed), replayed.",
+		Help: "One-time SSO/SAML or social login state refused, by store and reason: missing (expired or already consumed), replayed.",
 	}, []string{"store", "reason"})
 )
 

@@ -6392,8 +6392,9 @@ func (h *GUIHandler) MagicLinkLoginVerify(c *gin.Context) {
 		web.ClearRateLimitFallback("gui:magic-link", c.ClientIP())
 	}
 
-	// Redirect to admin dashboard
-	c.Redirect(http.StatusFound, "/gui/")
+	// The link is usually opened from a webmail site: after a 302 the browser would withhold
+	// the new SameSite=Strict session cookie and show the login page.
+	web.ContinueTo(c, "/gui/")
 }
 
 // schemeFromRequest returns "https" or "http" based on the incoming request.

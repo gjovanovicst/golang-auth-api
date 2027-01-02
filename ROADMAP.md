@@ -330,15 +330,22 @@ a v2.7 candidate.
 - ✅ **Security and release gates** — federation security matrix, disposable IdP tests,
   migrations/rollback and operator/release documentation.
 
-## v2.7 candidates
+## v2.7 — Provisioning & Admin Clients
 
-Not yet groomed into a milestone:
+**Planned** — Milestone
+[`v2.7.0 — Provisioning & Admin Clients`](https://github.com/gjovanovicst/golang-auth-api/milestone/12).
+The design ([#238](https://github.com/gjovanovicst/golang-auth-api/issues/238)) is reviewed before any new feature starts:
 
-- SCIM outbound provisioning, SCIM Bulk and attribute selection;
-- IdP-asserted roles and entitlements;
-- remaining admin SDK methods (email servers/templates, RBAC, IP rules, OIDC clients, AI
-  operations);
-- IdP-initiated SAML and logout towards an upstream IdP.
+- SCIM outbound provisioning ([#239](https://github.com/gjovanovicst/golang-auth-api/issues/239), [#240](https://github.com/gjovanovicst/golang-auth-api/issues/240));
+- SCIM attribute selection and Bulk ([#241](https://github.com/gjovanovicst/golang-auth-api/issues/241));
+- application roles from IdP groups ([#242](https://github.com/gjovanovicst/golang-auth-api/issues/242));
+- IdP-initiated SAML and logout towards an upstream IdP, as far as the design approves them
+  ([#243](https://github.com/gjovanovicst/golang-auth-api/issues/243));
+- remaining admin API in the Go admin client ([#244](https://github.com/gjovanovicst/golang-auth-api/issues/244));
+- security matrix and release gates ([#248](https://github.com/gjovanovicst/golang-auth-api/issues/248)).
+
+The fixes in the milestone ([#245](https://github.com/gjovanovicst/golang-auth-api/issues/245), [#246](https://github.com/gjovanovicst/golang-auth-api/issues/246), [#247](https://github.com/gjovanovicst/golang-auth-api/issues/247)) do not depend on
+the design.
 
 ## Patch releases
 
@@ -356,8 +363,7 @@ features and are always documented in `CHANGELOG.md`.
   `breaking`, `backport/x.y`, `skip-changelog`.
 - **Milestones are releases.** One milestone per version, named `vX.Y.Z — Theme`, with
   `due_on` set to the planned tag date. The latest is
-  [`v2.6.0 — Enterprise Identity Completion`](https://github.com/gjovanovicst/golang-auth-api/milestone/11);
-  the v2.7 candidates stay in the backlog until they are groomed into their own milestone.
+  [`v2.7.0 — Provisioning & Admin Clients`](https://github.com/gjovanovicst/golang-auth-api/milestone/12).
 - Every PR closes its issue (`Closes #N`), so the milestone burn-down is the release
   status. A milestone closes only at 100% and after `docs/releases/vX.Y.Z.md` exists.
 - `CHANGELOG.md` entries cite the issue they close. The section is drafted from the

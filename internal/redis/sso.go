@@ -39,6 +39,18 @@ func ConsumeSSOExchangeCode(code string) (string, error) {
 	return popSharedState(metrics.StateStoreSSOExchange, "sso:exchange:"+code)
 }
 
+// SetSocialLoginState records the nonce of a social login or account-linking state.
+func SetSocialLoginState(nonce string, ttl time.Duration) error {
+	return setSharedState(metrics.StateStoreSocialLogin, "oauth:state:"+nonce, "1", ttl)
+}
+
+// ConsumeSocialLoginState atomically redeems a social login nonce. It returns false when
+// the nonce was never issued, expired or was already used.
+func ConsumeSocialLoginState(nonce string) (bool, error) {
+	value, err := popSharedState(metrics.StateStoreSocialLogin, "oauth:state:"+nonce)
+	return value != "", err
+}
+
 // SetSAMLIdPLoginState stores a browser-bound SAML IdP login transaction.
 func SetSAMLIdPLoginState(nonce, payload string, ttl time.Duration) error {
 	return setSharedState(metrics.StateStoreSAMLIdPLogin, "saml:idp:login:"+nonce, payload, ttl)

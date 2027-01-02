@@ -9174,6 +9174,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       summary: Facebook OAuth2 Callback
       tags:
       - social
@@ -9201,6 +9207,12 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       security:
       - ApiKeyAuth: []
       summary: Link Facebook account
@@ -9228,6 +9240,12 @@ paths:
           description: Redirect with error
           schema:
             type: string
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       summary: Facebook link callback
       tags:
       - social
@@ -9246,6 +9264,12 @@ paths:
           description: Redirect
           schema:
             type: string
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       summary: Facebook OAuth2 Login
       tags:
       - social
@@ -9290,6 +9314,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       summary: GitHub OAuth2 Callback
       tags:
       - social
@@ -9317,6 +9347,12 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       security:
       - ApiKeyAuth: []
       summary: Link GitHub account
@@ -9344,6 +9380,12 @@ paths:
           description: Redirect with error
           schema:
             type: string
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       summary: GitHub link callback
       tags:
       - social
@@ -9362,6 +9404,12 @@ paths:
           description: Redirect
           schema:
             type: string
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       summary: GitHub OAuth2 Login
       tags:
       - social
@@ -9406,6 +9454,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       summary: Google OAuth2 Callback
       tags:
       - social
@@ -9433,6 +9487,12 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       security:
       - ApiKeyAuth: []
       summary: Link Google account
@@ -9460,6 +9520,12 @@ paths:
           description: Redirect with error
           schema:
             type: string
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       summary: Google link callback
       tags:
       - social
@@ -9478,6 +9544,12 @@ paths:
           description: Redirect
           schema:
             type: string
+        "503":
+          description: Shared state store unavailable; retry after Retry-After
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       summary: Google OAuth2 Login
       tags:
       - social

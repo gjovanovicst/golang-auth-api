@@ -3,6 +3,7 @@ package social
 import (
 	"context"
 	"crypto/subtle"
+	"errors"
 	"fmt"
 	stdlog "log"
 	"net/http"
@@ -185,6 +186,7 @@ func (h *Handler) getGithubConfig(appID string) (*oauth2.Config, error) {
 // @Produce      json
 // @Param        redirect_uri query string false "Frontend callback URL"
 // @Success      307 {string} string "Redirect"
+// @Failure      503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router       /auth/google/login [get]
 func (h *Handler) GoogleLogin(c *gin.Context) {
 	appIDVal, exists := c.Get("app_id")
@@ -209,6 +211,10 @@ func (h *Handler) GoogleLogin(c *gin.Context) {
 
 	// Create secure state with redirect URI
 	state, err := h.beginOAuthState(c, redirectURI, appID.String(), FlowLogin, "")
+	if errors.Is(err, redis.ErrStateUnavailable) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		stdlog.Printf("Invalid OAuth redirect URI for Google login: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{
@@ -233,6 +239,7 @@ func (h *Handler) GoogleLogin(c *gin.Context) {
 // @Failure      400 {object} map[string]string
 // @Failure      401 {object} map[string]string
 // @Failure      500 {object} map[string]string
+// @Failure      503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router       /auth/google/callback [get]
 func (h *Handler) GoogleCallback(c *gin.Context) {
 	encodedState := c.Query("state")
@@ -245,6 +252,10 @@ func (h *Handler) GoogleCallback(c *gin.Context) {
 
 	// Parse and validate state
 	state, err := h.completeOAuthState(c, encodedState)
+	if errors.Is(err, redis.ErrStateUnavailable) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		// Redirect to default with error
 		errorMsg := url.QueryEscape(fmt.Sprintf("Invalid state: %v", err))
@@ -423,6 +434,7 @@ func (h *Handler) GoogleCallback(c *gin.Context) {
 // @Produce      json
 // @Param        redirect_uri query string false "Frontend callback URL"
 // @Success      307 {string} string "Redirect"
+// @Failure      503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router       /auth/facebook/login [get]
 func (h *Handler) FacebookLogin(c *gin.Context) {
 	appIDVal, exists := c.Get("app_id")
@@ -447,6 +459,10 @@ func (h *Handler) FacebookLogin(c *gin.Context) {
 
 	// Create secure state with redirect URI
 	state, err := h.beginOAuthState(c, redirectURI, appID.String(), FlowLogin, "")
+	if errors.Is(err, redis.ErrStateUnavailable) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		stdlog.Printf("Invalid OAuth redirect URI for Facebook login: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{
@@ -471,6 +487,7 @@ func (h *Handler) FacebookLogin(c *gin.Context) {
 // @Failure      400 {object} map[string]string
 // @Failure      401 {object} map[string]string
 // @Failure      500 {object} map[string]string
+// @Failure      503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router       /auth/facebook/callback [get]
 func (h *Handler) FacebookCallback(c *gin.Context) {
 	encodedState := c.Query("state")
@@ -483,6 +500,10 @@ func (h *Handler) FacebookCallback(c *gin.Context) {
 
 	// Parse and validate state
 	state, err := h.completeOAuthState(c, encodedState)
+	if errors.Is(err, redis.ErrStateUnavailable) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		// Redirect to default with error
 		errorMsg := url.QueryEscape(fmt.Sprintf("Invalid state: %v", err))
@@ -660,6 +681,7 @@ func (h *Handler) FacebookCallback(c *gin.Context) {
 // @Produce      json
 // @Param        redirect_uri query string false "Frontend callback URL"
 // @Success      307 {string} string "Redirect"
+// @Failure      503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router       /auth/github/login [get]
 func (h *Handler) GithubLogin(c *gin.Context) {
 	appIDVal, exists := c.Get("app_id")
@@ -684,6 +706,10 @@ func (h *Handler) GithubLogin(c *gin.Context) {
 
 	// Create secure state with redirect URI
 	state, err := h.beginOAuthState(c, redirectURI, appID.String(), FlowLogin, "")
+	if errors.Is(err, redis.ErrStateUnavailable) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		stdlog.Printf("Invalid OAuth redirect URI for GitHub login: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{
@@ -708,6 +734,7 @@ func (h *Handler) GithubLogin(c *gin.Context) {
 // @Failure      400 {object} map[string]string
 // @Failure      401 {object} map[string]string
 // @Failure      500 {object} map[string]string
+// @Failure      503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router       /auth/github/callback [get]
 func (h *Handler) GithubCallback(c *gin.Context) {
 	encodedState := c.Query("state")
@@ -720,6 +747,10 @@ func (h *Handler) GithubCallback(c *gin.Context) {
 
 	// Parse and validate state
 	state, err := h.completeOAuthState(c, encodedState)
+	if errors.Is(err, redis.ErrStateUnavailable) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		// Redirect to default with error
 		errorMsg := url.QueryEscape(fmt.Sprintf("Invalid state: %v", err))
@@ -996,6 +1027,7 @@ func (h *Handler) UnlinkSocialAccount(c *gin.Context) {
 // @Success      307 {string} string "Redirect"
 // @Failure      401 {object} dto.ErrorResponse
 // @Failure      500 {object} dto.ErrorResponse
+// @Failure      503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router       /auth/google/link [get]
 func (h *Handler) GoogleLink(c *gin.Context) {
 	appIDVal, exists := c.Get("app_id")
@@ -1024,6 +1056,10 @@ func (h *Handler) GoogleLink(c *gin.Context) {
 	}
 
 	state, err := h.beginOAuthState(c, redirectURI, appID.String(), FlowLink, userID.(string))
+	if errors.Is(err, redis.ErrStateUnavailable) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		stdlog.Printf("Invalid OAuth redirect URI for Google link: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid redirect URI"})
@@ -1043,6 +1079,7 @@ func (h *Handler) GoogleLink(c *gin.Context) {
 // @Param        code  query string true "Authorization code"
 // @Success      302 {string} string "Redirect with linked=true"
 // @Failure      302 {string} string "Redirect with error"
+// @Failure      503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router       /auth/google/link/callback [get]
 func (h *Handler) GoogleLinkCallback(c *gin.Context) {
 	encodedState := c.Query("state")
@@ -1053,6 +1090,10 @@ func (h *Handler) GoogleLinkCallback(c *gin.Context) {
 	}
 
 	state, err := h.completeOAuthState(c, encodedState)
+	if errors.Is(err, redis.ErrStateUnavailable) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		errorMsg := url.QueryEscape(fmt.Sprintf("Invalid state: %v", err))
 		frontendURL := fmt.Sprintf("%s?error=%s", GetDefaultRedirectURI(), errorMsg)
@@ -1132,6 +1173,7 @@ func (h *Handler) GoogleLinkCallback(c *gin.Context) {
 // @Success      307 {string} string "Redirect"
 // @Failure      401 {object} dto.ErrorResponse
 // @Failure      500 {object} dto.ErrorResponse
+// @Failure      503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router       /auth/facebook/link [get]
 func (h *Handler) FacebookLink(c *gin.Context) {
 	appIDVal, exists := c.Get("app_id")
@@ -1160,6 +1202,10 @@ func (h *Handler) FacebookLink(c *gin.Context) {
 	}
 
 	state, err := h.beginOAuthState(c, redirectURI, appID.String(), FlowLink, userID.(string))
+	if errors.Is(err, redis.ErrStateUnavailable) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		stdlog.Printf("Invalid OAuth redirect URI for Facebook link: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid redirect URI"})
@@ -1179,6 +1225,7 @@ func (h *Handler) FacebookLink(c *gin.Context) {
 // @Param        code  query string true "Authorization code"
 // @Success      302 {string} string "Redirect with linked=true"
 // @Failure      302 {string} string "Redirect with error"
+// @Failure      503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router       /auth/facebook/link/callback [get]
 func (h *Handler) FacebookLinkCallback(c *gin.Context) {
 	encodedState := c.Query("state")
@@ -1189,6 +1236,10 @@ func (h *Handler) FacebookLinkCallback(c *gin.Context) {
 	}
 
 	state, err := h.completeOAuthState(c, encodedState)
+	if errors.Is(err, redis.ErrStateUnavailable) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		errorMsg := url.QueryEscape(fmt.Sprintf("Invalid state: %v", err))
 		frontendURL := fmt.Sprintf("%s?error=%s", GetDefaultRedirectURI(), errorMsg)
@@ -1268,6 +1319,7 @@ func (h *Handler) FacebookLinkCallback(c *gin.Context) {
 // @Success      307 {string} string "Redirect"
 // @Failure      401 {object} dto.ErrorResponse
 // @Failure      500 {object} dto.ErrorResponse
+// @Failure      503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router       /auth/github/link [get]
 func (h *Handler) GithubLink(c *gin.Context) {
 	appIDVal, exists := c.Get("app_id")
@@ -1296,6 +1348,10 @@ func (h *Handler) GithubLink(c *gin.Context) {
 	}
 
 	state, err := h.beginOAuthState(c, redirectURI, appID.String(), FlowLink, userID.(string))
+	if errors.Is(err, redis.ErrStateUnavailable) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		stdlog.Printf("Invalid OAuth redirect URI for GitHub link: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid redirect URI"})
@@ -1315,6 +1371,7 @@ func (h *Handler) GithubLink(c *gin.Context) {
 // @Param        code  query string true "Authorization code"
 // @Success      302 {string} string "Redirect with linked=true"
 // @Failure      302 {string} string "Redirect with error"
+// @Failure      503 {object} map[string]string "Shared state store unavailable; retry after Retry-After"
 // @Router       /auth/github/link/callback [get]
 func (h *Handler) GithubLinkCallback(c *gin.Context) {
 	encodedState := c.Query("state")
@@ -1325,6 +1382,10 @@ func (h *Handler) GithubLinkCallback(c *gin.Context) {
 	}
 
 	state, err := h.completeOAuthState(c, encodedState)
+	if errors.Is(err, redis.ErrStateUnavailable) {
+		respondStateUnavailable(c)
+		return
+	}
 	if err != nil {
 		errorMsg := url.QueryEscape(fmt.Sprintf("Invalid state: %v", err))
 		frontendURL := fmt.Sprintf("%s?error=%s", GetDefaultRedirectURI(), errorMsg)
@@ -1494,6 +1555,14 @@ func (h *Handler) completeOAuthState(c *gin.Context, encodedState string) (*OAut
 
 	clearOAuthStateCookie(c)
 	return state, nil
+}
+
+// respondStateUnavailable reports a shared-state outage as retryable. The
+// browser-binding cookie is kept: a state that was not consumed yet is still
+// valid once Redis answers.
+func respondStateUnavailable(c *gin.Context) {
+	c.Header("Retry-After", redis.StateRetryAfterSeconds)
+	c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Social login is temporarily unavailable. Please try again."})
 }
 
 // setOAuthStateCookie stores the state nonce in a browser cookie.

@@ -165,6 +165,7 @@ The API does not start without Redis, and the state below has no process-local f
 | State | Store label | When Redis does not answer |
 |---|---|---|
 | OIDC/SAML login state (app and admin GUI SSO) | `sso_login` | Start and callback return `503`; unconsumed state stays valid until its TTL |
+| Google, Facebook and GitHub login and account-linking state | `social_login` | Start and callback return `503`; unconsumed state stays valid until its TTL |
 | One-time `sso_code` | `sso_exchange` | Exchange returns `503` |
 | SAML IdP login transaction | `saml_idp_login` | SSO start, login page and completion return `503` |
 | Assertion, signed AuthnRequest and LogoutRequest IDs | `saml_replay` | The message is refused with `503`; no assertion is accepted or released |
@@ -174,7 +175,8 @@ The API does not start without Redis, and the state below has no process-local f
 Every `503` above carries `Retry-After`. Each Redis operation is bounded to about three
 seconds. Repeating the request works when the state had not been consumed yet; if Redis
 failed after the state was consumed (for example during the assertion replay check), the
-user starts sign-in again. An invalid, expired or replayed message still returns `400`.
+user starts sign-in again. An invalid, expired or replayed message still returns `400`; social
+login instead redirects to the frontend with `error=Invalid state`, as before.
 
 `RATE_LIMIT_REDIS_FAILURE_MODE=fallback` affects rate-limit counters only. There is no
 setting that makes the state above fall back to memory.
@@ -196,4 +198,6 @@ setting that makes the state above fall back to memory.
 **Rollout and rollback.** There is no migration, no new setting and no change to Redis keys
 or values, so old and new instances can run side by side and a rollback is a redeploy of the
 previous image. Previous versions also refuse these requests during an outage, but organisation
-SSO reports them as `400` and the admin GUI signs the admin out.
+SSO reports them as `400` and the admin GUI signs the admin out. Social login is the exception:
+versions up to 2.6.0 fall back to process memory, so single use across instances during an
+outage is guaranteed only once every instance runs a later version.

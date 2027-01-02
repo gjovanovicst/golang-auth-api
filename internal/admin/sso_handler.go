@@ -38,7 +38,7 @@ func (h *Handler) ssoOrganization(c *gin.Context) (*models.Organization, bool) {
 }
 
 func writeSSOError(c *gin.Context, err error, fallback string) {
-	if errors.Is(err, orgsso.ErrDomainTaken) {
+	if errors.Is(err, orgsso.ErrDomainTaken) || errors.Is(err, orgsso.ErrProviderNameTaken) {
 		c.JSON(http.StatusConflict, dto.ErrorResponse{Error: err.Error()})
 		return
 	}
@@ -541,6 +541,7 @@ func (h *Handler) CreateOrganizationSAMLProvider(c *gin.Context) {
 // @Success 200 {object} dto.OrganizationSSOProviderResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
+// @Failure 409 {object} dto.ErrorResponse
 // @Security AdminApiKey
 // @Router /admin/organizations/{id}/sso-providers/{provider_id}/saml [put]
 func (h *Handler) UpdateOrganizationSAMLProvider(c *gin.Context) {
@@ -616,6 +617,7 @@ func (h *Handler) GetOrganizationSSOProvider(c *gin.Context) {
 // @Success 200 {object} dto.OrganizationSSOProviderResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
+// @Failure 409 {object} dto.ErrorResponse
 // @Security AdminApiKey
 // @Router /admin/organizations/{id}/sso-providers/{provider_id} [put]
 func (h *Handler) UpdateOrganizationSSOProvider(c *gin.Context) {

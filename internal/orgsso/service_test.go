@@ -491,3 +491,90 @@ func TestDisabledOIDCProviderCreationDoesNotNeedDiscovery(t *testing.T) {
 		t.Fatal("draft provider enabled")
 	}
 }
+
+func TestDuplicateProviderNameReturnsConflictAcrossOIDCAndSAML(t *testing.T) {
+	org1 := uuid.New()
+	org2 := uuid.New()
+	store := newMemStore()
+	service := NewService(store, testCipher(t))
+	metadata := testSAMLMetadataXML("https://idp.example.test/entity", "https://idp.example.test/sso", testSAMLCertificate(t))
+
+	firstOIDC, err := service.CreateOIDCProvider(context.Background(), org1, OIDCProviderInput{
+		Name: "Corp SSO", Issuer: "https://idp.example", ClientID: "client-1", ClientSecret: "secret-1",
+	})
+	if err != nil {
+		t.Fatalf("create first OIDC provider: %v", err)
+	}
+
+	// Duplicate OIDC create in the same organization returns ErrProviderNameTaken.
+	if _, err := service.CreateOIDCProvider(context.Background(), org1, OIDCProviderInput{
+		Name: "Corp SSO", Issuer: "https://idp2.example", ClientID: "client-2", ClientSecret: "secret-2",
+	}); !errors.Is(err, ErrProviderNameTaken) {
+		t.Fatalf("duplicate OIDC create err = %v, want ErrProviderNameTaken", err)
+	}
+
+	// Duplicate SAML create colliding with an existing OIDC name in the same org returns ErrProviderNameTaken.
+	if _, err := service.CreateSAMLProvider(org1, SAMLProviderInput{
+		Name: "Corp SSO", MetadataXML: metadata,
+	}); !errors.Is(err, ErrProviderNameTaken) {
+		t.Fatalf("duplicate SAML create err = %v, want ErrProviderNameTaken", err)
+	}
+
+	// Same name in another organization succeeds for both OIDC and SAML.
+	if _, err := service.CreateOIDCProvider(context.Background(), org2, OIDCProviderInput{
+		Name: "Corp SSO", Issuer: "https://idp.example", ClientID: "client-org2", ClientSecret: "secret-org2",
+	}); err != nil {
+		t.Fatalf("same OIDC provider name in another org failed: %v", err)
+	}
+
+	secondSAML, err := service.CreateSAMLProvider(org1, SAMLProviderInput{
+		Name: "Secondary SAML", MetadataXML: metadata,
+	})
+	if err != nil {
+		t.Fatalf("create second SAML provider: %v", err)
+	}
+
+	// Renaming SAML provider to an existing name in the same org returns ErrProviderNameTaken.
+	if _, err := service.UpdateSAMLProvider(org1, secondSAML.ID, SAMLProviderInput{
+		Name: "Corp SSO", MetadataXML: metadata,
+	}); !errors.Is(err, ErrProviderNameTaken) {
+		t.Fatalf("rename SAML to duplicate name err = %v, want ErrProviderNameTaken", err)
+	}
+
+	// Renaming OIDC provider to an existing name in the same org returns ErrProviderNameTaken.
+	if _, err := service.UpdateOIDCProvider(context.Background(), org1, firstOIDC.ID, OIDCProviderInput{
+		Name: "Secondary SAML", Issuer: "https://idp.example", ClientID: "client-1",
+	}); !errors.Is(err, ErrProviderNameTaken) {
+		t.Fatalf("rename OIDC to duplicate name err = %v, want ErrProviderNameTaken", err)
+	}
+
+	// Updating a provider while keeping its own name succeeds.
+	if _, err := service.UpdateOIDCProvider(context.Background(), org1, firstOIDC.ID, OIDCProviderInput{
+		Name: "Corp SSO", Issuer: "https://idp.example", ClientID: "client-1-updated",
+	}); err != nil {
+		t.Fatalf("update keeping same OIDC name failed: %v", err)
+	}
+	if _, err := service.UpdateSAMLProvider(org1, secondSAML.ID, SAMLProviderInput{
+		Name: "Secondary SAML", MetadataXML: metadata,
+	}); err != nil {
+		t.Fatalf("update keeping same SAML name failed: %v", err)
+	}
+}
+
+func TestTranslateProviderWriteError(t *testing.T) {
+	for _, err := range []error{
+		gorm.ErrDuplicatedKey,
+		errors.New(`ERROR: duplicate key value violates unique constraint "uq_organization_sso_provider_org_name" (SQLSTATE 23505)`),
+		errors.New(`UNIQUE constraint failed: organization_sso_providers.organization_id, organization_sso_providers.name`),
+	} {
+		got := translateProviderWriteError(err)
+		if !errors.Is(got, ErrProviderNameTaken) {
+			t.Fatalf("translateProviderWriteError(%v) = %v, want ErrProviderNameTaken", err, got)
+		}
+	}
+
+	other := errors.New("connection refused")
+	if got := translateProviderWriteError(other); !errors.Is(got, other) {
+		t.Fatalf("translateProviderWriteError(non-unique) = %v, want %v", got, other)
+	}
+}

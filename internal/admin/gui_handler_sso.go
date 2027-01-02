@@ -35,7 +35,8 @@ func ssoGUIError(err error, fallback string) string {
 	if errors.As(err, &inputErr) {
 		return inputErr.Message
 	}
-	if errors.Is(err, orgsso.ErrDomainTaken) || errors.Is(err, orgsso.ErrDomainNotFound) ||
+	if errors.Is(err, orgsso.ErrDomainTaken) || errors.Is(err, orgsso.ErrProviderNameTaken) ||
+		errors.Is(err, orgsso.ErrDomainNotFound) ||
 		errors.Is(err, orgsso.ErrProviderNotFound) || errors.Is(err, orgsso.ErrPolicyNotFound) ||
 		errors.Is(err, orgsso.ErrEncryptionDisabled) {
 		return err.Error()

@@ -2,6 +2,7 @@ package orgsso
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/gjovanovicst/auth_api/pkg/models"
@@ -144,8 +145,28 @@ func (s *GormStore) GetProvider(organizationID, providerID uuid.UUID) (*models.O
 	return &provider, nil
 }
 
+func isUniqueViolation(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "duplicate key") ||
+		strings.Contains(msg, "unique constraint") ||
+		strings.Contains(msg, "23505")
+}
+
+func translateProviderWriteError(err error) error {
+	if isUniqueViolation(err) {
+		return ErrProviderNameTaken
+	}
+	return err
+}
+
 func (s *GormStore) CreateProvider(provider *models.OrganizationSSOProvider) error {
-	return s.DB.Create(provider).Error
+	return translateProviderWriteError(s.DB.Create(provider).Error)
 }
 
 func (s *GormStore) GetProviderByID(providerID uuid.UUID) (*models.OrganizationSSOProvider, error) {
@@ -161,7 +182,7 @@ func (s *GormStore) GetProviderByID(providerID uuid.UUID) (*models.OrganizationS
 }
 
 func (s *GormStore) UpdateProvider(provider *models.OrganizationSSOProvider) error {
-	return s.DB.Save(provider).Error
+	return translateProviderWriteError(s.DB.Save(provider).Error)
 }
 
 func (s *GormStore) DeleteProvider(organizationID, providerID uuid.UUID) error {

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Duplicate SSO provider name ([#247](https://github.com/gjovanovicst/golang-auth-api/issues/247))** — creating or renaming an OIDC or SAML provider to a name already used in the same organisation now returns `409` with a clear message instead of `500`.
+
 ## [2.6.0] - 2027-01-01
 
 ### Added

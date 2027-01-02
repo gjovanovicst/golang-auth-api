@@ -34,6 +34,7 @@ var (
 	ErrDomainNotFound     = errors.New("organization domain not found")
 	ErrDomainTaken        = errors.New("domain is already claimed by an organization")
 	ErrProviderNotFound   = errors.New("organization SSO provider not found")
+	ErrProviderNameTaken  = errors.New("an SSO provider with this name already exists in this organization")
 	ErrPolicyNotFound     = errors.New("organization SSO policy not found")
 	ErrEncryptionDisabled = errors.New("enterprise SSO secret encryption is not configured: set WEBHOOK_SECRET_ENCRYPTION_KEY")
 	domainLabelPattern    = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
@@ -328,6 +329,19 @@ func (s *Service) GetProvider(organizationID, providerID uuid.UUID) (*models.Org
 	return s.Store.GetProvider(organizationID, providerID)
 }
 
+func (s *Service) ensureUniqueProviderName(organizationID uuid.UUID, name string, excludeID uuid.UUID) error {
+	providers, err := s.Store.ListProviders(organizationID)
+	if err != nil {
+		return err
+	}
+	for _, provider := range providers {
+		if provider.Name == name && provider.ID != excludeID {
+			return ErrProviderNameTaken
+		}
+	}
+	return nil
+}
+
 // CreateOIDCProvider validates and stores an OIDC upstream provider. If enabled, discovery
 // and JWKS fetching must succeed before the row is stored.
 func (s *Service) CreateOIDCProvider(ctx context.Context, organizationID uuid.UUID, input OIDCProviderInput) (*models.OrganizationSSOProvider, error) {
@@ -336,7 +350,7 @@ func (s *Service) CreateOIDCProvider(ctx context.Context, organizationID uuid.UU
 		return nil, err
 	}
 	if err := s.Store.CreateProvider(provider); err != nil {
-		return nil, err
+		return nil, translateProviderWriteError(err)
 	}
 	return provider, nil
 }
@@ -359,7 +373,7 @@ func (s *Service) UpdateOIDCProvider(ctx context.Context, organizationID, provid
 		return nil, err
 	}
 	if err := s.Store.UpdateProvider(provider); err != nil {
-		return nil, err
+		return nil, translateProviderWriteError(err)
 	}
 	return provider, nil
 }
@@ -368,6 +382,13 @@ func (s *Service) buildOIDCProvider(ctx context.Context, organizationID uuid.UUI
 	name := strings.TrimSpace(input.Name)
 	if name == "" {
 		return nil, invalidf("provider name is required")
+	}
+	var excludeID uuid.UUID
+	if existing != nil {
+		excludeID = existing.ID
+	}
+	if err := s.ensureUniqueProviderName(organizationID, name, excludeID); err != nil {
+		return nil, err
 	}
 	issuer := strings.TrimRight(strings.TrimSpace(input.Issuer), "/")
 	if issuer == "" {

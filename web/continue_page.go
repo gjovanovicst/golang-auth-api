@@ -24,10 +24,10 @@ var continuePage = template.Must(template.New("continue").Parse(`<!DOCTYPE html>
 `))
 
 // ContinueTo sends the browser to target from a page of our own instead of a 302. Admin SSO
-// needs this in both directions:
+// needs this in both directions, the admin magic link only in the second:
 //   - to the identity provider: the GUI policy form-action 'self' also applies to redirects
 //     of a submitted form, so a 302 to another origin is blocked;
-//   - back from the identity provider: a SameSite=Strict session cookie is withheld for the
+//   - back from the identity provider or a webmail site: a SameSite=Strict session cookie is withheld for the
 //     whole redirect chain that another site started, so a 302 to a GUI page would show the
 //     login page although the session exists.
 //

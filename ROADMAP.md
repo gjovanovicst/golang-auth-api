@@ -334,7 +334,8 @@ a v2.7 candidate.
 
 **Planned** — Milestone
 [`v2.7.0 — Provisioning & Admin Clients`](https://github.com/gjovanovicst/golang-auth-api/milestone/12).
-The design ([#238](https://github.com/gjovanovicst/golang-auth-api/issues/238)) is reviewed before any new feature starts:
+The design ([#238](https://github.com/gjovanovicst/golang-auth-api/issues/238)) is reviewed before any new feature starts;
+see [docs/design/v2.7-provisioning.md](docs/design/v2.7-provisioning.md):
 
 - SCIM outbound provisioning ([#239](https://github.com/gjovanovicst/golang-auth-api/issues/239), [#240](https://github.com/gjovanovicst/golang-auth-api/issues/240));
 - SCIM attribute selection and Bulk ([#241](https://github.com/gjovanovicst/golang-auth-api/issues/241));

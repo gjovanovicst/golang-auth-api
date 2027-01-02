@@ -66,6 +66,7 @@ Per-application overrides: `access_token_ttl_minutes` and `refresh_token_ttl_hou
 | `WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS` | — | Rotation only: the previous key, used to decrypt rows that still carry the old version. |
 | `WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS_VERSION` | — | Version written by the previous key. Must differ from the current version. |
 | `WEBHOOK_ALLOW_PRIVATE_HOSTS` | empty | Comma-separated exact internal hosts or `host:port` entries allowed as webhook destinations despite private/loopback IP checks. No wildcards/CIDRs; keep empty for internet-facing deployments. |
+| `SCIM_ALLOW_PRIVATE_HOSTS` | empty | Comma-separated exact internal hosts or `host:port` entries allowed as [outbound SCIM targets](40-scim-targets.md) despite private/loopback IP checks. These hosts may also use `http`. No wildcards/CIDRs. |
 | `AI_ENABLED` | empty | `true`/`false` override for the AI assistant master switch (`ai_settings.enabled`). Empty uses the stored value. |
 | `AI_PROVIDER` | empty | Overrides the stored AI provider (`openai-compatible` or `anthropic`). |
 | `AI_BASE_URL` | empty | Overrides the provider base URL. Empty in the DB uses the provider default; public hosts require `https`, loopback/private may use `http` with a warning. |

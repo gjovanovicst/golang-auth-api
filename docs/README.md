@@ -35,6 +35,7 @@ Complete documentation for the Authentication API.
 | [Admin GUI SSO](user/deploy/37-admin-gui-sso.md) | Organisation IdP sign-in for explicitly linked admins |
 | [SSO login branding](user/deploy/38-sso-login-branding.md) | Organisation-scoped SSO display name, logo and colours |
 | [Admin step-up authentication](user/deploy/39-admin-step-up.md) | Sensitive-mutation re-authentication, protected-action matrix and rollback |
+| [Outbound SCIM targets](user/deploy/40-scim-targets.md) | External SCIM 2.0 servers that receive users and teams of an organisation |
 | [Activity Logging](activity-logging.md) | Smart logging, anomaly detection, retention policies |
 | [Swagger UI](http://localhost:8080/swagger/index.html) | Interactive API docs (when running) |
 

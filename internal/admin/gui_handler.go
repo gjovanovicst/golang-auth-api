@@ -28,6 +28,7 @@ import (
 	oidcpkg "github.com/gjovanovicst/auth_api/internal/oidc"
 	"github.com/gjovanovicst/auth_api/internal/orgsso"
 	"github.com/gjovanovicst/auth_api/internal/passwordpolicy"
+	"github.com/gjovanovicst/auth_api/internal/provisioning"
 	"github.com/gjovanovicst/auth_api/internal/ratelimit"
 	"github.com/gjovanovicst/auth_api/internal/rbac"
 	"github.com/gjovanovicst/auth_api/internal/redis"
@@ -67,28 +68,29 @@ const (
 // GUIHandler serves HTML pages for the Admin GUI.
 // Separate from Handler (which serves the JSON admin API).
 type GUIHandler struct {
-	AccountService    *AccountService
-	DashboardService  *DashboardService
-	Repo              *Repository
-	SettingsService   *SettingsService
-	EmailService      *email.Service
-	RBACService       *rbac.Service
-	AISettings        *ai.SettingsService             // Deployment-wide AI provider settings (super-admin)
-	OrgAISettings     *ai.OrganizationSettingsService // Organisation-scoped AI settings and budgets (v2.2)
-	Assistant         *assistant.Service              // Admin-scoped AI chat service
-	SCIMService       *scim.Service                   // Organisation-scoped SCIM token lifecycle
-	SSOService        *orgsso.Service                 // Organisation-scoped enterprise SSO configuration
-	AdminSSOLogin     *orgsso.AdminLoginService       // Organisation IdP protocol flow for admin GUI SSO (v2.6)
-	PasskeyService    *passkeypkg.Service
-	IPRuleRepo        *geoip.IPRuleRepository        // IP rule repository (nil = IP rules disabled)
-	IPRuleEvaluator   *geoip.IPRuleEvaluator         // IP rule evaluator for cache invalidation (nil = disabled)
-	GeoIPService      *geoip.Service                 // GeoIP service for IP lookups (nil = disabled)
-	BruteForceService *bruteforce.Service            // Brute-force protection service for account unlock (nil = disabled)
-	WebhookService    *webhook.Service               // Webhook management service (nil = webhooks disabled)
-	OIDCService       *oidcpkg.Service               // OIDC provider service (nil = OIDC disabled)
-	SAMLService       *samlidp.Service               // App-scoped SAML IdP configuration (v2.6)
-	TrustedDeviceRepo *twofa.TrustedDeviceRepository // Trusted device repository (nil = feature disabled)
-	HealthHandler     *healthpkg.Handler             // System health + metrics (nil = monitoring disabled)
+	AccountService      *AccountService
+	DashboardService    *DashboardService
+	Repo                *Repository
+	SettingsService     *SettingsService
+	EmailService        *email.Service
+	RBACService         *rbac.Service
+	AISettings          *ai.SettingsService             // Deployment-wide AI provider settings (super-admin)
+	OrgAISettings       *ai.OrganizationSettingsService // Organisation-scoped AI settings and budgets (v2.2)
+	Assistant           *assistant.Service              // Admin-scoped AI chat service
+	SCIMService         *scim.Service                   // Organisation-scoped SCIM token lifecycle
+	ProvisioningService *provisioning.Service           // Outbound SCIM targets
+	SSOService          *orgsso.Service                 // Organisation-scoped enterprise SSO configuration
+	AdminSSOLogin       *orgsso.AdminLoginService       // Organisation IdP protocol flow for admin GUI SSO (v2.6)
+	PasskeyService      *passkeypkg.Service
+	IPRuleRepo          *geoip.IPRuleRepository        // IP rule repository (nil = IP rules disabled)
+	IPRuleEvaluator     *geoip.IPRuleEvaluator         // IP rule evaluator for cache invalidation (nil = disabled)
+	GeoIPService        *geoip.Service                 // GeoIP service for IP lookups (nil = disabled)
+	BruteForceService   *bruteforce.Service            // Brute-force protection service for account unlock (nil = disabled)
+	WebhookService      *webhook.Service               // Webhook management service (nil = webhooks disabled)
+	OIDCService         *oidcpkg.Service               // OIDC provider service (nil = OIDC disabled)
+	SAMLService         *samlidp.Service               // App-scoped SAML IdP configuration (v2.6)
+	TrustedDeviceRepo   *twofa.TrustedDeviceRepository // Trusted device repository (nil = feature disabled)
+	HealthHandler       *healthpkg.Handler             // System health + metrics (nil = monitoring disabled)
 }
 
 // NewGUIHandler creates a new GUIHandler

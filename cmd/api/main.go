@@ -32,6 +32,7 @@ import (
 	"github.com/gjovanovicst/auth_api/internal/middleware"
 	"github.com/gjovanovicst/auth_api/internal/oidc"
 	"github.com/gjovanovicst/auth_api/internal/orgsso"
+	"github.com/gjovanovicst/auth_api/internal/provisioning"
 	"github.com/gjovanovicst/auth_api/internal/ratelimit"
 	"github.com/gjovanovicst/auth_api/internal/rbac"
 	"github.com/gjovanovicst/auth_api/internal/redis"
@@ -328,6 +329,8 @@ func main() {
 	adminHandler := admin.NewHandler(adminRepo, emailService)
 	adminHandler.RBACService = rbacService
 	adminHandler.SCIMService = scimService
+	provisioningService := provisioning.NewService(database.DB, webhookCipher, viper.GetString("PUBLIC_URL"))
+	adminHandler.ProvisioningService = provisioningService
 	adminHandler.WebhookService = webhookService
 	orgSSOService := orgsso.NewService(orgsso.NewGormStore(database.DB), webhookCipher)
 	orgSSOService.PublicURL = strings.TrimRight(viper.GetString("PUBLIC_URL"), "/")
@@ -397,6 +400,7 @@ func main() {
 	// Wire WebhookService into admin GUI handler
 	guiHandler.WebhookService = webhookService
 	guiHandler.SCIMService = scimService
+	guiHandler.ProvisioningService = provisioningService
 	guiHandler.SSOService = orgSSOService
 	guiHandler.AdminSSOLogin = orgsso.NewAdminLoginService(orgSSOService, orgsso.NewRedisStateStore())
 	orgSSOHandler.AdminSSO = guiHandler
@@ -848,6 +852,12 @@ func main() {
 		adminRoutes.POST("/scim-tokens", adminHandler.CreateSCIMToken)
 		adminRoutes.POST("/scim-tokens/:id/rotate", adminHandler.RotateSCIMToken)
 		adminRoutes.DELETE("/scim-tokens/:id", adminHandler.RevokeSCIMToken)
+		adminRoutes.GET("/scim-targets", adminHandler.ListSCIMTargets)
+		adminRoutes.POST("/scim-targets", adminHandler.CreateSCIMTarget)
+		adminRoutes.GET("/scim-targets/:id", adminHandler.GetSCIMTarget)
+		adminRoutes.PUT("/scim-targets/:id", adminHandler.UpdateSCIMTarget)
+		adminRoutes.DELETE("/scim-targets/:id", adminHandler.DeleteSCIMTarget)
+		adminRoutes.POST("/scim-targets/:id/test", adminHandler.TestSCIMTarget)
 		adminRoutes.POST("/tenants", adminHandler.CreateTenant)
 		adminRoutes.GET("/tenants", adminHandler.ListTenants)
 		adminRoutes.POST("/apps", adminHandler.CreateApp)
@@ -1067,6 +1077,15 @@ func main() {
 			guiAuth.POST("/scim/tokens", guiHandler.SCIMTokenCreate)
 			guiAuth.POST("/scim/tokens/:id/rotate", guiHandler.SCIMTokenRotate)
 			guiAuth.DELETE("/scim/tokens/:id", guiHandler.SCIMTokenRevoke)
+
+			// Outbound SCIM targets (owner/super-admin)
+			guiAuth.GET("/scim/targets", guiHandler.SCIMTargetList)
+			guiAuth.GET("/scim/targets/new", guiHandler.SCIMTargetNew)
+			guiAuth.GET("/scim/targets/:id/edit", guiHandler.SCIMTargetEdit)
+			guiAuth.POST("/scim/targets/:id/test", guiHandler.SCIMTargetTest)
+			guiStepUp.POST("/scim/targets", guiHandler.SCIMTargetCreate)
+			guiStepUp.PUT("/scim/targets/:id", guiHandler.SCIMTargetUpdate)
+			guiStepUp.DELETE("/scim/targets/:id", guiHandler.SCIMTargetDelete)
 
 			// Enterprise SSO (owner/super-admin, organisation-scoped)
 			guiAuth.GET("/enterprise-sso", guiHandler.EnterpriseSSOPage)

@@ -184,6 +184,10 @@ func TestAdminMutationMiddlewareAuditsEachArea(t *testing.T) {
 		{"admin sso link start", http.MethodPost, "/gui/my-account/sso/link", "/gui/my-account/sso/link", true, DefaultAppID, "alice", "gui", 200},
 		{"admin sso link toggle", http.MethodPost, "/gui/my-account/sso/links/link-1/toggle", "/gui/my-account/sso/links/:id/toggle", true, DefaultAppID, "alice", "gui", 200},
 		{"admin sso link delete", http.MethodPost, "/gui/my-account/sso/links/link-1/delete", "/gui/my-account/sso/links/:id/delete", true, DefaultAppID, "alice", "gui", 200},
+		{"scim target create", http.MethodPost, "/gui/scim/targets", "/gui/scim/targets", true, DefaultAppID, "alice", "gui", 200},
+		{"admin api scim target delete", http.MethodDelete, "/admin/scim-targets/t-1", "/admin/scim-targets/:id", true, DefaultAppID, "admin-api", "api", 204},
+		{"gui scim target test skipped", http.MethodPost, "/gui/scim/targets/t-1/test", "/gui/scim/targets/:id/test", false, "", "", "", 200},
+		{"admin api scim target test skipped", http.MethodPost, "/admin/scim-targets/t-1/test", "/admin/scim-targets/:id/test", false, "", "", "", 200},
 		{"step-up password route skipped", http.MethodPost, "/gui/step-up", "/gui/step-up", false, "", "", "", 200},
 		{"step-up 2fa route skipped", http.MethodPost, "/gui/step-up/2fa", "/gui/step-up/2fa", false, "", "", "", 200},
 		{"admin api ip rule", http.MethodPost, "/admin/apps/" + appID.String() + "/ip-rules", "/admin/apps/:id/ip-rules", true, appID.String(), "admin-api", "api", 200},
@@ -259,7 +263,7 @@ func TestAdminMutationMiddlewareAuditsEachArea(t *testing.T) {
 			if entry.details["action"] == "" || entry.details["target"] != testCase.path {
 				t.Fatalf("action/target: %v", entry.details)
 			}
-			if entry.details["status"] != 200 {
+			if entry.details["status"] != testCase.status {
 				t.Fatalf("status detail: %v", entry.details["status"])
 			}
 		})

@@ -108,6 +108,18 @@ func TestAdminStepUpMiddlewareRequiresSessionMarker(t *testing.T) {
 		t.Fatalf("HTMX missing marker: status=%d hx-redirect=%q", recorder.Code, recorder.Header().Get("HX-Redirect"))
 	}
 
+	// The admin returns to the page that sent the HTMX request, never to another site.
+	for current, want := range map[string]string{
+		"https://auth.example.com/gui/scim?tab=targets": "/gui/step-up?return=%2Fgui%2Fscim%3Ftab%3Dtargets",
+		"https://evil.example.net//evil.example.net/x":  "/gui/step-up?return=%2Fgui%2F",
+		"javascript:alert(1)":                           "/gui/step-up?return=%2Fgui%2Ftest",
+	} {
+		recorder = request(map[string]string{"HX-Request": "true", "HX-Current-URL": current})
+		if got := recorder.Header().Get("HX-Redirect"); got != want {
+			t.Fatalf("HX-Current-URL %q: hx-redirect=%q, want %q", current, got, want)
+		}
+	}
+
 	// Rollback switch bypasses enforcement.
 	disabled := stepUpTestRouter(adminID, sessionID, func(key string) string {
 		if key == "ADMIN_STEP_UP_ENABLED" {

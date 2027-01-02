@@ -2014,6 +2014,95 @@ definitions:
       updated_at:
         type: string
     type: object
+  dto.SCIMTargetListResponse:
+    properties:
+      targets:
+        items:
+          $ref: '#/definitions/dto.SCIMTargetResponse'
+        type: array
+    type: object
+  dto.SCIMTargetRequest:
+    properties:
+      application_id:
+        type: string
+      base_url:
+        example: https://helpdesk.example.com/scim/v2
+        type: string
+      credential:
+        description: Bearer token, stored encrypted and never returned
+        type: string
+      delete_on_removal:
+        type: boolean
+      enabled:
+        type: boolean
+      name:
+        example: Helpdesk
+        type: string
+      scope:
+        enum:
+        - application
+        - organization
+        type: string
+      team_ids:
+        items:
+          type: string
+        type: array
+    type: object
+  dto.SCIMTargetResponse:
+    properties:
+      application_id:
+        description: Set for the application scope
+        type: string
+      base_url:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      delete_on_removal:
+        description: Delete the remote account when the user is deleted
+        type: boolean
+      enabled:
+        type: boolean
+      id:
+        type: string
+      name:
+        type: string
+      organization_id:
+        type: string
+      scope:
+        enum:
+        - application
+        - organization
+        type: string
+      team_ids:
+        description: Teams sent as groups
+        items:
+          type: string
+        type: array
+      updated_at:
+        type: string
+    type: object
+  dto.SCIMTargetTestResponse:
+    properties:
+      message:
+        type: string
+      ok:
+        type: boolean
+      outcome:
+        enum:
+        - ok
+        - address_not_allowed
+        - connection_failed
+        - timeout
+        - credential_rejected
+        - not_found
+        - rate_limited
+        - server_error
+        - unexpected_response
+        - credential_unreadable
+        type: string
+    type: object
   dto.SendEmailRequest:
     properties:
       to_email:
@@ -7492,6 +7581,239 @@ paths:
       summary: Get user's roles
       tags:
       - Admin - RBAC
+  /admin/scim-targets:
+    get:
+      description: Lists the external SCIM 2.0 servers that receive users of the organisation.
+        Credentials are never returned. Super-admin key plus X-Organization-ID required.
+      parameters:
+      - description: Active organization scope
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SCIMTargetListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: List SCIM targets
+      tags:
+      - Admin - SCIM
+    post:
+      consumes:
+      - application/json
+      description: Stores an external SCIM 2.0 server. The bearer credential is encrypted
+        and write-only. HTTPS and a public address are required, except for hosts
+        in SCIM_ALLOW_PRIVATE_HOSTS.
+      parameters:
+      - description: Active organization scope
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: Target
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SCIMTargetRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.SCIMTargetResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Create SCIM target
+      tags:
+      - Admin - SCIM
+  /admin/scim-targets/{id}:
+    delete:
+      description: Removes the target and its credential. Accounts at the external
+        server are not changed.
+      parameters:
+      - description: Active organization scope
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: Target ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Delete SCIM target
+      tags:
+      - Admin - SCIM
+    get:
+      parameters:
+      - description: Active organization scope
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: Target ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SCIMTargetResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Get SCIM target
+      tags:
+      - Admin - SCIM
+    put:
+      consumes:
+      - application/json
+      description: Fields that are left out keep their value. A new base_url needs
+        the credential again.
+      parameters:
+      - description: Active organization scope
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: Target ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Changes
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SCIMTargetRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SCIMTargetResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Update SCIM target
+      tags:
+      - Admin - SCIM
+  /admin/scim-targets/{id}/test:
+    post:
+      description: Reads ServiceProviderConfig and runs one user lookup with the stored
+        credential. Nothing is changed at the server. A failed test is a 200 response
+        with ok=false.
+      parameters:
+      - description: Active organization scope
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: Target ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SCIMTargetTestResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminApiKey: []
+      summary: Test SCIM target
+      tags:
+      - Admin - SCIM
   /admin/scim-tokens:
     get:
       description: Lists organisation-scoped SCIM bearer tokens (hashes are never

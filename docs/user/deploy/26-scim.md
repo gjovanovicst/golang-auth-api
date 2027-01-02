@@ -5,6 +5,8 @@ SCIM client extension) provision **organisation users** and **groups (teams)** a
 A SCIM bearer token is bound to exactly one organisation; it cannot see or modify another
 organisation's users, groups, teams or memberships.
 
+To send users to another application instead, see [Outbound SCIM targets](40-scim-targets.md).
+
 - SCIM base URL: `https://<auth-api-host>/scim/v2`
 - Authentication: `Authorization: Bearer <scim-token>`
 - No `X-App-ID` header is needed. SCIM users are organisation identities; app access and

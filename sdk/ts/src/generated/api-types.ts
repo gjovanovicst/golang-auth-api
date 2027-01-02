@@ -993,6 +993,42 @@ export interface SAMLServiceProviderResponse {
 	"updated_at"?: string;
 }
 
+export interface SCIMTargetListResponse {
+	"targets"?: SCIMTargetResponse[];
+}
+
+export interface SCIMTargetRequest {
+	"application_id"?: string;
+	"base_url"?: string;
+	"credential"?: string;
+	"delete_on_removal"?: boolean;
+	"enabled"?: boolean;
+	"name"?: string;
+	"scope"?: "application" | "organization";
+	"team_ids"?: string[];
+}
+
+export interface SCIMTargetResponse {
+	"application_id"?: string;
+	"base_url"?: string;
+	"created_at"?: string;
+	"created_by"?: string;
+	"delete_on_removal"?: boolean;
+	"enabled"?: boolean;
+	"id"?: string;
+	"name"?: string;
+	"organization_id"?: string;
+	"scope"?: "application" | "organization";
+	"team_ids"?: string[];
+	"updated_at"?: string;
+}
+
+export interface SCIMTargetTestResponse {
+	"message"?: string;
+	"ok"?: boolean;
+	"outcome"?: "ok" | "address_not_allowed" | "connection_failed" | "timeout" | "credential_rejected" | "not_found" | "rate_limited" | "server_error" | "unexpected_response" | "credential_unreadable";
+}
+
 export interface SendEmailRequest {
 	"to_email": string;
 	"type_code": string;

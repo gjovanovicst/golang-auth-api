@@ -75,9 +75,17 @@ func adminStepUpEnabled(settingResolver func(string) string) bool {
 }
 
 func redirectToStepUp(c *gin.Context) {
-	returnTo := safeStepUpReturnPath(c.Request.URL.RequestURI())
-	target := "/gui/step-up?return=" + url.QueryEscape(returnTo)
-	if strings.EqualFold(c.GetHeader("HX-Request"), "true") {
+	htmx := strings.EqualFold(c.GetHeader("HX-Request"), "true")
+	returnTo := c.Request.URL.RequestURI()
+	if htmx {
+		// The request URL is a page fragment or a mutation, so return to the page that sent it.
+		// Only its path and query are used.
+		if page, err := url.Parse(c.GetHeader("HX-Current-URL")); err == nil && page.Path != "" {
+			returnTo = page.RequestURI()
+		}
+	}
+	target := "/gui/step-up?return=" + url.QueryEscape(safeStepUpReturnPath(returnTo))
+	if htmx {
 		c.Header("HX-Redirect", target)
 		c.AbortWithStatus(http.StatusForbidden)
 		return

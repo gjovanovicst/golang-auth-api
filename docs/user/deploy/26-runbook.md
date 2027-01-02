@@ -361,9 +361,9 @@ and is idempotent. Run it before removing `..._PREVIOUS`. If the old key is remo
 AI pages report that stored keys cannot be decrypted and the assistant/org provider stays
 unavailable until the keys are re-entered.
 
-OIDC client secrets of organisation SSO providers and the signing keys of application SAML IdPs
-need the separate `reencrypt-sso` command. Run it before removing `..._PREVIOUS`, otherwise
-organisation SSO and every SAML IdP application stop working:
+OIDC client secrets of organisation SSO providers, the signing keys of application SAML IdPs and the
+credentials of outbound SCIM targets need the separate `reencrypt-sso` command. Run it before removing
+`..._PREVIOUS`, otherwise organisation SSO, every SAML IdP application and every SCIM target stop working:
 
 ```bash
 go run ./cmd/reencrypt-sso -dry-run

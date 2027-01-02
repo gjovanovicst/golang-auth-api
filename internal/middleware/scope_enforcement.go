@@ -15,6 +15,7 @@ var adminScopeTop = map[string]string{
 	"organizations":      "organizations",
 	"teams":              "teams",
 	"scim-tokens":        "scim",
+	"scim-targets":       "scim",
 	"tenants":            "tenants",
 	"apps":               "apps",
 	"email-config":       "email",

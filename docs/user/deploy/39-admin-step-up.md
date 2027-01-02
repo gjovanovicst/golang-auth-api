@@ -39,6 +39,7 @@ kept, so an admin who already stepped up can repeat the action once Redis recove
 | Application SAML IdP | Config save, signing-key rotation, service-provider save/delete |
 | OIDC clients | Create, import, update, delete, rotate client secret, rotate signing key |
 | Admin SSO links | Start linking, enable/disable and unlink |
+| SCIM targets | Create, update and delete |
 
 SSO policy and SSO login-branding changes are outside this initial step-up matrix; they
 remain owner/super-admin guarded and audited as before. Provider connection tests are

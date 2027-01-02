@@ -26,14 +26,15 @@ const (
 	OutcomeAddressNotAllowed  Outcome = "address_not_allowed"
 	OutcomeConnectionFailed   Outcome = "connection_failed"
 	OutcomeTimeout            Outcome = "timeout"
-	OutcomeCredentialRejected Outcome = "credential_rejected"
+	OutcomeCredentialRejected Outcome = "credential_rejected" // #nosec G101 -- outcome name, not a credential
 	OutcomeNotFound           Outcome = "not_found"
 	OutcomeRateLimited        Outcome = "rate_limited"
 	OutcomeServerError        Outcome = "server_error"
 	OutcomeUnexpectedResponse Outcome = "unexpected_response"
-	OutcomeCredentialMissing  Outcome = "credential_unreadable"
+	OutcomeCredentialMissing  Outcome = "credential_unreadable" // #nosec G101 -- outcome name, not a credential
 )
 
+// #nosec G101 -- messages for administrators, not credentials
 var outcomeMessages = map[Outcome]string{
 	OutcomeOK:                 "Connected. The server accepts the credential.",
 	OutcomeAddressNotAllowed:  "The address of the server is not allowed.",
